@@ -16,6 +16,7 @@ public static class CardMaterials
     private static readonly int ShadowColorId = Shader.PropertyToID("_ShadowColor");
     private static readonly int GlowColorId = Shader.PropertyToID("_GlowColor");
     private static readonly int HoloAmountId = Shader.PropertyToID("_HoloAmount");
+    private static readonly int HoloScaleId = Shader.PropertyToID("_HoloScale");
     private static readonly int PhotoRectId = Shader.PropertyToID("_PhotoRect");
 
     //카드 전체 칸 안에서 사진 칸이 차지하는 uv (아래에서부터). 사진이 카드보다 커서 0 ~ 1 을 넘는다
@@ -106,11 +107,25 @@ public static class CardMaterials
         material = Clone("CardHolo");
 
         if (material != null)
+        {
             material.SetFloat(HoloAmountId, style.HoloAmount);
+            material.SetVector(HoloScaleId, Vector4.Scale(material.GetVector(HoloScaleId), CardUvScale(UiSprites.Get(style.BaseSprite))));
+        }
 
         Holos[style.Index] = material;
 
         return material;
+    }
+
+    //홀로 결은 uv 로 그린다. 카드 그림이 큰 캔버스의 일부만 차지하면 uv 폭이 줄어든 만큼 배율을 키워 결 간격을 지킨다
+    private static Vector4 CardUvScale(Sprite cardSprite)
+    {
+        if (cardSprite == null)
+            return Vector4.one;
+
+        Rect rect = cardSprite.textureRect;
+
+        return new Vector4(cardSprite.texture.width / rect.width, cardSprite.texture.height / rect.height, 1f, 1f);
     }
 
     //원본이 없으면 null 을 돌려 기본 UI 머티리얼로 떨어진다 (효과만 빠지고 카드는 그려진다)

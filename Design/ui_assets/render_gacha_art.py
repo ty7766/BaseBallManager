@@ -5,7 +5,7 @@
     python Design/ui_assets/render_gacha_art.py
 
 출력
-    Assets/Resources/UI/Card/card_back.png      카드 뒷면 1398×1957 (어두운 회색 + 은색 테두리 + 내야 다이아몬드 문장)
+    Assets/Resources/UI/Card/card_back.png      카드 뒷면 1398×1957 (어두운 회색 + 은색 테두리 + 내야 다이아몬드 문장) → 2048 캔버스 (card_shape.pad)
     Assets/Resources/UI/Gacha/swipe_arrow.png   두꺼운 화살표(몸통 76) + 끊어진 꼬리 막대 셋(왼쪽으로 갈수록 가늘다) 330×164 → 2배
     Assets/Resources/UI/Fx/card_spill.png       들린 가장자리에서 카드 자리로 새는 빛 띠 256×512. 오른쪽 변 = 들린 가장자리, 카드 높이 전체에 고르게 퍼지고
                                                 위아래는 카드 모서리 너머로 살짝 번진 뒤 옅어진다 (높이 = 카드 × SPILL_HEIGHT_RATIO)
@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from card_shape import CHAMFER_RATIO, chamfer_alpha, chamfer_path
+from card_shape import CHAMFER_RATIO, chamfer_alpha, chamfer_path, pad
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "Assets" / "Resources" / "UI"
@@ -296,6 +296,7 @@ def render(path, body, width, height, scale=1):
 
 if __name__ == "__main__":
     render(UI / "Card" / "card_back.png", card_back(), CW, CH)
+    pad(UI / "Card" / "card_back.png")
     render(UI / "Gacha" / "swipe_arrow.png", swipe_arrow(), 330, 164, 2)
     render(UI / "Gacha" / "tab_track.png", tab_track(), 48, 48, 2)
     render(UI / "Gacha" / "tab_pill.png", tab_pill(), 48, 48, 2)

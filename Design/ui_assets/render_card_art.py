@@ -16,7 +16,8 @@
       card_ov_goldenglove.png           골글 베이스 위 월계수 · 가장자리 그늘 (사진 뒤)
       badge_enhance_{bronze,silver,gold,holo}.png      강화 육각 메달 (숫자는 TMP)
       card_star_{back,fill}.png         카드 별. back = 흰 테두리 + 그림자, fill = 등급색 틴트
-    카드 전체를 덮는 그림은 렌더 뒤 card_shape.py 로 오른쪽 위 · 왼쪽 아래를 사선으로 깎는다
+    카드 전체를 덮는 그림은 렌더 뒤 card_shape.py 로 오른쪽 위 · 왼쪽 아래를 사선으로 깎고
+    2048 캔버스 왼쪽 아래에 담는다 (ASTC 압축 + 밉맵을 쓰기 위한 POT 크기 — card_shape.py 참고)
 """
 import math
 import random

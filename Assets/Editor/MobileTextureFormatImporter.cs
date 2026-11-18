@@ -2,7 +2,7 @@ using UnityEditor;
 
 /// <summary>
 /// Resources 아래 모든 텍스처의 모바일(Android · iPhone) 압축 형식을 한곳에서 정한다. 에디터와 기기 화면이 같아야 하므로
-/// 가장자리가 또렷하거나 작게 줄여 그리는 그림은 무손실 RGBA32, 크고 부드러운 그림만 ASTC 4×4(원본 대비 50dB 이상 실측)로 누른다
+/// 가장자리가 또렷하거나 작게 줄여 그리는 그림은 무손실 RGBA32, 크고 부드러운 그림 · 카드 큰 그림만 ASTC 4×4(원본 대비 46dB 이상 실측)로 누른다
 /// </summary>
 public class MobileTextureFormatImporter : AssetPostprocessor
 {
@@ -25,7 +25,7 @@ public class MobileTextureFormatImporter : AssetPostprocessor
     };
     private static readonly string[] MobilePlatforms = { "Android", "iPhone" };
 
-    //NPOT 에 밉맵이 켜진 그림은 ASTC 를 골라도 RGBA32 로 풀리므로 카드 아트 · 썸네일은 처음부터 무손실로 둔다
+    //NPOT 에 밉맵이 켜진 그림은 ASTC 를 골라도 RGBA32 로 풀린다(6000.3 실측). 카드 큰 그림은 2048 캔버스에 담겨 있어 누른다
     private void OnPreprocessTexture()
     {
         if (!assetPath.StartsWith(ResourcesFolder))
@@ -60,6 +60,9 @@ public class MobileTextureFormatImporter : AssetPostprocessor
     {
         if (path.StartsWith(ThumbFolder) || path.StartsWith(LobbyIconFolder))
             return false;
+
+        if (CardArtImporter.IsFullCardArt(path))
+            return true;
 
         foreach (string folder in NearLosslessFolders)
         {
