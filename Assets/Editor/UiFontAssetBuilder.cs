@@ -123,7 +123,7 @@ public static class UiFontAssetBuilder
         return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetPath);
     }
 
-    //Pretendard 파일에서 동적 아틀라스 자산을 만든다. 글리프는 재생 중 필요한 만큼 채워진다
+    //Pretendard 동적 아틀라스 자산을 만든다. 커닝 · 합자 표는 실행 중에 펼치면 수백 MB 를 잡고 놓지 않아 읽지 않는다
     private static TMP_FontAsset CreateBodyFont()
     {
         Font source = AssetDatabase.LoadAssetAtPath<Font>(BodySourcePath);
@@ -138,6 +138,7 @@ public static class UiFontAssetBuilder
             GlyphRenderMode.SDFAA, BodyAtlasSize, BodyAtlasSize, AtlasPopulationMode.Dynamic, true);
 
         created.name = "UiKoreanFont";
+        created.getFontFeatures = false;
 
         return created;
     }
