@@ -19,7 +19,9 @@
 | **UI 프리팹 전환** | ✅ **완료** (세션 56) — 화면 19장을 `Resources/UI/Screens` 에 구웠다. 2-0-C 참고 |
 | **11 튜토리얼** | ⏭️ 미착수 (최종 작업). 새 게임 → 뽑기권 지급 → 안내 토스트까지는 흐름에 들어가 있다 |
 
-**현재 트랙: 전체 코드 검수·리팩토링** (세션 41 착수, 브랜치 `refactoring/Code-Structure-Refactoring`)
+**현재 트랙: 2차 리팩토링 · 최적화** (세션 70 착수, 브랜치 `feature/optimization`) — 계획은 2-0, 파일 목록은 1-1, 기준선은 1-2
+
+**1차 트랙 (완료): 전체 코드 검수·리팩토링** (세션 41~48, 브랜치 `refactoring/Code-Structure-Refactoring`, PR #19 · `bff7059` 머지)
 
 작성 순서(git 커밋 기준)대로 `.cs` 한 개씩 검수한다.
 **세션 46부터 Claude가 검수 → 수정 적용 → 커밋까지 직접 수행한다.** (세션 45까지는 diff 제시만 하고 작성자가 반영)
@@ -48,9 +50,248 @@
 **세션 48: 3회차 전수 검수 — 결함 9종을 하니스로 실측 확인한 뒤 전부 수정.** 검증 50건 전건 통과.
 남은 미해결은 아래 2-1의 🔴 `StatBaseline` 드리프트 하나뿐이다 (코드가 아니라 데이터 문제).
 
+### 1-1. 2차 리팩토링 · 최적화 대상 (세션 70, 11-18)
+
+- 대상: 1차 머지(`bff7059`, 09-27) 이후 추가 · 수정된 `.cs` — 런타임 135개(약 26,000줄) + 에디터 도구 12개. `Plugins/Demigiant/DOTween` 모듈 9개는 외부 코드라 제외
+- 방식: Claude 가 수정안을 완성 코드로 제시 → **작성자가 직접 입력** → Claude 가 Read 로 확인 · 컴파일 검증. 학습 질문은 그때그때
+- 순서: 1차와 같이 커밋 순. 같은 커밋 안에서는 로직 → `UI/Core` → `Widgets` → `Screens` → `Flow` (의존 받는 쪽 먼저)
+- `미미` = 1차 때 전문을 본 파일에 시그니처 전파 · 주석 삭제만 있었던 것 → 바뀐 줄만 확인
+- 기준선 먼저: 현재 코드로 개발 빌드를 폰에 깔고 화면별 프로파일러 수치를 기록한다. 기기에서 병목으로 드러난 파일은 순서와 무관하게 앞당긴다
+
+| # | 파일 | 구분 | 줄 | 상태 |
+|---|---|---|---|---|
+| 1 | `Player/SubstitutionMode.cs` | 신규 | 8 | |
+| 2 | `Simulation/HitterSnapshot.cs` | 수정 +16 −1 | 37 | |
+| 3 | `Simulation/PitcherSnapshot.cs` | 수정 +16 −1 | 37 | |
+| 4 | `Simulation/PitcherState.cs` | 수정 +1 −1 · 미미 | 83 | |
+| 5 | `Builders/SimulationContextBuilder.cs` | 수정 +2 −2 · 미미 | 181 | |
+| 6 | `Builders/AiRosterBuilder.cs` | 수정 +2 −2 · 미미 | 146 | |
+| 7 | `Simulation/GamePlaybackDriver.cs` | 신규 | 173 | |
+| 8 | `Player/PlayerSaveData.cs` | 수정 +21 −0 | 90 | |
+| 9 | `Player/PlayerDataManager.cs` | 수정 +35 −1 | 114 | |
+| 10 | `Player/PlayerSaveService.cs` | 수정 +60 −2 | 435 | |
+| 11 | `League/LeagueManager.cs` | 수정 +57 −0 | 461 | |
+| 12 | `Cards/CardMasterData.cs` | 수정 +24 −1 | 55 | |
+| 13 | `Cards/HitterMasterData.cs` | 수정 +2 −2 · 미미 | 21 | |
+| 14 | `Cards/PitcherMasterData.cs` | 수정 +2 −2 · 미미 | 21 | |
+| 15 | `CSVParse/CardCSVLoader.cs` | 수정 +41 −4 | 219 | |
+| 16 | `Simulation/GameSession.cs` | 수정 +5 −0 · 미미 | 102 | |
+| 17 | `Simulation/LiveGameController.cs` | 수정 +32 −0 | 122 | |
+| 18 | `League/LeagueRunner.cs` | 수정 +75 −0 | 159 | |
+| 19 | `UI/Core/LeagueTierNames.cs` | 신규 | 26 | |
+| 20 | `UI/Core/PlayerLabelFormat.cs` | 신규 | 34 | |
+| 21 | `UI/Core/UiPalette.cs` | 신규 | 186 | |
+| 22 | `UI/Core/UiSprites.cs` | 신규 | 81 | |
+| 23 | `UI/Core/UiFontProvider.cs` | 신규 | 105 | |
+| 24 | `UI/Core/PlayLogTextProvider.cs` | 신규 | 103 | |
+| 25 | `UI/Core/UiBuilder.cs` | 신규 | 349 | |
+| 26 | `UI/Core/UiRouter.cs` | 신규 | 88 | |
+| 27 | `UI/Widgets/UiRowState.cs` | 신규 | 11 | |
+| 28 | `UI/Widgets/CardVisualLookup.cs` | 신규 | 49 | |
+| 29 | `UI/Widgets/StaminaBarView.cs` | 신규 | 76 | |
+| 30 | `UI/Widgets/TeamEmblemView.cs` | 신규 | 85 | |
+| 31 | `UI/Widgets/PlayerChipView.cs` | 신규 | 112 | |
+| 32 | `UI/Widgets/BaseDiamondView.cs` | 신규 | 126 | |
+| 33 | `UI/Widgets/StatTableView.cs` | 신규 | 156 | |
+| 34 | `UI/Widgets/LineScoreView.cs` | 신규 | 180 | |
+| 35 | `UI/Widgets/ScoreboardView.cs` | 신규 | 218 | |
+| 36 | `UI/Widgets/LineupRowView.cs` | 신규 | 229 | |
+| 37 | `UI/Widgets/PlayLogView.cs` | 신규 | 376 | |
+| 38 | `UI/Screens/TitleScreen.cs` | 신규 | 231 | |
+| 39 | `UI/Screens/TeamSelectScreen.cs` | 신규 | 154 | |
+| 40 | `UI/Screens/LeagueScreen.cs` | 신규 | 278 | |
+| 41 | `UI/Screens/PreGameScreen.cs` | 신규 | 291 | |
+| 42 | `UI/Screens/LiveGameScreen.cs` | 신규 | 247 | |
+| 43 | `UI/Screens/PauseSubstitutionScreen.cs` | 신규 | 537 | |
+| 44 | `UI/Screens/PostGameScreen.cs` | 신규 | 289 | |
+| 45 | `UI/Flow/RosterBootstrapper.cs` | 신규 | 70 | |
+| 46 | `UI/Flow/AppFlowController.cs` | 신규 | 546 | |
+| 47 | `UI/GameUiBootstrap.cs` | 신규 | 97 | |
+| 48 | `Gacha/GachaResult.cs` | 수정 +16 −0 | 33 | |
+| 49 | `Gacha/GachaManager.cs` | 수정 +42 −10 | 401 | |
+| 50 | `UI/Core/CardDisplayInfo.cs` | 신규 | 213 | |
+| 51 | `UI/Core/PlayerPhotoProvider.cs` | 신규 | 124 | |
+| 52 | `UI/Widgets/ToastView.cs` | 신규 | 80 | |
+| 53 | `UI/Widgets/CurrencyBarView.cs` | 신규 | 119 | |
+| 54 | `UI/Widgets/CardView.cs` | 신규 | 824 | |
+| 55 | `UI/Widgets/CardCellView.cs` | 신규 | 226 | |
+| 56 | `UI/Widgets/CardGridView.cs` | 신규 | 474 | |
+| 57 | `UI/Screens/CardPickerScreen.cs` | 신규 | 192 | |
+| 58 | `UI/Screens/CardDetailScreen.cs` | 신규 | 114 | |
+| 59 | `UI/Screens/LobbyScreen.cs` | 신규 | 201 | |
+| 60 | `UI/Screens/InventoryScreen.cs` | 신규 | 188 | |
+| 61 | `UI/Screens/GachaScreen.cs` | 신규 | 453 | |
+| 62 | `UI/Screens/LineUpScreen.cs` | 신규 | 647 | |
+| 63 | `UI/Screens/EnhanceScreen.cs` | 신규 | 568 | |
+| 64 | `UI/Screens/TrainScreen.cs` | 신규 | 390 | |
+| 65 | `UI/Screens/CombineScreen.cs` | 신규 | 578 | |
+| 66 | `UI/Screens/DismantleScreen.cs` | 신규 | 365 | |
+| 67 | `UI/Screens/GoldenGloveCraftScreen.cs` | 신규 | 545 | |
+| 68 | `UI/Screens/PostSeasonScreen.cs` | 신규 | 253 | |
+| 69 | `UI/Core/UiEase.cs` | 신규 | 52 | |
+| 70 | `UI/Core/UiTween.cs` | 신규 | 64 | |
+| 71 | `UI/Core/UiAnimator.cs` | 신규 | 79 | |
+| 72 | `UI/Core/UiEffectKind.cs` | 신규 | 16 | |
+| 73 | `UI/Core/UiParticleSettings.cs` | 신규 | 88 | |
+| 74 | `UI/Core/UiEffects.cs` | 신규 | 241 | |
+| 75 | `UI/Widgets/UiEffectLayer.cs` | 신규 | 278 | |
+| 76 | `UI/Core/UiEventBinder.cs` | 신규 | 55 | |
+| 77 | `UI/Core/UiWidgetBehaviour.cs` | 신규 | 85 | |
+| 78 | `UI/Core/UiScreenBehaviour.cs` | 신규 | 201 | |
+| 79 | `UI/Core/UiTabStyle.cs` | 신규 | 33 | |
+| 80 | `Player/GameFlowManager.cs` | 수정 +65 −3 | 211 | |
+| 81 | `Line Up/LineUpManager.cs` | 수정 +50 −31 | 479 | |
+| 82 | `UI/Core/CardMaterials.cs` | 신규 | 129 | |
+| 83 | `UI/Core/CardTextMaterials.cs` | 신규 | 79 | |
+| 84 | `UI/Core/EnhanceBadgeStyle.cs` | 신규 | 53 | |
+| 85 | `UI/Widgets/CardStyle.cs` | 신규 | 133 | |
+| 86 | `UI/Widgets/GachaRevealCard.cs` | 신규 | 758 | |
+| 87 | `UI/Widgets/GachaRevealView.cs` | 신규 | 314 | |
+| 88 | `Gacha/GachaHistoryEntry.cs` | 신규 | 23 | |
+| 89 | `Gacha/GachaHistory.cs` | 신규 | 45 | |
+| 90 | `UI/Widgets/GachaHistoryPanel.cs` | 신규 | 286 | |
+| 91 | `GoldenGlove/GoldenGloveCraftManager.cs` | 수정 +2 −1 · 미미 | 151 | |
+| 92 | `UI/Core/UiPressFeedback.cs` | 신규 | 105 | |
+| 93 | `UI/Widgets/GachaLightParticles.cs` | 신규 | 193 | |
+| 94 | `Inventory/CardFilter.cs` | 수정 +49 −24 | 79 | |
+| 95 | `UI/Widgets/CardFilterButtonView.cs` | 신규 | 134 | |
+| 96 | `UI/Widgets/CardFilterPanel.cs` | 신규 | 256 | |
+| 97 | `Enhance/EnhanceManager.cs` | 수정 +100 −54 | 263 | |
+| 98 | `UI/Widgets/EnhanceCardTileView.cs` | 신규 | 206 | |
+| 99 | `UI/Screens/CardWorkScreen.cs` | 신규 | 439 | |
+| 100 | `Combine/CombineManager.cs` | 수정 +42 −1 | 220 | |
+| 101 | `UI/Screens/TargetWorkScreen.cs` | 신규 | 246 | |
+| 102 | `Dismantle/DismantleManager.cs` | 수정 +6 −0 · 미미 | 174 | |
+| 103 | `UI/Core/ScreenBlur.cs` | 신규 | 67 | |
+| 104 | `UI/Widgets/RewardLine.cs` | 신규 | 14 | |
+| 105 | `UI/Widgets/RewardPopupView.cs` | 신규 | 232 | |
+| 106 | `UI/Widgets/TeamSelectButtonView.cs` | 신규 | 136 | |
+| 107 | `UI/Widgets/TitleKeyArtView.cs` | 신규 | 425 | |
+| 108 | `UI/Core/UiFlipbook.cs` | 신규 | 38 | |
+| 109 | `UI/Widgets/TitleEmblemView.cs` | 신규 | 437 | |
+| 110 | `UI/Widgets/AppBackdrop.cs` | 신규 | 75 | |
+| 111 | `UI/Widgets/LobbyMenuTileView.cs` | 신규 | 113 | |
+| 112 | `UI/Widgets/TeamEmblemTokenView.cs` | 신규 | 217 | |
+| 113 | `UI/Core/AlphaContour.cs` | 신규 | 193 | |
+| 114 | `UI/Widgets/EmblemTokenMesh.cs` | 신규 | 237 | |
+| 115 | `Simulation/SimulationBatterLog.cs` | 수정 +2 −2 · 미미 | 58 | |
+| 116 | `Simulation/SimulationStealLog.cs` | 수정 +2 −2 · 미미 | 38 | |
+| 117 | `ProbabilityModels/StealCalculator.cs` | 수정 +2 −2 · 미미 | 80 | |
+| 118 | `Simulation/GameSimulator.cs` | 수정 +3 −3 · 미미 | 259 | |
+| 119 | `UI/Core/BroadcastPanel.cs` | 신규 | 136 | |
+| 120 | `UI/Widgets/MatchLineupColumnView.cs` | 신규 | 102 | |
+| 121 | `UI/Widgets/MatchLineupRowView.cs` | 신규 | 140 | |
+| 122 | `UI/Widgets/ModeSwitchView.cs` | 신규 | 149 | |
+| 123 | `UI/Widgets/PlayerFaceView.cs` | 신규 | 82 | |
+| 124 | `UI/Widgets/StandingsRowView.cs` | 신규 | 125 | |
+| 125 | `UI/Widgets/StandingsTableView.cs` | 신규 | 66 | |
+| 126 | `UI/Widgets/SubstitutionPreviewView.cs` | 신규 | 133 | |
+| 127 | `Core/AppFrameRate.cs` | 신규 | 17 | |
+| 128 | `Core/SingletonBehaviour.cs` | 수정 +0 −2 · 미미 | 28 | |
+| 129 | `ProbabilityModels/BaseRunningCalculator.cs` | 수정 +0 −1 · 미미 | 240 | |
+| 130 | `Cards/CardDataManager.cs` | 수정 +0 −2 · 미미 | 106 | |
+| 131 | `League/LeagueSaveService.cs` | 수정 +0 −1 · 미미 | 196 | |
+| 132 | `Save/LocalFileStorage.cs` | 수정 +0 −1 · 미미 | 145 | |
+| 133 | `UI/Widgets/ConfirmPopupView.cs` | 신규 | 204 | |
+| 134 | `UI/Widgets/GachaBannerView.cs` | 신규 | 303 | |
+| 135 | `UI/Widgets/GachaRevealStage.cs` | 신규 | 232 | |
+
+**에디터 도구 (빌드에 안 들어감 — 성능 영향 없음, 마지막에 선택)**
+
+| # | 파일 | 구분 | 줄 | 상태 |
+|---|---|---|---|---|
+| 136 | `Editor/StatBaselineValidator.cs` | 수정 +4 −4 · 미미 | 381 | |
+| 137 | `Editor/UiFontAssetBuilder.cs` | 신규 | 230 | |
+| 138 | `Editor/UiPrefabBaker.cs` | 신규 | 212 | |
+| 139 | `Editor/UiSceneBuilder.cs` | 신규 | 148 | |
+| 140 | `Editor/PlayerPhotoImporter.cs` | 신규 | 42 | |
+| 141 | `Editor/CardArtImporter.cs` | 신규 | 53 | |
+| 142 | `Editor/UiArtImporter.cs` | 신규 | 59 | |
+| 143 | `Editor/MobileTextureFormatImporter.cs` | 신규 | 72 | |
+| 144 | `Editor/AiRosterSeedImporter.cs` | 수정 +0 −11 | 465 | |
+| 145 | `Editor/AiRosterValidator.cs` | 수정 +0 −9 | 284 | |
+| 146 | `Editor/CardIdDrawer.cs` | 수정 +0 −9 | 143 | |
+| 147 | `Editor/CardSearchDropdown.cs` | 수정 +0 −5 · 미미 | 66 | |
+
+### 1-2. 최적화 전 기준선 (세션 70, 11-18)
+
+**조건**: 개발 빌드(`Builds/Android/BaseBallManager_dev.apk`, IL2CPP · Vulkan) · Galaxy S21+(SM-G996N) · PC Profiler 를 USB(`adb forward tcp:34999 localabstract:Unity-com.DefaultCompany.BaseBallManager` → `<Enter IP>` `127.0.0.1:34999`)로 연결. 캡처 사진 5장은 `ProfilerCaptures/baseline_2026-11-18/`(git 제외, 로컬 전용).
+폰 화면에서는 URP 렌더링 디버거(세 손가락 두 번 탭 → Display Stats)로 FPS · CPU · GPU · 병목 비율을 본다. 메모리는 PC Profiler 에서만 보인다.
+
+| 항목 | 실측 | 해석 |
+|---|---|---|
+| 가만히 있을 때 | 프레임 15.5~17.8ms 중 대기(`WaitForTargetFPS` · `Gfx.WaitForPresentOnGfxThread`) 9.4~11.8ms → **실제 일 약 4.5~6ms** · GC 할당 0B | 60프레임 유지, 여유 약 10ms. 평상시 FPS 는 문제 아님 |
+| 뽑기 누른 순간 | CPU 66ms 초과 1프레임 + 같은 프레임에 메모리 계단 상승 · GC 할당 스파이크 | 연출 에셋 불러오기 · 생성이 한 프레임에 몰림 (원인 함수는 그 프레임 Hierarchy 로 확정 필요) |
+| 뽑기 이후 | Highlights GPU 줄 노란 표시가 거의 매 프레임 (다른 화면엔 없음) | GPU 시간이 16.6ms 초과. 화면을 덮는 반투명 층 겹침(오버드로) 추정 — Frame Debugger · 렌더링 디버거 GPU Frame 으로 확인 |
+| 화면 첫 진입 | 인벤토리 · 강화 · 훈련 · 돌파 처음 들어갈 때 CPU 피크 (작성자 관찰) | 추정: 카드 아트 · 썸네일 동기 로드(`Resources.Load`) + 칸 생성 + 새 글자 아틀라스 굽기. 피크 프레임 Hierarchy 로 확정 필요 |
+| 리그 진행 | 평상시 실제 일 약 4.9ms · CPU 빨간 표시(16.6ms 초과) 주기적으로 약 10곳 · 정점 · 삼각형 수가 계단식으로 계속 증가 | 경기 중 주기적 끊김 원인 미확정. 중계 줄이 쌓이며 그리는 양이 느는 것으로 보임 — 상한 확인 필요 |
+| 렌더링 | 가벼운 화면 배치 17 · SetPass 9 / 사진 3 시점 배치 58 · SetPass 51 / 리그 배치 44 · SetPass 31 | SetPass 가 배치 수에 가깝다 = 재질(셰이더)이 자주 바뀌어 묶이지 못함. UI 배칭 단계에서 다룬다 |
+| 메모리 (사진 3) | 총 1.33GB = 추적 1.06GB(사용) + 추적 밖 156MB. 텍스처 218장 303MB · 관리 힙 29.8MB · **Other 0.66GB** · 프로파일러 38MB · GameObject 6,184 | 관리 힙은 작다(GC 문제 없음). Other 의 대부분은 **폰트 엔진**으로 판명 (1-2-1) |
+| 메모리 (리그) | 1.05~1.06GB → 리그 진입 후 1.37GB. 그중 텍스처 증가는 약 25MB | 약 300MB 가 텍스처 밖에서 늘었다 → 폰트 엔진 증가로 판명 (1-2-1) |
+
+#### 1-2-1. 전체 실측 (세션 70, 폰을 adb 로 직접 조작 · 앱 새로 시작 → 로비 → 인벤토리 · 강화 · 훈련 → 뽑기 10회 → 로비 → 리그 경기)
+
+방법: 프로파일러 프레임 데이터를 에디터 코드로 읽음(`ProfilerDriver.GetRawFrameDataView` — 카운터 `CPU Main Thread Frame Time` · `GPU Frame Time` · 배치 · 메모리, 튄 프레임은 마커별 자기 시간). 메모리는 Memory Profiler 1.2.0 으로 폰에서 스냅샷 3장(`ProfilerCaptures/mem1~3*.snap`, git 제외). 폰 세이브는 백업 → 측정 → 복원(md5 일치 확인).
+
+| 화면 | CPU 메인(평균) | GPU(평균 · 16.7ms 초과 비율) | 배치 / SetPass | 비고 |
+|---|---|---|---|---|
+| 로비 | 6.6ms | 8.0~8.4ms · 0% | 47~58 / 30 | 여유 있음 |
+| 인벤토리 | 7.5ms | 11.5ms · **21%** (p95 17.4) | **215 / 123** | 카드 칸마다 재질이 달라 묶이지 않음 → GPU 부담 |
+| 강화 | — | — | 177 / — | 인벤토리와 같은 카드 목록 |
+| 뽑기 배너 | 6.7ms | 12.2ms · 2% | 67 / 34 | |
+| 뽑기 공개(10장 뒤집기) | 7.8ms | 12.3ms · **23%** (최대 22.6) | 최대 181 / 97 | **GPU 병목** — 이 구간 30ms대 프레임은 CPU 일이 거의 없음 |
+| 리그 경기 관전 | 7.3ms | 8.0ms · 0% | 44 / 31 | 15초에 GC 615KB · 삼각형 1711→1787 증가 |
+
+**순간 멈춤 (원인 마커 = 그 프레임의 자기 시간 상위)**
+
+| 순간 | 프레임 | 원인 |
+|---|---|---|
+| 훈련 화면 진입 | **372ms** | `File.Read` 84ms(썸네일 · 카드 그림 동기 로드) · `GameObject.AddComponent` 46ms(카드 칸을 코드로 조립) · 클릭 처리 C# 39ms · `TransformChangeSystem` 38ms · `Image.OnEnable` 20ms · TMP `Awake` 13ms · **`GC.Collect` 10.5ms** · 그 프레임 GC 할당 2.3MB |
+| 로비 복귀 | 29~71ms | `AppFlowController.Update` 안 C# 53ms(자기 시간 — 사진 일괄 해제 `UnloadAll` · 자동 저장 추정) · GC 183KB · 텍스처 285→255MB |
+| 뽑기 화면 진입 | 58ms | `File.Read` 22ms(배너 그림 로드) |
+| 경기 중 | 52ms | `File.Read` 22ms(경기 중 그림 첫 로드) · 새 한글 글자 래스터화(`TMP.TryAddCharacter` · `GlyphRasterizer`) |
+| 뽑기 누른 순간 | (작성자 캡처 66ms+) | 이번 측정은 기록 버퍼(33초) 밖이라 놓침 |
+
+**메모리 — 'Other 0.66GB' 의 정체: 폰트 엔진**
+
+| 스냅샷 | 폰트 엔진 (Layout Tables + Substitution) | 텍스처(Texture2D) | RenderTexture | 관리 힙 | GameObject |
+|---|---|---|---|---|---|
+| ① 앱 시작 직후 로비 | **518MB** (488 + 30) | 177장 약 210MB | 약 42MB | 24.6MB | 4,722 |
+| ② 화면 순회 후 로비 | **575MB** (542 + 33) | — | — | 43.8MB | 7,733 |
+| ③ 리그 경기 중 | **805MB** (759 + 46) | 216장 약 275MB | 약 36MB | 43.8MB | 8,078 |
+
+- 🔴 **폰트 엔진이 최대 메모리 소비원**이고 새 글자가 화면에 나올수록 계속 커진다(리그 +230MB). 두 TMP 폰트 에셋 모두 `m_GetFontFeatures: 1`(OpenType 커닝 · 대체 표를 실행 중에 읽음). 원본 폰트의 GPOS 표는 Pretendard 112KB / 이사만루 2KB → **Pretendard 의 클래스 커닝을 글자 쌍으로 펼쳐 저장하는 것으로 추정**. 확인 방법: `UiKoreanFont` 의 Get Font Features 를 끄고 같은 순서로 재측정
+- 🔴 카드 그림 1398×1957 무압축(RGBA32 + 밉맵) **장당 15.7MB 실측**, 앱 시작 직후 로비에서 이미 8장(약 126MB) · 리그에선 9장. 한 번 올라오면 내려가지 않음(`UiSprites` 캐시)
+- 🟠 URP 가 화면 크기(1080×2400) HDR 중간 버퍼 2장(`B10G11R11`) + 깊이 버퍼 + 2D 라이트 텍스처(540×1200)를 매 프레임 쓰고 마지막에 화면으로 복사(`BlitFinalToBackBuffer`) — UI 전용 게임엔 불필요할 가능성. 메모리 약 36~42MB + GPU 대역폭. 로비 GPU 8ms 의 일부로 추정
+- 🟡 GameObject 가 화면을 돌 때마다 늘고(4.7k → 8.1k) 줄지 않음 — 카드 칸 · 중계 줄을 한 번 만들면 들고 있는 구조
+- 개발 빌드 측정 비용: 프로파일러 32~36MB · `Profiler.FlushMemoryCounters` 프레임당 1~2ms (출시 빌드엔 없음)
+
+
 ---
 
 ## 2. 다음 할 일
+
+### 2-0. 🔜 최적화 계획 (세션 70 수립 · 기준선은 1-2-1)
+
+**모든 단계 공통 진행 방식**
+1. Claude 가 What · How · Why 와 수정 코드를 제시 → **작성자가 직접 입력** → Claude 가 Read 로 검수 · 컴파일 확인
+2. 단계가 끝날 때마다 개발 빌드로 폰 재측정 — 1-2-1 과 같은 순서 · 5분 이내 · 결과를 "후" 로 기록
+3. 한 단계 = 한 커밋. 측정으로 효과가 확인되지 않으면 되돌린다
+4. 순서는 **효과(실측 크기) ÷ 수고** 가 큰 것부터. 측정 전에 추측으로 고치지 않는다
+
+| 단계 | 대상 (실측 근거) | 방법 | 확인 지표 |
+|---|---|---|---|
+| 0 | 정리 | Memory Profiler 패키지 · `.gitignore`(`/ProfilerCaptures/`) · 기준선 기록 커밋 | — |
+| 1 | 🔴 폰트 엔진 518 → 805MB (최대 소비원, 글자가 늘수록 증가) | 에디터 플레이 모드 스냅샷으로 원인 먼저 확정 (Get Font Features 켬/끔 비교) → 확정되면 두 폰트 에셋 설정 변경 · 영문 자간 눈 확인 | Font Engine 루트 크기 · 리그 후 증가량 |
+| 2 | 🔴 카드 그림 장당 15.7MB 무압축 × 8~9장 상주 | ① 현재 크기로 ASTC + 밉맵이 되는지 재확인 ② 안 되면 2048 정사각(POT) 캔버스 + 스프라이트 영역 지정 + 카드 셰이더 UV 점검 | Texture Memory · 그리드/상세 화질 |
+| 3 | 🟠 URP 중간 버퍼(HDR 2장 · 깊이 · 2D 라이트) + 최종 복사 | 렌더러 · 파이프라인 에셋에서 UI 전용 게임에 불필요한 것 끄기 (설정 위주) | GPU ms(로비 8ms) · RenderTexture 메모리 |
+| 4 | 🔴 화면 첫 진입 372ms · 로비 복귀 53ms | `ProfilerMarker` 로 내 코드 구간을 계측해 원인 확정 → 카드 칸 미리 만들기 · 프리팹 Instantiate · 썸네일 비동기 로드 · 할당 줄여 `GC.Collect` 제거 · 자동 저장/사진 해제 분리 | 진입 프레임 최대 ms · 그 프레임 GC 할당 |
+| 5 | 🟠 GPU 초과: 인벤토리 21% · 뽑기 공개 23% / 인벤토리 배치 215 · SetPass 123 | (학습 단계) Frame Debugger 로 배치가 끊기는 이유 확인 → 겹친 반투명 층(오버드로) 줄이기 → Sprite Atlas · 재질 통일로 묶기 | GPU 16.7ms 초과 비율 · 배치/SetPass |
+| 6 | 2차 리팩토링 목록 135개 (1-1) | 순서대로 검수 · 작성자 입력. 1~5 에서 손댄 파일은 그때 표시. 핫패스 할당(리그 15초 615KB) · GameObject 누적(4.7k → 8.1k)도 여기서 | 파일별 ✅ |
+| 7 | 마무리 | 같은 순서로 최종 측정 · 전후 비교 표 · 출시 빌드 크기 · PR | — |
+
+- 아직 못 잡은 순간(뽑기 누른 프레임 · 인벤토리/강화 첫 진입)은 4단계에서 `ProfilerMarker` 를 넣은 뒤 다시 잰다
+- 효과 수치는 단계마다 실측으로 확정한다. 계획 단계의 기대치는 추정이다
 
 ### 2-0-A. 🔜 다음 세션 시작점 (세션 54 종료 시점)
 
