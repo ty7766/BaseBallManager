@@ -314,6 +314,7 @@
   - 측정물: `ProfilerCaptures/fontOff_mem1~3*.snap`, 켬 쪽 APK 는 `Builds/Android/BaseBallManager_dev_fontOn.apk` 로 보관
   - 작성자 눈 확인: 영문 · 숫자 자간 이상 없음
   - 따라 정리: `UiFontAssetBuilder` 가 본문 폰트를 다시 만들 때도 `getFontFeatures = false` (메뉴를 다시 돌려도 켜지지 않게) · `UiFontProvider` 의 OS 폰트 대체 경로 삭제 (Pretendard 자산이 게임에 들어 있고, 모바일엔 그 OS 폰트도 없어 쓰이지 않던 코드 — 자산이 없으면 LogError + TMP 기본 폰트)
+- 플레이테스트 반영: 카드 포지션 글자 104 → 120 (OVR 218 대비 0.48 → 0.55). 카드가 든 프리팹 7장 다시 구움 — fileID 를 빼고 비교해 포지션 글자 크기 · 칸 높이만 바뀐 것 확인, 내용 변화 없는 나머지 7장은 되돌림
 - 효과 수치는 단계마다 실측으로 확정한다. 계획 단계의 기대치는 추정이다
 
 ### 2-0-A. 🔜 다음 세션 시작점 (세션 54 종료 시점)
