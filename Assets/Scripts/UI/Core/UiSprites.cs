@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 /// <summary>
@@ -57,6 +58,9 @@ public static class UiSprites
 
     private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>(32);
     private static readonly HashSet<string> Warned = new HashSet<string>();
+    //미리 읽기를 걸어 두고 아직 끝나지 않은 경로
+    private static readonly HashSet<string> Pending = new HashSet<string>();
+    private static readonly ProfilerMarker LoadMarker = new ProfilerMarker("BBM.Sprite.Load");
 
     /// <summary>
     /// 스프라이트 1장. 경로는 Resources/UI 기준 상대 경로다 ("Match/panel_large")
@@ -69,7 +73,10 @@ public static class UiSprites
         if (Cache.TryGetValue(relativePath, out Sprite cached))
             return cached;
 
-        Sprite loaded = Resources.Load<Sprite>(ResourceRoot + relativePath);
+        Sprite loaded;
+
+        using (LoadMarker.Auto())
+            loaded = Resources.Load<Sprite>(ResourceRoot + relativePath);
 
         if (loaded == null && Warned.Add(relativePath))
             Debug.LogWarning($"[UiSprites]: '{ResourceRoot}{relativePath}' 스프라이트를 찾지 못했습니다");
@@ -77,5 +84,28 @@ public static class UiSprites
         Cache[relativePath] = loaded;
 
         return loaded;
+    }
+
+    /// <summary>
+    /// 스프라이트를 백그라운드에서 미리 읽어 캐시에 넣는다. 이미 있거나 읽는 중이면 아무것도 하지 않는다.
+    /// 다 읽기 전에 Get 이 불리면 그 자리에서 마저 읽는다 (같은 에셋)
+    /// </summary>
+    public static void PreloadAsync(string relativePath)
+    {
+        if (string.IsNullOrEmpty(relativePath) || Cache.ContainsKey(relativePath) || !Pending.Add(relativePath))
+            return;
+
+        ResourceRequest request = Resources.LoadAsync<Sprite>(ResourceRoot + relativePath);
+
+        request.completed += _ => OnPreloaded(relativePath, request);
+    }
+
+    //Get 이 먼저 동기로 읽어 캐시에 넣었으면 같은 에셋이므로 그대로 둔다
+    private static void OnPreloaded(string relativePath, ResourceRequest request)
+    {
+        Pending.Remove(relativePath);
+
+        if (!Cache.ContainsKey(relativePath))
+            Cache[relativePath] = request.asset as Sprite;
     }
 }

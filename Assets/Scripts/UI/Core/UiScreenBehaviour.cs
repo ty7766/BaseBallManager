@@ -1,4 +1,7 @@
-﻿using UnityEngine;
+﻿using System;
+using System.Collections.Generic;
+using Unity.Profiling;
+using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
@@ -14,6 +17,11 @@ public abstract class UiScreenBehaviour : MonoBehaviour
     /// 프리팹이 놓이는 Resources 하위 폴더
     /// </summary>
     public const string PrefabResourceRoot = "UI/Screens/";
+
+    //프로파일러 계측 이름. 화면별 이름(BBM.Show.InventoryScreen)은 종류마다 처음 띄울 때 한 번 만든다
+    private static readonly Dictionary<Type, ProfilerMarker> ShowMarkers = new Dictionary<Type, ProfilerMarker>(24);
+    private static readonly ProfilerMarker ActivateMarker = new ProfilerMarker("BBM.Screen.Activate");
+    private static readonly ProfilerMarker OnShownMarker = new ProfilerMarker("BBM.Screen.OnShown");
 
     [SerializeField] private CanvasGroup _fadeGroup;
 
@@ -74,17 +82,25 @@ public abstract class UiScreenBehaviour : MonoBehaviour
     {
         bool wasVisible = gameObject.activeSelf;
 
-        gameObject.SetActive(visible);
-
         if (!visible)
         {
+            gameObject.SetActive(false);
+
             if (wasVisible)
                 OnHidden();
 
             return;
         }
 
-        OnShown();
+        using (GetShowMarker().Auto())
+        {
+            using (ActivateMarker.Auto())
+                gameObject.SetActive(true);
+
+            using (OnShownMarker.Auto())
+                OnShown();
+        }
+
         UiEffects.FadeIn(_fadeGroup, FadeInSeconds);
     }
 
@@ -154,6 +170,20 @@ public abstract class UiScreenBehaviour : MonoBehaviour
     private void MarkEventsBound()
     {
         _eventsBound = true;
+    }
+
+    //화면 종류별 계측 이름을 처음 쓸 때 만든다
+    private ProfilerMarker GetShowMarker()
+    {
+        Type screenType = GetType();
+
+        if (ShowMarkers.TryGetValue(screenType, out ProfilerMarker marker))
+            return marker;
+
+        marker = new ProfilerMarker("BBM.Show." + screenType.Name);
+        ShowMarkers[screenType] = marker;
+
+        return marker;
     }
 
     /// <summary>

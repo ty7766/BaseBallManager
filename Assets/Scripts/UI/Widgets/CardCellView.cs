@@ -3,8 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 목록·그리드에 깔리는 카드 1장. 실제 카드 그림(<see cref="CardView"/>)을 그대로 쓰고
-/// 선택 테두리 · 흐리게만 더한다 (잠금 자물쇠는 카드가 직접 그린다). 뒷면은 만들지 않아 노드 수를 절반으로 줄인다
+/// 목록·그리드에 깔리는 카드 1장. 실제 카드 그림(<see cref="CardView"/>)을 그대로 쓰고 선택 테두리 · 흐리게만 더한다.
+/// 첫 칸만 코드로 조립해 원본으로 꺼 두고, 칸은 원본을 복제해 만든다 (AddComponent 수십 번 대신 엔진 복제 한 번)
 /// </summary>
 public class CardCellView
 {
@@ -20,9 +20,16 @@ public class CardCellView
     private const float CheckDimAlpha = 0.75f;
     private const float CheckSize = 150f;
     private const string CheckSprite = "Common/check_circle";
+    private const string CellName = "CardCell";
+    private const string BorderName = "Border";
+    private const string BlockedDimName = "BlockedDim";
+    private const string BlockedTextName = "BlockedText";
 
     public RectTransform Root => _root;
     public int InstanceId { get; private set; }
+
+    //복제 원본. 캔버스 밖 꺼진 보관 노드 아래에 한 번만 조립한다 (씬이 바뀌어 사라지면 다시 만든다)
+    private static RectTransform _template;
 
     private readonly RectTransform _root;
     private readonly CardView _card;
@@ -38,33 +45,19 @@ public class CardCellView
     private bool _checkStyle;
     private bool _selected;
 
+    /// <summary>
+    /// 원본을 복제해 parent 아래에 꺼진 칸을 만든다. 버튼 핸들러는 복제본이 켜질 때 스스로 다시 건다
+    /// </summary>
     public CardCellView(Transform parent)
     {
-        _root = UiBuilder.CreateRect(parent, "CardCell");
-        UiBuilder.Place(_root, 0f, 0f, CellWidth, CellHeight);
+        _root = UnityEngine.Object.Instantiate(GetTemplate(), parent, false);
+        _root.name = CellName;
 
-        _group = _root.gameObject.AddComponent<CanvasGroup>();
-
-        _card = CardView.Bake(_root, CellWidth, false);
-        UiBuilder.Stretch(_card.Root, 0f, 0f, 0f, 0f);
-
-        _border = UiBuilder.CreateImage(_root, "Border", UiPalette.ButtonPrimary,
-            UiSprites.CardFrame, Image.Type.Sliced);
-        UiBuilder.Stretch(_border.rectTransform,
-            -BorderThickness, -BorderThickness, -BorderThickness, -BorderThickness);
-        _border.raycastTarget = false;
-        _border.gameObject.SetActive(false);
-
-        _blockedDim = UiBuilder.CreateImage(_root, "BlockedDim",
-            UiPalette.WithAlpha(Color.black, BlockedDimAlpha), UiSprites.CardFill, Image.Type.Sliced);
-        UiBuilder.Stretch(_blockedDim.rectTransform, 0f, 0f, 0f, 0f);
-        _blockedDim.raycastTarget = false;
-
-        _blockedText = UiBuilder.CreateText(_blockedDim.transform, "BlockedText", 40f,
-            UiPalette.Text1, TMPro.TextAlignmentOptions.Center);
-        UiBuilder.Stretch(_blockedText.rectTransform, 8f, 0f, 8f, 0f);
-
-        _blockedDim.gameObject.SetActive(false);
+        _group = _root.GetComponent<CanvasGroup>();
+        _card = _root.GetComponentInChildren<CardView>(true);
+        _border = _root.Find(BorderName).GetComponent<Image>();
+        _blockedDim = _root.Find(BlockedDimName).GetComponent<Image>();
+        _blockedText = _blockedDim.transform.Find(BlockedTextName).GetComponent<TMPro.TextMeshProUGUI>();
     }
 
     /// <summary>
@@ -163,6 +156,53 @@ public class CardCellView
     {
         _onLongPress = onLongPress;
         _card.SetLongPressHandler(onLongPress == null ? null : OnLongPressed);
+    }
+
+    //원본이 없으면 꺼진 보관 노드 아래에 조립한다. 원본 자신도 꺼 두어 복제본이 꺼진 채로 나온다
+    private static RectTransform GetTemplate()
+    {
+        if (_template != null)
+            return _template;
+
+        GameObject holder = new GameObject("CardCellTemplateHolder");
+
+        holder.SetActive(false);
+        _template = BuildTemplate(holder.transform);
+        _template.gameObject.SetActive(false);
+
+        return _template;
+    }
+
+    //칸 하나를 코드로 조립한다. 원본을 만들 때 한 번만 돈다
+    private static RectTransform BuildTemplate(Transform parent)
+    {
+        RectTransform root = UiBuilder.CreateRect(parent, CellName);
+        UiBuilder.Place(root, 0f, 0f, CellWidth, CellHeight);
+
+        root.gameObject.AddComponent<CanvasGroup>();
+
+        CardView card = CardView.Bake(root, CellWidth, false);
+        UiBuilder.Stretch(card.Root, 0f, 0f, 0f, 0f);
+
+        Image border = UiBuilder.CreateImage(root, BorderName, UiPalette.ButtonPrimary,
+            UiSprites.CardFrame, Image.Type.Sliced);
+        UiBuilder.Stretch(border.rectTransform,
+            -BorderThickness, -BorderThickness, -BorderThickness, -BorderThickness);
+        border.raycastTarget = false;
+        border.gameObject.SetActive(false);
+
+        Image blockedDim = UiBuilder.CreateImage(root, BlockedDimName,
+            UiPalette.WithAlpha(Color.black, BlockedDimAlpha), UiSprites.CardFill, Image.Type.Sliced);
+        UiBuilder.Stretch(blockedDim.rectTransform, 0f, 0f, 0f, 0f);
+        blockedDim.raycastTarget = false;
+
+        TMPro.TextMeshProUGUI blockedText = UiBuilder.CreateText(blockedDim.transform, BlockedTextName, 40f,
+            UiPalette.Text1, TMPro.TextAlignmentOptions.Center);
+        UiBuilder.Stretch(blockedText.rectTransform, 8f, 0f, 8f, 0f);
+
+        blockedDim.gameObject.SetActive(false);
+
+        return root;
     }
 
     private void OnLongPressed()

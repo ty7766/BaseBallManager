@@ -1,5 +1,6 @@
 ﻿using System;
 using TMPro;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -65,6 +66,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
     private const float ThumbMaxDisplayWidth = 360f;
 
+    private static readonly ProfilerMarker SetCardMarker = new ProfilerMarker("BBM.Card.SetCard");
+
     [SerializeField] private RectTransform _front;
     [SerializeField] private RectTransform _back;
     [SerializeField] private float _scale;
@@ -108,6 +111,10 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private bool _showBack;
     private float _displayWidth;
     private string _photoKey;
+    //백그라운드로 읽힌 썸네일을 받는 곳. 요청마다 대리자를 새로 만들지 않도록 처음 한 번만 만든다
+    private Action<string, Sprite> _onThumbLoaded;
+    //지금 썸네일을 기다리는지. 그 사이 원본으로 바뀌면 늦게 온 썸네일을 버린다
+    private bool _wantsThumb;
     private bool _cardFontApplied;
     //두 자리 중 가장 넓은 숫자 (예: "00"). 폭 자체가 아니라 문자열을 들고 있다가 매번 같이 잰다
     private string _ovrWidestTwoDigits;
@@ -246,62 +253,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     /// </summary>
     public void SetCard(CardDisplayInfo info)
     {
-        ApplyCardFont();
-
-        _emptyText.gameObject.SetActive(false);
-        _front.gameObject.SetActive(!_showBack);
-
-        if (_hasBack)
-            _back.gameObject.SetActive(_showBack);
-
-        CardStyle style = CardStyle.Get(info.CardType, info.CardGrade);
-        Color typeColor = CardVisualLookup.GetTypeColor(info.CardType);
-
-        ApplyBase(_frontBase, style);
-        _frontBase.material = CardMaterials.GetHolo(style);
-
-        if (_hasBack)
-            ApplyBase(_backBase, style);
-
-        ShowSprite(_overlay, style.OverlaySprite);
-        ShowSprite(_foreground, style.ForegroundSprite);
-
-        _photoBack.material = CardMaterials.GetPhotoBack(style);
-        _photo.material = CardMaterials.GetPhoto(style);
-        _photoKey = info.PhotoKey;
-        ApplyPhoto();
-
-        Material ovrMaterial = style.IsLightBase ? CardTextMaterials.LightShadow : CardTextMaterials.Shadow;
-
-        _ovrText.text = info.FinalOvr.ToString();
-        _ovrText.color = style.OvrColor;
-        _ovrText.fontSharedMaterial = ovrMaterial;
-        FitOvrWidth();
-
-        _positionText.text = info.Position;
-        _positionText.color = style.OvrColor;
-        _positionText.fontSharedMaterial = ovrMaterial;
-
-        Sprite logo = UiSprites.Get("Team/logo_" + info.TeamName);
-
-        _teamLogo.sprite = logo;
-        _teamLogo.gameObject.SetActive(logo != null);
-
-        ApplyStars(info.CardGrade);
-        ApplyEnhanceBadge(info.EnhanceLevel);
-
-        _nameText.text = info.Name + YearOpenTag + PlayerLabelFormat.Year(info.Year) + YearCloseTag;
-
-        _shine.material = CardMaterials.Shine;
-        _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
-        _shine.gameObject.SetActive(true);
-        ApplyGlow(info.CardType);
-
-        if (_hasBack)
-            FillBack(info, typeColor);
-
-        _showsCard = true;
-        SetLocked(info.IsLocked);
+        using (SetCardMarker.Auto())
+            DrawCard(info);
     }
 
     /// <summary>
@@ -464,12 +417,33 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             ApplyPhoto();
     }
 
-    //화면 폭이 작으면 썸네일을 쓴다. 그리드 수백 장에 원본을 올리면 메모리가 터진다
+    //화면 폭이 작으면 썸네일을 쓴다(그리드 수백 장에 원본을 올리면 메모리가 터진다). 썸네일은 백그라운드로 읽어 다 읽히면 끼운다
     private void ApplyPhoto()
     {
         float shownWidth = _displayWidth > 0f ? _displayWidth : BaseWidth * _scale;
-        Sprite photo = PlayerPhotoProvider.Get(_photoKey, shownWidth <= ThumbMaxDisplayWidth);
 
+        _wantsThumb = shownWidth <= ThumbMaxDisplayWidth;
+
+        if (_onThumbLoaded == null)
+            _onThumbLoaded = OnThumbLoaded;
+
+        ShowPhoto(_wantsThumb
+            ? PlayerPhotoProvider.RequestThumb(_photoKey, _onThumbLoaded)
+            : PlayerPhotoProvider.Get(_photoKey, false));
+    }
+
+    //백그라운드로 읽힌 썸네일. 그 사이 다른 카드 · 원본으로 바뀌었거나 카드가 사라졌으면 버린다
+    private void OnThumbLoaded(string photoKey, Sprite photo)
+    {
+        if (this == null || !_wantsThumb || photoKey != _photoKey)
+            return;
+
+        ShowPhoto(photo);
+    }
+
+    //사진과 사진 뒤 그림자 · 빛 번짐을 함께 켜고 끈다
+    private void ShowPhoto(Sprite photo)
+    {
         _photo.sprite = photo;
         _photo.gameObject.SetActive(photo != null);
         _photoBack.sprite = photo;
@@ -570,6 +544,67 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         image.gameObject.SetActive(false);
 
         return image;
+    }
+
+    //카드 한 장의 앞 · 뒷면을 채운다
+    private void DrawCard(CardDisplayInfo info)
+    {
+        ApplyCardFont();
+
+        _emptyText.gameObject.SetActive(false);
+        _front.gameObject.SetActive(!_showBack);
+
+        if (_hasBack)
+            _back.gameObject.SetActive(_showBack);
+
+        CardStyle style = CardStyle.Get(info.CardType, info.CardGrade);
+        Color typeColor = CardVisualLookup.GetTypeColor(info.CardType);
+
+        ApplyBase(_frontBase, style);
+        _frontBase.material = CardMaterials.GetHolo(style);
+
+        if (_hasBack)
+            ApplyBase(_backBase, style);
+
+        ShowSprite(_overlay, style.OverlaySprite);
+        ShowSprite(_foreground, style.ForegroundSprite);
+
+        _photoBack.material = CardMaterials.GetPhotoBack(style);
+        _photo.material = CardMaterials.GetPhoto(style);
+        _photoKey = info.PhotoKey;
+        ApplyPhoto();
+
+        Material ovrMaterial = style.IsLightBase ? CardTextMaterials.LightShadow : CardTextMaterials.Shadow;
+
+        _ovrText.text = info.FinalOvr.ToString();
+        _ovrText.color = style.OvrColor;
+        _ovrText.fontSharedMaterial = ovrMaterial;
+        FitOvrWidth();
+
+        _positionText.text = info.Position;
+        _positionText.color = style.OvrColor;
+        _positionText.fontSharedMaterial = ovrMaterial;
+
+        Sprite logo = UiSprites.Get("Team/logo_" + info.TeamName);
+
+        _teamLogo.sprite = logo;
+        _teamLogo.gameObject.SetActive(logo != null);
+
+        ApplyStars(info.CardGrade);
+        ApplyEnhanceBadge(info.EnhanceLevel);
+
+        _nameText.text = info.Name + YearOpenTag + PlayerLabelFormat.Year(info.Year) + YearCloseTag;
+
+        _shine.material = CardMaterials.Shine;
+        _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
+        _shine.gameObject.SetActive(true);
+        ApplyGlow(info.CardType);
+
+        if (_hasBack)
+            FillBack(info, typeColor);
+
+        _showsCard = true;
+        SetLocked(info.IsLocked);
     }
 
     //베이스 스프라이트가 없으면 어두운 패널로 떨어진다. 물음표 카드가 바꿔 둔 9-슬라이스도 되돌린다
