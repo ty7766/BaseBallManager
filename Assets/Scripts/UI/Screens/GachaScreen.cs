@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -56,6 +57,8 @@ public class GachaScreen : UiScreenBehaviour
     private readonly List<CardDisplayInfo> _resultCards = new List<CardDisplayInfo>(TenRollCount);
     private readonly List<CardDisplayInfo> _featured = new List<CardDisplayInfo>(GachaBannerView.FeaturedCount);
     private GachaRevealStage _stage;
+    //배너에 있는 동안 공개 무대 · 카드를 미리 만드는 코루틴
+    private Coroutine _prewarm;
     private GachaHistoryPanel _historyPanel;
 
     private int _bannerIndex;
@@ -157,11 +160,18 @@ public class GachaScreen : UiScreenBehaviour
     protected override void OnShown()
     {
         Refresh();
+        _prewarm = StartCoroutine(PrewarmStage());
     }
 
     //다시 들어오면 일반 배너 · 무대 · 기록 창 닫힘 (뽑은 카드는 이미 인벤토리에 있다)
     protected override void OnHidden()
     {
+        if (_prewarm != null)
+        {
+            StopCoroutine(_prewarm);
+            _prewarm = null;
+        }
+
         _bannerIndex = 0;
         _historyPanel?.Close();
         _stage?.Close();
@@ -384,8 +394,7 @@ public class GachaScreen : UiScreenBehaviour
                 _resultCards.Add(info);
         }
 
-        if (_stage == null)
-            _stage = new GachaRevealStage(Root);
+        EnsureStage();
 
         string kind = BannerOrder[_bannerIndex] == GachaType.Signature ? "시그니쳐 뽑기" : "일반 뽑기";
 
@@ -400,6 +409,27 @@ public class GachaScreen : UiScreenBehaviour
     {
         _stage?.Close();
         Refresh();
+    }
+
+    //배너에 있는 동안 공개 무대 · 카드를 미리 만든다. 그림을 다 읽은 뒤 한 프레임에 한 장씩 조립한다
+    private IEnumerator PrewarmStage()
+    {
+        yield return StartCoroutine(GachaRevealStage.PreloadAssets());
+        yield return StartCoroutine(GachaRevealCard.PreloadAssets());
+        yield return null;
+        EnsureStage();
+
+        while (_stage.PrewarmNextCard())
+            yield return null;
+
+        _prewarm = null;
+    }
+
+    //무대는 처음 쓸 때 한 번 만든다
+    private void EnsureStage()
+    {
+        if (_stage == null)
+            _stage = new GachaRevealStage(Root);
     }
 
     //가장 좋은 카드의 색 — 골든글러브 > 시그니쳐 > 등급 별 색

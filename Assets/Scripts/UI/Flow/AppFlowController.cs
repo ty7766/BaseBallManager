@@ -256,13 +256,14 @@ public class AppFlowController : MonoBehaviour
         ShowLobby();
     }
 
-    //로비로 올 때마다 자동 저장하고 올려 둔 선수 사진을 내린 뒤, 카드 화면 첫 페이지에 쓸 그림을 백그라운드로 다시 읽어 둔다
+    //로비로 올 때마다 자동 저장하고 올려 둔 선수 사진을 내린 뒤, 카드 화면 첫 페이지에 쓸 그림 · 글자를 미리 준비한다
     private void ShowLobby()
     {
         AutoSave();
         _router.Show(_lobbyScreen);
         PlayerPhotoProvider.UnloadAll();
         CardScreenPreloader.Preload();
+        CardTextWarmer.WarmOnce(this);
     }
 
     private void ShowScreen(UiScreenBehaviour screen)

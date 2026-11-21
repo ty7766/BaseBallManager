@@ -87,17 +87,19 @@ public static class UiSprites
     }
 
     /// <summary>
-    /// 스프라이트를 백그라운드에서 미리 읽어 캐시에 넣는다. 이미 있거나 읽는 중이면 아무것도 하지 않는다.
-    /// 다 읽기 전에 Get 이 불리면 그 자리에서 마저 읽는다 (같은 에셋)
+    /// 스프라이트를 백그라운드에서 미리 읽어 캐시에 넣는다. 새로 읽기 시작했으면 그 요청을(코루틴이 기다릴 수 있다),
+    /// 이미 있거나 읽는 중이면 null 을 돌려준다. 다 읽기 전에 Get 이 불리면 그 자리에서 마저 읽는다 (같은 에셋)
     /// </summary>
-    public static void PreloadAsync(string relativePath)
+    public static ResourceRequest PreloadAsync(string relativePath)
     {
         if (string.IsNullOrEmpty(relativePath) || Cache.ContainsKey(relativePath) || !Pending.Add(relativePath))
-            return;
+            return null;
 
         ResourceRequest request = Resources.LoadAsync<Sprite>(ResourceRoot + relativePath);
 
         request.completed += _ => OnPreloaded(relativePath, request);
+
+        return request;
     }
 
     //Get 이 먼저 동기로 읽어 캐시에 넣었으면 같은 에셋이므로 그대로 둔다

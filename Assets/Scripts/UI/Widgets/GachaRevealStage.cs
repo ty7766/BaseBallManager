@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -60,7 +61,26 @@ public sealed class GachaRevealStage
     public bool IsAllRevealed => _reveal.IsAllRevealed;
 
     /// <summary>
-    /// 화면 전체를 덮는 무대를 만들고 숨겨 둔다. 처음 뽑을 때 한 번
+    /// 무대를 만들 때 그 자리에서 읽던 바탕 · 안개 · 소환 플립북 텍스처와 머티리얼을 백그라운드로 읽는다.
+    /// 코루틴으로 돌려 다 읽힌 뒤 무대를 만들면 만드는 프레임에 파일 읽기가 없다
+    /// </summary>
+    public static IEnumerator PreloadAssets()
+    {
+        ResourceRequest[] requests =
+        {
+            Resources.LoadAsync<Texture2D>(BackgroundPath),
+            Resources.LoadAsync<Texture2D>(HazePath),
+            Resources.LoadAsync<Texture2D>(SummonPath),
+            Resources.LoadAsync<Material>(AdditiveMaterialPath),
+            Resources.LoadAsync<Material>(FlareMaterialPath)
+        };
+
+        foreach (ResourceRequest request in requests)
+            yield return request;
+    }
+
+    /// <summary>
+    /// 화면 전체를 덮는 무대를 만들고 숨겨 둔다. 처음 뽑을 때 한 번 (뽑기 배너에서 미리 만들 수도 있다)
     /// </summary>
     public GachaRevealStage(RectTransform parent)
     {
@@ -114,6 +134,14 @@ public sealed class GachaRevealStage
         StopLights();
         _reveal.Hide();
         _root.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 결과 카드를 한 장 미리 만든다. 다 만들었으면 false (뽑기 배너에서 프레임마다 부른다)
+    /// </summary>
+    public bool PrewarmNextCard()
+    {
+        return _reveal.PrewarmNext();
     }
 
     //1080 × 2340 바탕을 화면 비율과 상관없이 빈틈 없이 덮는다. 아래 로비를 누르지 못하게 입력도 막는다

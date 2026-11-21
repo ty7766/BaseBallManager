@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -90,6 +91,12 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     //시그 · 골글 공개 번쩍임은 흰색에 더 가깝고 세다
     private const float SpecialFlashWhiteness = 0.85f;
 
+    //카드 한 장이 쓰는 스프라이트 (미리 읽기 목록)
+    private static readonly string[] RevealSprites =
+    {
+        BackSprite, SpillSprite, BloomSprite, RimSprite, SheenSprite, MaskSprite, ArrowSprite, GlintSprite
+    };
+
     /// <summary>
     /// 앞면이 드러났는가
     /// </summary>
@@ -172,6 +179,27 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         card.BuildCard(width, spillReach);
 
         return card;
+    }
+
+    /// <summary>
+    /// 카드를 만들 때 그 자리에서 읽던 그림(뒷면 · 빛 · 플립북)을 백그라운드로 읽는다.
+    /// 코루틴으로 돌려 다 읽힐 때까지 기다린 뒤 카드를 만들면 만드는 프레임에 파일 읽기가 없다
+    /// </summary>
+    public static IEnumerator PreloadAssets()
+    {
+        ResourceRequest burst = Resources.LoadAsync<Texture2D>(BurstTexturePath);
+        ResourceRequest glare = Resources.LoadAsync<Texture2D>(GlareTexturePath);
+
+        foreach (string spritePath in RevealSprites)
+        {
+            ResourceRequest sprite = UiSprites.PreloadAsync(spritePath);
+
+            if (sprite != null)
+                yield return sprite;
+        }
+
+        yield return burst;
+        yield return glare;
     }
 
     /// <summary>

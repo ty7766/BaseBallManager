@@ -126,6 +126,34 @@ public sealed class GachaRevealView
     }
 
     /// <summary>
+    /// 카드를 한 장 미리 만들어 숨겨 둔다. 더 만들 카드가 없으면 false.
+    /// 뽑기 배너에 있는 동안 한 프레임에 한 장씩 불러 첫 뽑기 순간에 조립이 몰리지 않게 한다
+    /// </summary>
+    public bool PrewarmNext()
+    {
+        GachaRevealCard created;
+
+        if (_multiCards.Count < MaxCards)
+        {
+            created = GachaRevealCard.Create(_group, MultiWidth, MultiSpillReach);
+            _multiCards.Add(created);
+        }
+        else if (_singleCard == null)
+        {
+            created = GachaRevealCard.Create(_group, SingleWidth, SingleSpillReach);
+            _singleCard = created;
+        }
+        else
+        {
+            return false;
+        }
+
+        created.SetVisible(false);
+
+        return true;
+    }
+
+    /// <summary>
     /// 결과를 걷어 낸다 (화면을 떠날 때)
     /// </summary>
     public void Hide()
