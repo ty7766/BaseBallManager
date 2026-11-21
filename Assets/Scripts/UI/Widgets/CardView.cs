@@ -18,7 +18,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     public const float BaseHeight = 1957f;
 
     /// <summary>
-    /// 사진 칸 (카드 좌표, 위에서부터). 카드보다 조금 크게 깔고 카드 모양 밖은 셰이더가 지운다.
+    /// 사진 칸 (카드 좌표, 위에서부터). 카드보다 조금 크게 잡고 카드 모양 밖은 셰이더가 지운다(사진 레이어는 카드 전체 칸에 깔린다).
     /// 머리 높이는 별 아래에 두고 나머지를 키워 몸이 아래 · 좌우 테두리에서 잘린다
     /// </summary>
     public const float PhotoLeft = -57f;
@@ -74,7 +74,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
     [SerializeField] private Image _frontBase;
     [SerializeField] private Image _overlay;
-    [SerializeField] private Image _photoBack;
     [SerializeField] private Image _photo;
     [SerializeField] private Image _foreground;
     [SerializeField] private Image _teamLogo;
@@ -180,9 +179,9 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _frontBase = CreateLayer(_front, "Base", null, 0f, 0f, BaseWidth, BaseHeight);
         _overlay = CreateHiddenLayer(_front, "Overlay", 0f, 0f, BaseWidth, BaseHeight);
 
-        _photoBack = CreateHiddenLayer(_front, "PhotoBack", 0f, 0f, BaseWidth, BaseHeight);
-        _photo = CreateHiddenLayer(_front, "Photo", PhotoLeft, PhotoTop, PhotoWidth, PhotoHeight);
+        _photo = CreateHiddenLayer(_front, "Photo", 0f, 0f, BaseWidth, BaseHeight);
         _foreground = CreateHiddenLayer(_front, "Foreground", 0f, 0f, BaseWidth, BaseHeight);
+        _foreground.useSpriteMesh = true;
 
         _ovrText = CreateCardText(_front, "Ovr", 218f, OvrLeft, OvrTop, OvrWidth, 230f, TextAlignmentOptions.Center);
         CenterPivotX(_ovrText.rectTransform);
@@ -275,7 +274,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         _photoKey = null;
         _photo.gameObject.SetActive(false);
-        _photoBack.gameObject.SetActive(false);
         _overlay.gameObject.SetActive(false);
         _foreground.gameObject.SetActive(false);
         _teamLogo.gameObject.SetActive(false);
@@ -446,8 +444,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         _photo.sprite = photo;
         _photo.gameObject.SetActive(photo != null);
-        _photoBack.sprite = photo;
-        _photoBack.gameObject.SetActive(photo != null);
     }
 
     //카드 앞면 글자를 카드 폰트로 바꾼다. 밑그림자 머티리얼은 런타임에 만들어 프리팹에 저장되지 않으므로 처음 그릴 때 함께 입힌다
@@ -569,7 +565,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         ShowSprite(_overlay, style.OverlaySprite);
         ShowSprite(_foreground, style.ForegroundSprite);
 
-        _photoBack.material = CardMaterials.GetPhotoBack(style);
         _photo.material = CardMaterials.GetPhoto(style);
         _photoKey = info.PhotoKey;
         ApplyPhoto();

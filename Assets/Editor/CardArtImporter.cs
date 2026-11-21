@@ -12,6 +12,10 @@ public class CardArtImporter : AssetPostprocessor
     private const int MaxSize = 2048;
     //카드를 덮는 큰 그림이 담긴 정사각 캔버스 (Design/ui_assets/card_shape.py 의 POT_CANVAS)
     private const int PotCanvasSize = 2048;
+    //카드 칸의 30% 만 칠하는 테두리. 모양대로 자른 메시로 그려 투명한 가운데는 GPU 가 칠하지 않는다
+    private const string FramePrefix = "card_fg_";
+    //밉맵으로 줄면 가장자리 알파가 바깥으로 번지므로 메시를 원본 32픽셀(최대치) 키운다. 1/16 크기까지 번진 알파가 메시 안에 든다
+    private const uint FrameMeshExtrude = 32;
 
     //카드 한 장을 덮는 큰 그림. POT 캔버스에 담겨 있어 밉맵을 켠 채 ASTC 로 누를 수 있다
     private static readonly string[] FullCardPrefixes = { "card_base_", "card_fg_", "card_ov_", "card_back" };
@@ -53,6 +57,13 @@ public class CardArtImporter : AssetPostprocessor
 
         importer.ReadTextureSettings(settings);
         settings.spriteMeshType = SpriteMeshType.FullRect;
+
+        if (fileName.StartsWith(FramePrefix))
+        {
+            settings.spriteMeshType = SpriteMeshType.Tight;
+            settings.spriteExtrude = FrameMeshExtrude;
+        }
+
         settings.spriteAlignment = (int)SpriteAlignment.Center;
         settings.spriteGenerateFallbackPhysicsShape = false;
         importer.SetTextureSettings(settings);

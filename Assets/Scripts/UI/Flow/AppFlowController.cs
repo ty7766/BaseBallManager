@@ -182,7 +182,7 @@ public class AppFlowController : MonoBehaviour
         _postSeasonScreen.Initialize(ShowLobby, ShowToast);
 
         _inventoryScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
-        _gachaScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
+        _gachaScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast, covered => _backdrop.SetVisible(!covered));
         _lineUpScreen.Initialize(ShowLobby, OpenCardPicker, ShowToast, OpenCardDetail);
         _enhanceScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _trainScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);

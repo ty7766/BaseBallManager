@@ -37,6 +37,8 @@ public sealed class GachaRevealStage
     private const float ScreenFlashAlpha = 0.35f;
     private const float ScreenFlashSeconds = 0.4f;
     private const float ScreenFlashWhiteness = 0.5f;
+    //뽑기 로비의 바로 아래 자식 수(제목 · 재화 · 배너 · 점 · 천장 · 버튼들)보다 넉넉히
+    private const int CoveredCapacity = 16;
 
     private readonly RectTransform _root;
     private readonly RawImage _haze;
@@ -44,6 +46,9 @@ public sealed class GachaRevealStage
     private readonly Image _screenFlash;
     private readonly TextMeshProUGUI _title;
     private readonly GachaRevealView _reveal;
+    //무대가 덮어 꺼 둔 아래 로비 요소 (닫을 때 되돌린다) · 화면 전체를 덮었는지(true) 걷었는지(false) 알릴 곳
+    private readonly List<GameObject> _coveredObjects = new List<GameObject>(CoveredCapacity);
+    private readonly Action<bool> _onCoverChanged;
 
     private Color _lightColor;
     private UiTween _hazeTween;
@@ -80,10 +85,12 @@ public sealed class GachaRevealStage
     }
 
     /// <summary>
-    /// 화면 전체를 덮는 무대를 만들고 숨겨 둔다. 처음 뽑을 때 한 번 (뽑기 배너에서 미리 만들 수도 있다)
+    /// 화면 전체를 덮는 무대를 만들고 숨겨 둔다. 처음 뽑을 때 한 번 (뽑기 배너에서 미리 만들 수도 있다).
+    /// onCoverChanged 는 무대가 화면을 덮을 때 true, 걷힐 때 false 로 불린다 (가려지는 공용 배경을 끄고 켜는 데 쓴다)
     /// </summary>
-    public GachaRevealStage(RectTransform parent)
+    public GachaRevealStage(RectTransform parent, Action<bool> onCoverChanged)
     {
+        _onCoverChanged = onCoverChanged;
         _root = UiBuilder.CreateRect(parent, "RevealStage");
         UiBuilder.Stretch(_root, 0f, 0f, 0f, 0f);
 
@@ -117,6 +124,7 @@ public sealed class GachaRevealStage
     {
         _root.SetAsLastSibling();
         _root.gameObject.SetActive(true);
+        HideCovered();
         _title.text = title;
         _lightColor = lightColor;
 
@@ -131,9 +139,14 @@ public sealed class GachaRevealStage
     /// </summary>
     public void Close()
     {
+        bool wasOpen = IsOpen;
+
         StopLights();
         _reveal.Hide();
         _root.gameObject.SetActive(false);
+
+        if (wasOpen)
+            ShowCovered();
     }
 
     /// <summary>
@@ -144,13 +157,9 @@ public sealed class GachaRevealStage
         return _reveal.PrewarmNext();
     }
 
-    //1080 × 2340 바탕을 화면 비율과 상관없이 빈틈 없이 덮는다. 아래 로비를 누르지 못하게 입력도 막는다
+    //1080 × 2340 불투명 바탕을 화면 비율과 상관없이 빈틈 없이 덮는다. 바탕이 입력도 받아 아래 로비를 누르지 못한다
     private void CreateBackground()
     {
-        Image blocker = UiBuilder.CreateImage(_root, "InputBlocker", UiPalette.BgApp);
-        UiBuilder.Stretch(blocker.rectTransform, 0f, 0f, 0f, 0f);
-        blocker.raycastTarget = true;
-
         RectTransform art = UiBuilder.CreateRect(_root, "Background");
         art.anchorMin = art.anchorMax = new Vector2(0.5f, 0.5f);
         art.sizeDelta = new Vector2(ArtWidth, ArtHeight);
@@ -161,7 +170,38 @@ public sealed class GachaRevealStage
 
         RawImage background = art.gameObject.AddComponent<RawImage>();
         background.texture = Resources.Load<Texture2D>(BackgroundPath);
-        background.raycastTarget = false;
+        background.raycastTarget = true;
+
+        if (background.texture == null)
+        {
+            Debug.LogError($"[GachaRevealStage]: 바탕 텍스처 '{BackgroundPath}' 가 없습니다");
+            background.color = UiPalette.BgApp;
+        }
+    }
+
+    //무대는 불투명해 아래 로비 · 공용 배경이 보이지 않는다. 덮는 동안 켜져 있던 것만 꺼 GPU 가 가려진 층을 칠하지 않게 한다
+    private void HideCovered()
+    {
+        foreach (Transform sibling in _root.parent)
+        {
+            if (sibling == _root || !sibling.gameObject.activeSelf)
+                continue;
+
+            sibling.gameObject.SetActive(false);
+            _coveredObjects.Add(sibling.gameObject);
+        }
+
+        _onCoverChanged?.Invoke(true);
+    }
+
+    //꺼 두었던 로비 요소 · 공용 배경을 되돌린다
+    private void ShowCovered()
+    {
+        foreach (GameObject covered in _coveredObjects)
+            covered.SetActive(true);
+
+        _coveredObjects.Clear();
+        _onCoverChanged?.Invoke(false);
     }
 
     //카드 묶음 가운데(카드를 나눠 주는 자리)에 정사각형으로 두는 가산 합성 층

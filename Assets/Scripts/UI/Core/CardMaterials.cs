@@ -25,7 +25,6 @@ public static class CardMaterials
         CardView.PhotoWidth / CardView.BaseWidth, CardView.PhotoHeight / CardView.BaseHeight);
 
     private static readonly Material[] Photos = new Material[CardStyle.Count];
-    private static readonly Material[] PhotoBacks = new Material[CardStyle.Count];
     private static readonly Material[] Holos = new Material[CardStyle.Count];
     private static Material _shine;
 
@@ -44,7 +43,7 @@ public static class CardMaterials
     }
 
     /// <summary>
-    /// 선수 사진 (가장자리 빛 · 색 물들임)
+    /// 선수 사진 + 사진 뒤 그림자 · 빛 번짐 (가장자리 빛 · 색 물들임). 카드 전체 칸 한 장에 함께 그린다
     /// </summary>
     public static Material GetPhoto(CardStyle style)
     {
@@ -57,36 +56,14 @@ public static class CardMaterials
 
         if (material != null)
         {
+            material.SetVector(PhotoRectId, PhotoRectUv);
             material.SetColor(RimColorId, style.AccentColor);
             material.SetColor(GradeColorId, style.GradeColor);
-            material.SetVector(PhotoRectId, PhotoRectUv);
-        }
-
-        Photos[style.Index] = material;
-
-        return material;
-    }
-
-    /// <summary>
-    /// 사진 뒤 그림자 · 빛 번짐
-    /// </summary>
-    public static Material GetPhotoBack(CardStyle style)
-    {
-        Material material = PhotoBacks[style.Index];
-
-        if (material != null)
-            return material;
-
-        material = Clone("CardPhotoBack");
-
-        if (material != null)
-        {
-            material.SetVector(PhotoRectId, PhotoRectUv);
             material.SetColor(ShadowColorId, UiPalette.WithAlpha(style.ShadowColor, ShadowAlpha));
             material.SetColor(GlowColorId, UiPalette.WithAlpha(style.AccentColor, GlowAlpha));
         }
 
-        PhotoBacks[style.Index] = material;
+        Photos[style.Index] = material;
 
         return material;
     }

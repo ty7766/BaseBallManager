@@ -100,10 +100,16 @@ Shader "BaseBallManager/UI/CardShine"
                 float sweep = saturate(frac(_Time.y / _Period - delay) / _SweepPortion);
                 float center = lerp(-0.3, 1.3, sweep);
                 float gap = (across - center) / _Width;
+                half shape = CardShapeAlpha(i.texcoord);
+
+                // 띠에서 폭의 8배 넘게 떨어지면 어깨까지 합쳐도 검은 바탕에서조차 0.2/255 미만(리니어 → sRGB 기울기 포함)이라 계산을 끝낸다
+                UNITY_BRANCH
+                if (abs(gap) > 8.0)
+                    return fixed4(0, 0, 0, 0);
 
                 // 가는 심 + 넓고 옅은 어깨 (시안의 0.42 · 0.08 띠)
                 half band = exp(-gap * gap) * 0.84 + exp(-gap * gap / 9.0) * 0.16;
-                half strength = band * i.color.a * CardClip(i.mask) * CardShapeAlpha(i.texcoord);
+                half strength = band * i.color.a * CardClip(i.mask) * shape;
 
                 return fixed4(i.color.rgb * strength, 0);
             }

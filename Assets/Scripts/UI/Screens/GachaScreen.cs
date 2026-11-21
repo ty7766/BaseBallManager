@@ -43,6 +43,8 @@ public class GachaScreen : UiScreenBehaviour
     private Action _onBack;
     private Action<int> _onCardSelected;
     private Action<string, bool> _onNotify;
+    //공개 무대가 화면 전체를 덮으면 true, 걷히면 false (가려지는 공용 배경을 끄고 켠다)
+    private Action<bool> _onStageCoverChanged;
 
     [SerializeField] private CurrencyBarView _currencyBar;
     [SerializeField] private GachaBannerView _banner;
@@ -66,11 +68,13 @@ public class GachaScreen : UiScreenBehaviour
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
     /// </summary>
-    public void Initialize(Action onBack, Action<int> onCardSelected, Action<string, bool> onNotify)
+    public void Initialize(Action onBack, Action<int> onCardSelected, Action<string, bool> onNotify,
+        Action<bool> onStageCoverChanged)
     {
         _onBack = onBack;
         _onCardSelected = onCardSelected;
         _onNotify = onNotify;
+        _onStageCoverChanged = onStageCoverChanged;
     }
 
     /// <summary>
@@ -429,7 +433,7 @@ public class GachaScreen : UiScreenBehaviour
     private void EnsureStage()
     {
         if (_stage == null)
-            _stage = new GachaRevealStage(Root);
+            _stage = new GachaRevealStage(Root, _onStageCoverChanged);
     }
 
     //가장 좋은 카드의 색 — 골든글러브 > 시그니쳐 > 등급 별 색
