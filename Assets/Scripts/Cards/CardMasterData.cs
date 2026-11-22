@@ -9,16 +9,6 @@ public abstract class CardMasterData
     public const string GoldenGlovePhotoSuffix = "_골글";
 
     /// <summary>
-    /// photo 열이 비었을 때 쓰는 기본 파일명. `이름_팀` 에 골글이면 접미사를 더한다
-    /// </summary>
-    public static string BuildPhotoKey(string teamName, string name, CardType cardType)
-    {
-        string key = name + "_" + teamName;
-
-        return cardType == CardType.GoldenGlove ? key + GoldenGlovePhotoSuffix : key;
-    }
-
-    /// <summary>
     /// 카드가 지정되지 않은 슬롯. cardId는 1부터라 int 기본값이 곧 빈 슬롯이다
     /// </summary>
     public const int NoCardId = 0;
@@ -51,5 +41,15 @@ public abstract class CardMasterData
         PhotoKey = string.IsNullOrWhiteSpace(photoKey)
             ? BuildPhotoKey(teamName, name, cardType)
             : photoKey.Trim();
+    }
+
+    /// <summary>
+    /// photo 열이 비었을 때 쓰는 기본 파일명. `이름_팀` 에 골글이면 접미사를 더한다
+    /// </summary>
+    public static string BuildPhotoKey(string teamName, string name, CardType cardType)
+    {
+        string key = name + "_" + teamName;
+
+        return cardType == CardType.GoldenGlove ? key + GoldenGlovePhotoSuffix : key;
     }
 }

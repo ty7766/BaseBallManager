@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -30,8 +31,6 @@ public class PostGameScreen : UiScreenBehaviour
     private const float ReturnHeight = 120f;
     private const float ReturnBottom = 32f;
 
-    private Action _onReturn;
-
     [SerializeField] private TextMeshProUGUI _resultText;
     [SerializeField] private TextMeshProUGUI _scoreText;
     [SerializeField] private TextMeshProUGUI _detailText;
@@ -43,6 +42,7 @@ public class PostGameScreen : UiScreenBehaviour
     [SerializeField] private Button _awayTabButton;
     [SerializeField] private Button _homeTabButton;
 
+    private Action _onReturn;
     private BoxScore _boxScore;
     private string _awayTeamName = string.Empty;
     private string _homeTeamName = string.Empty;
@@ -94,6 +94,13 @@ public class PostGameScreen : UiScreenBehaviour
         Bind(_awayTabButton, ShowAway);
         Bind(_homeTabButton, ShowHome);
         BindButton("ReturnButton", OnReturnClicked);
+    }
+
+    protected override void OnHidden()
+    {
+        _showPitchers = false;
+        _hitterTable.ResetScroll();
+        _pitcherTable.ResetScroll();
     }
 
     protected override void Build()
@@ -168,13 +175,16 @@ public class PostGameScreen : UiScreenBehaviour
         FillHitterTable(_showHome ? _boxScore.HomeHitters : _boxScore.AwayHitters);
     }
 
+    //타자 기록 표
     private void FillHitterTable(IReadOnlyList<HitterGameStats> hitters)
     {
         List<string> names = new List<string>(hitters.Count);
         List<string[]> cells = new List<string[]>(hitters.Count);
 
-        foreach (HitterGameStats stats in hitters)
+        for (int i = 0; i < hitters.Count; i++)
         {
+            HitterGameStats stats = hitters[i];
+
             names.Add(stats.Name);
             cells.Add(new[]
             {
@@ -197,13 +207,16 @@ public class PostGameScreen : UiScreenBehaviour
         _hitterTable.SetRows(names, cells);
     }
 
+    //투수 기록 표
     private void FillPitcherTable(IReadOnlyList<PitcherGameStats> pitchers)
     {
         List<string> names = new List<string>(pitchers.Count);
         List<string[]> cells = new List<string[]>(pitchers.Count);
 
-        foreach (PitcherGameStats stats in pitchers)
+        for (int i = 0; i < pitchers.Count; i++)
         {
+            PitcherGameStats stats = pitchers[i];
+
             names.Add(stats.Name);
             cells.Add(new[]
             {
@@ -221,30 +234,35 @@ public class PostGameScreen : UiScreenBehaviour
         _pitcherTable.SetRows(names, cells);
     }
 
+    //타자 기록 탭
     private void ShowHitters()
     {
         _showPitchers = false;
         RefreshTables();
     }
 
+    //투수 기록 탭
     private void ShowPitchers()
     {
         _showPitchers = true;
         RefreshTables();
     }
 
+    //원정 팀 탭
     private void ShowAway()
     {
         _showHome = false;
         RefreshTables();
     }
 
+    //홈 팀 탭
     private void ShowHome()
     {
         _showHome = true;
         RefreshTables();
     }
 
+    //리그로 돌아가기
     private void OnReturnClicked()
     {
         _onReturn?.Invoke();
@@ -263,6 +281,7 @@ public class PostGameScreen : UiScreenBehaviour
         UiEffects.Burst(_resultText.rectTransform, UiEffectKind.HomeRun);
     }
 
+    //내 팀 기준 승 · 패 · 무 글자
     private static string GetResultLabel(int playerRuns, int opponentRuns)
     {
         if (playerRuns > opponentRuns)
@@ -271,6 +290,7 @@ public class PostGameScreen : UiScreenBehaviour
         return playerRuns < opponentRuns ? "LOSE" : "DRAW";
     }
 
+    //승은 금색, 패는 흐린 색
     private static Color GetResultColor(int playerRuns, int opponentRuns)
     {
         if (playerRuns > opponentRuns)
@@ -279,11 +299,9 @@ public class PostGameScreen : UiScreenBehaviour
         return playerRuns < opponentRuns ? UiPalette.Text3 : UiPalette.Text2;
     }
 
-    //타율은 소수점 앞 0을 떼고 세 자리로 표기한다 (.270)
+    //타율은 소수점 앞 0을 떼고 세 자리로 표기한다 (.270 · 1.000). 기기 언어와 상관없이 점을 쓴다
     private static string FormatAverage(float average)
     {
-        string text = average.ToString("0.000");
-
-        return average < 1f ? text.Substring(1) : text;
+        return average.ToString(".000", CultureInfo.InvariantCulture);
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using TMPro;
 using Unity.Profiling;
 using UnityEngine;
@@ -34,6 +35,15 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float StarGap = 12f;
     private const float StarTop = 37f;
     private const float StatBarMaxStat = 150f;
+    //뒷면 스탯 줄 (카드 좌표). 줄마다 이름 · 값을 쓰고 그 아래에 막대를 깐다
+    private const float StatRowTop = 700f;
+    private const float StatRowStep = 190f;
+    private const float StatBarOffset = 120f;
+    //뒷면 왼쪽 여백 (스탯 이름 · 막대 · 성장 줄)
+    private const float BackContentLeft = 90f;
+    private const float StatBarHeight = 40f;
+    //스탯이 StatBarMaxStat 일 때 막대가 꽉 차는 폭
+    private const float StatBarFullWidth = 1218f;
     //강화 숫자 크기. 두 자리(+10)는 메달 안에 들도록 줄인다
     private const float EnhanceFontSize = 108f;
     private const float EnhanceWideFontSize = 92f;
@@ -42,6 +52,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const string YearCloseTag = "</size>";
     //강화 + 기호는 숫자보다 작고 조금 위로
     private const string EnhancePlusTag = "<size=60%><voffset=0.12em>+</voffset></size>";
+    //미리 만들어 둘 강화 메달 글자 수 (+0 ~ +15)
+    private const int CachedEnhanceLevels = 16;
     //OVR 칸 (카드 좌표). 세 자리는 두 자리가 차지하는 가장 넓은 폭에 맞춰 가로로만 누른다
     private const float OvrLeft = 46f;
     //OVR · 포지션은 위 테두리에서 조금 띄운다
@@ -63,14 +75,24 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float LockSize = 176f;
     private const string LockClosedSprite = "Card/lock_closed";
     private const string LockOpenSprite = "Card/lock_open";
+    private const string GlowSignatureSprite = "Card/card_fx_glow_signature";
+    private const string GlowGoldenGloveSprite = "Card/card_fx_glow_goldenglove";
+    private const string TeamLogoPrefix = "Team/logo_";
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
     private const float ThumbMaxDisplayWidth = 360f;
 
     private static readonly ProfilerMarker SetCardMarker = new ProfilerMarker("BBM.Card.SetCard");
+    //그리드는 스크롤할 때마다 칸을 다시 그린다. 카드 이름 · 팀 로고 경로 · 강화 글자는 한 번 만든 것을 돌려 쓴다
+    private static readonly Dictionary<int, string> NameTexts = new Dictionary<int, string>(128);
+    private static readonly Dictionary<string, string> TeamLogoPaths = new Dictionary<string, string>(16);
+    private static readonly string[] EnhanceTexts = new string[CachedEnhanceLevels];
+    //두 자리 OVR 중 가장 넓은 글자 (예: "00"). 카드 글꼴은 하나라 처음 그리는 카드가 한 번 재고 모두 같이 쓴다
+    private static string _ovrWidestTwoDigits;
 
     [SerializeField] private RectTransform _front;
     [SerializeField] private RectTransform _back;
     [SerializeField] private float _scale;
+    [SerializeField] private bool _hasBack;
 
     [SerializeField] private Image _frontBase;
     [SerializeField] private Image _overlay;
@@ -115,9 +137,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //지금 썸네일을 기다리는지. 그 사이 원본으로 바뀌면 늦게 온 썸네일을 버린다
     private bool _wantsThumb;
     private bool _cardFontApplied;
-    //두 자리 중 가장 넓은 숫자 (예: "00"). 폭 자체가 아니라 문자열을 들고 있다가 매번 같이 잰다
-    private string _ovrWidestTwoDigits;
-    [SerializeField] private bool _hasBack;
     //게이지 · 자물쇠는 처음 쓸 때 만든다. 이미 구운 화면 프리팹을 다시 굽지 않아도 된다
     private RectTransform _pressGauge;
     private Image _pressFill;
@@ -127,6 +146,12 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private bool _locked;
     private bool _showsCard;
 
+    //누르던 중 화면이 꺼지면 숨은 카드에서 상세 보기가 열리지 않게 끊는다
+    private void OnDisable()
+    {
+        StopPress();
+    }
+
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
     /// </summary>
@@ -134,9 +159,171 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         CardView view = CreateNode<CardView>(parent, "Card");
 
-        view.BuildWidget(parent, width, withBack);
+        view.BuildWidget(width, withBack);
 
         return view;
+    }
+
+    /// <summary>
+    /// 보유 카드를 그린다
+    /// </summary>
+    public void SetCard(in CardDisplayInfo info)
+    {
+        using (SetCardMarker.Auto())
+            DrawCard(info);
+    }
+
+    /// <summary>
+    /// 빈 슬롯 (라인업 칸 · 조합 재료 칸)
+    /// </summary>
+    public void SetEmpty(string label)
+    {
+        _showBack = false;
+        _front.gameObject.SetActive(true);
+
+        if (_hasBack)
+            _back.gameObject.SetActive(false);
+
+        _frontBase.sprite = UiSprites.Get(UiSprites.CardSlotEmpty);
+        _frontBase.type = Image.Type.Simple;
+        _frontBase.material = null;
+        _frontBase.color = _frontBase.sprite == null ? UiPalette.BgPanel : Color.white;
+
+        _photoKey = null;
+        _photo.gameObject.SetActive(false);
+        _overlay.gameObject.SetActive(false);
+        _foreground.gameObject.SetActive(false);
+        _teamLogo.gameObject.SetActive(false);
+
+        _ovrText.text = string.Empty;
+        _positionText.text = string.Empty;
+        _nameText.text = string.Empty;
+        _shine.gameObject.SetActive(false);
+        _glow.gameObject.SetActive(false);
+
+        ApplyStars(CardGrade.None);
+        ApplyEnhanceBadge(0);
+
+        _emptyText.gameObject.SetActive(true);
+        _emptyText.text = label;
+
+        _showsCard = false;
+        RefreshLock();
+    }
+
+    /// <summary>
+    /// 아직 모르는 카드 (조합 결과 자리). 빈 슬롯 그림의 + 대신 큰 물음표를 보인다
+    /// </summary>
+    public void SetUnknown()
+    {
+        SetEmpty("?");
+
+        _frontBase.sprite = UiSprites.Get(UiSprites.PanelLarge);
+        _frontBase.type = Image.Type.Sliced;
+        _frontBase.color = UiPalette.BgPanel;
+
+        _emptyText.fontSize = UnknownMarkSize * _scale;
+        _emptyText.color = UiPalette.Text2;
+        Place(_emptyText.rectTransform, 60f, 700f, 1278f, 560f);
+    }
+
+    /// <summary>
+    /// 길게 누르면 부를 콜백 (카드 상세 보기)
+    /// </summary>
+    public void SetLongPressHandler(Action onLongPress)
+    {
+        _onLongPress = onLongPress;
+    }
+
+    /// <summary>
+    /// 왼쪽 아래 자물쇠를 누를 때의 동작. 있으면 잠김 · 풀림을 오가는 버튼이 되고,
+    /// null 이면 잠긴 카드에만 닫힌 자물쇠가 표시로 보인다
+    /// </summary>
+    public void SetLockToggleHandler(Action onToggle)
+    {
+        _onLockToggle = onToggle;
+        RefreshLock();
+    }
+
+    /// <summary>
+    /// 자물쇠 모양만 다시 그린다 (토글 직후)
+    /// </summary>
+    public void SetLocked(bool locked)
+    {
+        _locked = locked;
+        RefreshLock();
+    }
+
+    /// <summary>
+    /// 앞면/뒷면 전환
+    /// </summary>
+    public void SetFlipped(bool showBack)
+    {
+        if (!_hasBack)
+            return;
+
+        _showBack = showBack;
+        _front.gameObject.SetActive(!showBack);
+        _back.gameObject.SetActive(showBack);
+    }
+
+    /// <summary>
+    /// 눌렸을 때 뒤집히는 연출. 가운데에서 앞뒤가 바뀐다
+    /// </summary>
+    public void PlayFlip(bool showBack)
+    {
+        if (!_hasBack)
+            return;
+
+        UiEffects.Flip(Root, () => SetFlipped(showBack));
+    }
+
+    /// <summary>
+    /// 등장 연출 (상세 보기 · 뽑기 결과)
+    /// </summary>
+    public void PlayAppear(float delay = 0f)
+    {
+        UiEffects.Pop(Root, 0.82f, 0.3f, delay);
+    }
+
+    /// <summary>
+    /// 카드를 눌렀을 때의 동작. null이면 누를 수 없다
+    /// </summary>
+    public void SetClickHandler(Action onClick)
+    {
+        _onClick = onClick;
+        _button.interactable = onClick != null;
+    }
+
+    /// <summary>
+    /// 조립 폭과 다르게 스케일로 키우거나 줄여 띄울 때 실제 화면 폭을 알린다. 사진 해상도를 고르는 데 쓴다
+    /// </summary>
+    public void SetDisplayWidth(float width)
+    {
+        if (Mathf.Approximately(_displayWidth, width))
+            return;
+
+        _displayWidth = width;
+
+        if (_photoKey != null)
+            ApplyPhoto();
+    }
+
+    void IPointerDownHandler.OnPointerDown(PointerEventData eventData)
+    {
+        _longPressFired = false;
+        UiAnimator.Cancel(_pressTween);
+        _pressTween = _onLongPress == null ? null : UiAnimator.Play(LongPressSeconds, OnPressProgress, OnLongPressReached);
+    }
+
+    void IPointerUpHandler.OnPointerUp(PointerEventData eventData)
+    {
+        StopPress();
+    }
+
+    void IPointerExitHandler.OnPointerExit(PointerEventData eventData)
+    {
+        StopPress();
     }
 
     protected override void BindEvents()
@@ -145,7 +332,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent, float width, bool withBack)
+    private void BuildWidget(float width, bool withBack)
     {
         _hasBack = withBack;
         _scale = width / BaseWidth;
@@ -162,7 +349,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _button.interactable = false;
         _button.onClick.AddListener(OnClicked);
 
-        _glow = CreateLayer(Root, "Glow", "Card/card_fx_glow_signature", -180f, -180f, BaseWidth + 360f, BaseHeight + 360f);
+        _glow = CreateLayer(Root, "Glow", GlowSignatureSprite, -180f, -180f, BaseWidth + 360f, BaseHeight + 360f);
         _glow.type = Image.Type.Sliced;
         _glow.pixelsPerUnitMultiplier = 1f / _scale;
 
@@ -226,193 +413,25 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         for (int i = 0; i < StatCount; i++)
         {
-            float rowY = 700f + i * 190f;
+            float rowY = StatRowTop + i * StatRowStep;
 
-            _statLabels[i] = CreateCardText(_back, "StatLabel", 80f, 90f, rowY, 300f, 110f);
+            _statLabels[i] = CreateCardText(_back, "StatLabel", 80f, BackContentLeft, rowY, 300f, 110f);
             _statValues[i] = CreateCardText(_back, "StatValue", 76f, 380f, rowY, 940f, 110f, TextAlignmentOptions.Right);
 
-            float barY = rowY + 120f;
+            float barY = rowY + StatBarOffset;
 
-            _statBaseBars[i] = CreateLayer(_back, "StatBase", null, 90f, barY, 100f, 40f);
+            _statBaseBars[i] = CreateLayer(_back, "StatBase", null, BackContentLeft, barY, 100f, StatBarHeight);
             _statBaseBars[i].color = UiPalette.Text3;
 
-            _statEnhanceBars[i] = CreateLayer(_back, "StatEnhance", null, 90f, barY, 0f, 40f);
+            _statEnhanceBars[i] = CreateLayer(_back, "StatEnhance", null, BackContentLeft, barY, 0f, StatBarHeight);
             _statEnhanceBars[i].color = UiPalette.StateReserved;
 
-            _statTrainBars[i] = CreateLayer(_back, "StatTrain", null, 90f, barY, 0f, 40f);
+            _statTrainBars[i] = CreateLayer(_back, "StatTrain", null, BackContentLeft, barY, 0f, StatBarHeight);
             _statTrainBars[i].color = UiPalette.StaminaHigh;
         }
 
-        _growthText = CreateCardText(_back, "Growth", 84f, 90f, 1600f, 1100f, 120f);
+        _growthText = CreateCardText(_back, "Growth", 84f, BackContentLeft, 1600f, 1100f, 120f);
         _breakthroughIcon = CreateLayer(_back, "Breakthrough", "Card/icon_breakthrough", 1180f, 1590f, 140f, 140f);
-    }
-
-    /// <summary>
-    /// 보유 카드를 그린다
-    /// </summary>
-    public void SetCard(CardDisplayInfo info)
-    {
-        using (SetCardMarker.Auto())
-            DrawCard(info);
-    }
-
-    /// <summary>
-    /// 빈 슬롯 (라인업 칸 · 조합 재료 칸)
-    /// </summary>
-    public void SetEmpty(string label)
-    {
-        _showBack = false;
-        _front.gameObject.SetActive(true);
-
-        if (_hasBack)
-            _back.gameObject.SetActive(false);
-
-        _frontBase.sprite = UiSprites.Get(UiSprites.CardSlotEmpty);
-        _frontBase.type = Image.Type.Simple;
-        _frontBase.material = null;
-        _frontBase.color = _frontBase.sprite == null ? UiPalette.BgPanel : Color.white;
-
-        _photoKey = null;
-        _photo.gameObject.SetActive(false);
-        _overlay.gameObject.SetActive(false);
-        _foreground.gameObject.SetActive(false);
-        _teamLogo.gameObject.SetActive(false);
-
-        _ovrText.text = string.Empty;
-        _positionText.text = string.Empty;
-        _nameText.text = string.Empty;
-        _shine.gameObject.SetActive(false);
-        _glow.gameObject.SetActive(false);
-
-        ApplyStars(CardGrade.None);
-        ApplyEnhanceBadge(0);
-
-        _emptyText.gameObject.SetActive(true);
-        _emptyText.text = label;
-
-        _showsCard = false;
-        RefreshLock();
-    }
-
-    /// <summary>
-    /// 길게 누르면 부를 콜백 (카드 상세 보기)
-    /// </summary>
-    public void SetLongPressHandler(Action onLongPress)
-    {
-        _onLongPress = onLongPress;
-    }
-
-    /// <summary>
-    /// 왼쪽 아래 자물쇠를 누를 때의 동작. 있으면 잠김 · 풀림을 오가는 버튼이 되고,
-    /// null 이면 잠긴 카드에만 닫힌 자물쇠가 표시로 보인다
-    /// </summary>
-    public void SetLockToggleHandler(Action onToggle)
-    {
-        _onLockToggle = onToggle;
-        RefreshLock();
-    }
-
-    /// <summary>
-    /// 자물쇠 모양만 다시 그린다 (토글 직후)
-    /// </summary>
-    public void SetLocked(bool locked)
-    {
-        _locked = locked;
-        RefreshLock();
-    }
-
-    void IPointerDownHandler.OnPointerDown(PointerEventData eventData)
-    {
-        _longPressFired = false;
-        UiAnimator.Cancel(_pressTween);
-        _pressTween = _onLongPress == null ? null : UiAnimator.Play(LongPressSeconds, OnPressProgress, OnLongPressReached);
-    }
-
-    void IPointerUpHandler.OnPointerUp(PointerEventData eventData)
-    {
-        StopPress();
-    }
-
-    void IPointerExitHandler.OnPointerExit(PointerEventData eventData)
-    {
-        StopPress();
-    }
-
-    //누르던 중 화면이 꺼지면 숨은 카드에서 상세 보기가 열리지 않게 끊는다
-    private void OnDisable()
-    {
-        StopPress();
-    }
-
-    /// <summary>
-    /// 아직 모르는 카드 (조합 결과 자리). 빈 슬롯 그림의 + 대신 큰 물음표를 보인다
-    /// </summary>
-    public void SetUnknown()
-    {
-        SetEmpty("?");
-
-        _frontBase.sprite = UiSprites.Get(UiSprites.PanelLarge);
-        _frontBase.type = Image.Type.Sliced;
-        _frontBase.color = UiPalette.BgPanel;
-
-        _emptyText.fontSize = UnknownMarkSize * _scale;
-        _emptyText.color = UiPalette.Text2;
-        Place(_emptyText.rectTransform, 60f, 700f, 1278f, 560f);
-    }
-
-    /// <summary>
-    /// 앞면/뒷면 전환
-    /// </summary>
-    public void SetFlipped(bool showBack)
-    {
-        if (!_hasBack)
-            return;
-
-        _showBack = showBack;
-        _front.gameObject.SetActive(!showBack);
-        _back.gameObject.SetActive(showBack);
-    }
-
-    /// <summary>
-    /// 눌렸을 때 뒤집히는 연출. 가운데에서 앞뒤가 바뀐다
-    /// </summary>
-    public void PlayFlip(bool showBack)
-    {
-        if (!_hasBack)
-            return;
-
-        UiEffects.Flip(Root, () => SetFlipped(showBack));
-    }
-
-    /// <summary>
-    /// 등장 연출 (상세 보기 · 뽑기 결과)
-    /// </summary>
-    public void PlayAppear(float delay = 0f)
-    {
-        UiEffects.Pop(Root, 0.82f, 0.3f, delay);
-    }
-
-    /// <summary>
-    /// 카드를 눌렀을 때의 동작. null이면 누를 수 없다
-    /// </summary>
-    public void SetClickHandler(Action onClick)
-    {
-        _onClick = onClick;
-        _button.interactable = onClick != null;
-    }
-
-    /// <summary>
-    /// 조립 폭과 다르게 스케일로 키우거나 줄여 띄울 때 실제 화면 폭을 알린다. 사진 해상도를 고르는 데 쓴다
-    /// </summary>
-    public void SetDisplayWidth(float width)
-    {
-        if (Mathf.Approximately(_displayWidth, width))
-            return;
-
-        _displayWidth = width;
-
-        if (_photoKey != null)
-            ApplyPhoto();
     }
 
     //화면 폭이 작으면 썸네일을 쓴다(그리드 수백 장에 원본을 올리면 메모리가 터진다). 썸네일은 백그라운드로 읽어 다 읽히면 끼운다
@@ -462,7 +481,9 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _nameText.fontSharedMaterial = CardTextMaterials.Shadow;
         _enhanceText.font = cardFont;
         _enhanceText.fontSharedMaterial = CardTextMaterials.Emboss;
-        _ovrWidestTwoDigits = FindWidestTwoDigits();
+
+        if (_ovrWidestTwoDigits == null)
+            _ovrWidestTwoDigits = FindWidestTwoDigits();
     }
 
     //세 자리 OVR 은 두 자리 최대 폭에 맞춰 가로로만 누른다. Awake 전 TMP 는 폭을 1/10 로 재므로 기준도 매번 같은 순간에 잰다
@@ -475,7 +496,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _ovrText.rectTransform.localScale = new Vector3(squeeze, 1f, 1f);
     }
 
-    //숫자마다 폭이 다른 글꼴이라 00 ~ 99 중 가장 넓은 것을 기준으로 삼는다
+    //숫자마다 폭이 다른 글꼴이라 00 ~ 99 중 가장 넓은 것을 기준으로 삼는다. 어느 쪽이 넓은지는 글자 크기와 상관없다
     private string FindWidestTwoDigits()
     {
         string widest = "00";
@@ -509,6 +530,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         UiBuilder.Place(rect, x * _scale, y * _scale, width * _scale, height * _scale);
     }
 
+    //카드 좌표로 그림 레이어를 깐다. 그림을 못 찾으면 흰 사각형 대신 투명하게 둔다
     private Image CreateLayer(Transform parent, string name, string spritePath, float x, float y, float width, float height)
     {
         Image image = UiBuilder.CreateImage(parent, name, Color.white, spritePath);
@@ -521,6 +543,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         return image;
     }
 
+    //카드 좌표로 글자 칸을 깐다. 글자 크기도 카드 축척을 따른다
     private TextMeshProUGUI CreateCardText(Transform parent, string name, float fontSize,
         float x, float y, float width, float height,
         TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
@@ -543,7 +566,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     }
 
     //카드 한 장의 앞 · 뒷면을 채운다
-    private void DrawCard(CardDisplayInfo info)
+    private void DrawCard(in CardDisplayInfo info)
     {
         ApplyCardFont();
 
@@ -571,7 +594,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         Material ovrMaterial = style.IsLightBase ? CardTextMaterials.LightShadow : CardTextMaterials.Shadow;
 
-        _ovrText.text = info.FinalOvr.ToString();
+        _ovrText.text = NumberTexts.Get(info.FinalOvr);
         _ovrText.color = style.OvrColor;
         _ovrText.fontSharedMaterial = ovrMaterial;
         FitOvrWidth();
@@ -580,7 +603,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _positionText.color = style.OvrColor;
         _positionText.fontSharedMaterial = ovrMaterial;
 
-        Sprite logo = UiSprites.Get("Team/logo_" + info.TeamName);
+        Sprite logo = UiSprites.Get(GetTeamLogoPath(info.TeamName));
 
         _teamLogo.sprite = logo;
         _teamLogo.gameObject.SetActive(logo != null);
@@ -588,12 +611,12 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         ApplyStars(info.CardGrade);
         ApplyEnhanceBadge(info.EnhanceLevel);
 
-        _nameText.text = info.Name + YearOpenTag + PlayerLabelFormat.Year(info.Year) + YearCloseTag;
+        _nameText.text = GetNameText(info);
 
         _shine.material = CardMaterials.Shine;
         _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
         _shine.gameObject.SetActive(true);
-        ApplyGlow(info.CardType);
+        ApplyGlow(info.CardType, typeColor);
 
         if (_hasBack)
             FillBack(info, typeColor);
@@ -659,37 +682,38 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             return;
 
         _enhanceBadge.sprite = UiSprites.Get(EnhanceBadgeStyle.GetSpritePath(enhanceLevel));
-        _enhanceText.text = EnhancePlusTag + enhanceLevel;
+        _enhanceText.text = GetEnhanceText(enhanceLevel);
         _enhanceText.color = EnhanceBadgeStyle.GetInkColor(enhanceLevel);
         _enhanceText.fontSize = (enhanceLevel >= EnhanceBadgeStyle.HoloLevel ? EnhanceWideFontSize : EnhanceFontSize) * _scale;
     }
 
-    private void ApplyGlow(CardType cardType)
+    //시그니처 · 골든글러브만 카드 둘레가 카드 종류 색으로 빛난다
+    private void ApplyGlow(CardType cardType, Color typeColor)
     {
-        if (cardType == CardType.Signature)
+        string spritePath = cardType switch
         {
-            _glow.sprite = UiSprites.Get("Card/card_fx_glow_signature");
-            _glow.color = UiPalette.WithAlpha(UiPalette.CardSignature, 0.8f);
-            _glow.gameObject.SetActive(_glow.sprite != null);
+            CardType.Signature => GlowSignatureSprite,
+            CardType.GoldenGlove => GlowGoldenGloveSprite,
+            _ => null
+        };
+
+        if (spritePath == null)
+        {
+            _glow.gameObject.SetActive(false);
             return;
         }
 
-        if (cardType == CardType.GoldenGlove)
-        {
-            _glow.sprite = UiSprites.Get("Card/card_fx_glow_goldenglove");
-            _glow.color = UiPalette.WithAlpha(UiPalette.CardGoldenGlove, 0.8f);
-            _glow.gameObject.SetActive(_glow.sprite != null);
-            return;
-        }
-
-        _glow.gameObject.SetActive(false);
+        _glow.sprite = UiSprites.Get(spritePath);
+        _glow.color = UiPalette.WithAlpha(typeColor, 0.8f);
+        _glow.gameObject.SetActive(_glow.sprite != null);
     }
 
-    private void FillBack(CardDisplayInfo info, Color typeColor)
+    //뒷면. 이름 · 포지션 · OVR 과 스탯마다 기본 · 강화 · 훈련 몫을 이은 막대
+    private void FillBack(in CardDisplayInfo info, Color typeColor)
     {
         _backNameText.text = PlayerLabelFormat.NameWithYear(info.Name, info.Year);
         _backDetailText.text = $"{info.Position} · {info.TeamName} · {GradeLabel(info.CardGrade)}";
-        _backOvrText.text = $"<size=80%>OVR</size> {UiFontProvider.WrapCardFont(info.FinalOvr.ToString())}";
+        _backOvrText.text = $"<size=80%>OVR</size> {UiFontProvider.WrapCardFont(NumberTexts.Get(info.FinalOvr))}";
         _backOvrText.color = typeColor;
 
         string[] labels = info.StatLabels;
@@ -703,27 +727,29 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             _statLabels[i].text = labels[i];
             _statValues[i].text = enhanceDelta > 0 || trainDelta > 0
                 ? $"{baseStat} +{enhanceDelta + trainDelta} = {info.GetFinalStat(i)}"
-                : baseStat.ToString();
+                : NumberTexts.Get(baseStat);
 
-            float barY = 700f + i * 190f + 120f;
+            float barY = StatRowTop + i * StatRowStep + StatBarOffset;
             float baseWidth = BarWidth(baseStat);
             float enhanceWidth = BarWidth(enhanceDelta);
             float trainWidth = BarWidth(trainDelta);
 
-            Place(_statBaseBars[i].rectTransform, 90f, barY, baseWidth, 40f);
-            Place(_statEnhanceBars[i].rectTransform, 90f + baseWidth, barY, enhanceWidth, 40f);
-            Place(_statTrainBars[i].rectTransform, 90f + baseWidth + enhanceWidth, barY, trainWidth, 40f);
+            Place(_statBaseBars[i].rectTransform, BackContentLeft, barY, baseWidth, StatBarHeight);
+            Place(_statEnhanceBars[i].rectTransform, BackContentLeft + baseWidth, barY, enhanceWidth, StatBarHeight);
+            Place(_statTrainBars[i].rectTransform, BackContentLeft + baseWidth + enhanceWidth, barY, trainWidth, StatBarHeight);
         }
 
         _growthText.text = $"강화 +{info.EnhanceLevel}   ·   훈련 Lv.{info.TrainLevel} / {info.GetMaxTrainLevel()}";
         _breakthroughIcon.gameObject.SetActive(info.BreakthroughUsed && _breakthroughIcon.sprite != null);
     }
 
+    //스탯 막대 폭. StatBarMaxStat 에서 꽉 찬다
     private static float BarWidth(int statValue)
     {
-        return Mathf.Clamp(statValue, 0, (int)StatBarMaxStat) / StatBarMaxStat * 1218f;
+        return Mathf.Clamp(statValue, 0, (int)StatBarMaxStat) / StatBarMaxStat * StatBarFullWidth;
     }
 
+    //뒷면 등급 글자
     private static string GradeLabel(CardGrade grade)
     {
         return grade switch
@@ -733,6 +759,42 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             CardGrade.Star5 => "5성",
             _ => "-"
         };
+    }
+
+    //이름 + 작은 '연도. 마스터 값이라 카드 번호마다 한 번만 만든다
+    private static string GetNameText(in CardDisplayInfo info)
+    {
+        if (NameTexts.TryGetValue(info.CardId, out string text))
+            return text;
+
+        text = info.Name + YearOpenTag + PlayerLabelFormat.Year(info.Year) + YearCloseTag;
+        NameTexts[info.CardId] = text;
+
+        return text;
+    }
+
+    //팀 로고 그림 경로. 팀마다 한 번만 만든다
+    private static string GetTeamLogoPath(string teamName)
+    {
+        if (string.IsNullOrEmpty(teamName))
+            return null;
+
+        if (TeamLogoPaths.TryGetValue(teamName, out string path))
+            return path;
+
+        path = TeamLogoPrefix + teamName;
+        TeamLogoPaths[teamName] = path;
+
+        return path;
+    }
+
+    //강화 메달 글자 (+3). 자주 나오는 단계는 한 번만 만든다
+    private static string GetEnhanceText(int enhanceLevel)
+    {
+        if (enhanceLevel < 0 || enhanceLevel >= CachedEnhanceLevels)
+            return EnhancePlusTag + enhanceLevel;
+
+        return EnhanceTexts[enhanceLevel] ??= EnhancePlusTag + enhanceLevel;
     }
 
     //길게 눌러 상세 보기로 넘긴 손을 뗄 때 딸려 오는 클릭은 버린다
@@ -783,12 +845,14 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _pressFill.fillAmount = fill;
     }
 
+    //게이지가 있으면 숨긴다
     private void HidePressGauge()
     {
         if (_pressGauge != null)
             _pressGauge.gameObject.SetActive(false);
     }
 
+    //처음 길게 누를 때 원판 · 고리 · 채움 고리를 만든다
     private void CreatePressGauge()
     {
         float size = Root.rect.width * PressGaugeRatio;
@@ -835,6 +899,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _lockIcon.sprite = UiSprites.Get(_locked ? LockClosedSprite : LockOpenSprite);
     }
 
+    //처음 자물쇠가 필요할 때 왼쪽 아래에 버튼을 만든다
     private void CreateLockButton()
     {
         _lockIcon = UiBuilder.CreateImage(Root, "Lock", Color.white, LockClosedSprite);
@@ -847,6 +912,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _lockIcon.gameObject.AddComponent<UiPressFeedback>();
     }
 
+    //자물쇠 버튼
     private void OnLockClicked()
     {
         _onLockToggle?.Invoke();

@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// 목록 행의 시각 상태 (명세 6-4)
 /// </summary>
 public enum UiRowState

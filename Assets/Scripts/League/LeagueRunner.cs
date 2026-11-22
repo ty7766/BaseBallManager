@@ -26,34 +26,10 @@ public class LeagueRunner
     /// </summary>
     public LeagueDayResult SimulateNextGame()
     {
-        if (Season.IsFinished)
-        {
-            Debug.LogWarning($"[LeagueRunner]: {Season.Tier} 시즌이 이미 끝났습니다 ({Season.TotalDayCount}경기)");
+        if (IsSeasonOver())
             return null;
-        }
 
-        LeagueGameDay day = Season.CurrentDay;
-        LeagueGameScore[] scores = new LeagueGameScore[day.Games.Count];
-        GameResult playerGameResult = null;
-
-        for (int i = 0; i < day.Games.Count; i++)
-        {
-            LeagueGame game = day.Games[i];
-            bool isPlayerGame = i == LeagueGameDay.PlayerGameIndex;
-
-            SimulationContext context = BuildContext(game);
-
-            if (context == null)
-                return null;
-
-            GameResult result = _simulator.SimulateGame(context);
-            scores[i] = new LeagueGameScore(game, result.HomeScore, result.AwayScore);
-
-            if (isPlayerGame)
-                playerGameResult = result;
-        }
-
-        return ApplyDayScores(scores, playerGameResult);
+        return PlayDay(null);
     }
 
     /// <summary>
@@ -61,11 +37,8 @@ public class LeagueRunner
     /// </summary>
     public SimulationContext BuildNextPlayerGameContext()
     {
-        if (Season.IsFinished)
-        {
-            Debug.LogWarning($"[LeagueRunner]: {Season.Tier} 시즌이 이미 끝났습니다 ({Season.TotalDayCount}경기)");
+        if (IsSeasonOver())
             return null;
-        }
 
         return BuildContext(Season.CurrentDay.PlayerGame);
     }
@@ -94,32 +67,35 @@ public class LeagueRunner
             return null;
         }
 
-        if (Season.IsFinished)
-        {
-            Debug.LogWarning($"[LeagueRunner]: {Season.Tier} 시즌이 이미 끝났습니다 ({Season.TotalDayCount}경기)");
+        if (IsSeasonOver())
             return null;
-        }
 
+        return PlayDay(playerGameResult);
+    }
+
+    //하루치 경기를 치른다. 관전한 내 경기 결과를 받으면 그 경기만 다시 시뮬레이션 하지 않는다
+    private LeagueDayResult PlayDay(GameResult watchedPlayerGameResult)
+    {
         LeagueGameDay day = Season.CurrentDay;
         LeagueGameScore[] scores = new LeagueGameScore[day.Games.Count];
+        GameResult playerGameResult = null;
 
         for (int i = 0; i < day.Games.Count; i++)
         {
             LeagueGame game = day.Games[i];
+            bool isPlayerGame = i == LeagueGameDay.PlayerGameIndex;
 
-            if (i == LeagueGameDay.PlayerGameIndex)
-            {
-                scores[i] = new LeagueGameScore(game, playerGameResult.HomeScore, playerGameResult.AwayScore);
-                continue;
-            }
+            GameResult result = isPlayerGame && watchedPlayerGameResult != null
+                ? watchedPlayerGameResult
+                : SimulateGame(game);
 
-            SimulationContext context = BuildContext(game);
-
-            if (context == null)
+            if (result == null)
                 return null;
 
-            GameResult result = _simulator.SimulateGame(context);
             scores[i] = new LeagueGameScore(game, result.HomeScore, result.AwayScore);
+
+            if (isPlayerGame)
+                playerGameResult = result;
         }
 
         return ApplyDayScores(scores, playerGameResult);
@@ -155,5 +131,23 @@ public class LeagueRunner
         TeamRecord record = Season.Standings.GetRecord(teamName);
 
         return record == null ? 0 : record.GamePlayedCount;
+    }
+
+    //경기 1건 시뮬레이션
+    private GameResult SimulateGame(LeagueGame game)
+    {
+        SimulationContext context = BuildContext(game);
+
+        return context == null ? null : _simulator.SimulateGame(context);
+    }
+
+    //시즌이 끝났는지
+    private bool IsSeasonOver()
+    {
+        if (!Season.IsFinished)
+            return false;
+
+        Debug.LogWarning($"[LeagueRunner]: {Season.Tier} 시즌이 이미 끝났습니다 ({Season.TotalDayCount}경기)");
+        return true;
     }
 }

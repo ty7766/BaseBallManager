@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// 트윈 이징. 0~1 진행값을 받아 0~1 보간값을 돌려준다

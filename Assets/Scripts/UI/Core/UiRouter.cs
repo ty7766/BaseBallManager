@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -7,6 +7,11 @@ using UnityEngine;
 /// </summary>
 public class UiRouter
 {
+    /// <summary>
+    /// 현재 보이는 화면. 아직 아무것도 띄우지 않았으면 null
+    /// </summary>
+    public UiScreenBehaviour Current { get; private set; }
+
     private readonly RectTransform _parent;
     private readonly List<UiScreenBehaviour> _screens = new List<UiScreenBehaviour>(20);
 
@@ -14,11 +19,6 @@ public class UiRouter
     {
         _parent = parent;
     }
-
-    /// <summary>
-    /// 현재 보이는 화면. 아직 아무것도 띄우지 않았으면 null
-    /// </summary>
-    public UiScreenBehaviour Current { get; private set; }
 
     /// <summary>
     /// 화면 프리팹을 캔버스 아래에 깔고 숨긴 채 등록한다
@@ -44,11 +44,8 @@ public class UiRouter
     /// </summary>
     public void Show(UiScreenBehaviour screen)
     {
-        if (!_screens.Contains(screen))
-        {
-            Debug.LogError("[UiRouter]: 등록되지 않은 화면을 띄우려 했습니다");
+        if (!IsRegistered(screen))
             return;
-        }
 
         UiEffects.Layer?.Clear();
 
@@ -67,11 +64,8 @@ public class UiRouter
     /// </summary>
     public void ShowOverlay(UiScreenBehaviour screen)
     {
-        if (!_screens.Contains(screen))
-        {
-            Debug.LogError("[UiRouter]: 등록되지 않은 화면을 띄우려 했습니다");
+        if (!IsRegistered(screen))
             return;
-        }
 
         screen.Root.SetAsLastSibling();
         screen.SetVisible(true);
@@ -84,5 +78,15 @@ public class UiRouter
     {
         if (screen != null)
             screen.SetVisible(false);
+    }
+
+    //등록된 화면인지
+    private bool IsRegistered(UiScreenBehaviour screen)
+    {
+        if (_screens.Contains(screen))
+            return true;
+
+        Debug.LogError("[UiRouter]: 등록되지 않은 화면을 띄우려 했습니다");
+        return false;
     }
 }

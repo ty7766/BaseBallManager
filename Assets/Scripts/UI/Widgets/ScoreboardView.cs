@@ -40,8 +40,11 @@ public class ScoreboardView : UiWidgetBehaviour
     [SerializeField] private TextMeshProUGUI _homeMyTeamTag;
     [SerializeField] private Image[] _outDots = new Image[OutDotCount];
 
+    //마지막으로 그린 점수,이닝 -> 바뀐 칸만 글자를 새로 쓰기
     private int _lastAwayScore = -1;
     private int _lastHomeScore = -1;
+    private int _lastInning = -1;
+    private bool _lastIsTopInning;
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
@@ -73,6 +76,7 @@ public class ScoreboardView : UiWidgetBehaviour
 
         _lastAwayScore = -1;
         _lastHomeScore = -1;
+        _lastInning = -1;
     }
 
     /// <summary>
@@ -83,21 +87,13 @@ public class ScoreboardView : UiWidgetBehaviour
         if (state == null)
             return;
 
-        if (_lastAwayScore >= 0 && state.AwayScore > _lastAwayScore)
-            PlayScoreEffect(_awayScoreText);
+        RefreshScore(_awayScoreText, state.AwayScore, ref _lastAwayScore);
+        RefreshScore(_homeScoreText, state.HomeScore, ref _lastHomeScore);
+        RefreshInning(state);
 
-        if (_lastHomeScore >= 0 && state.HomeScore > _lastHomeScore)
-            PlayScoreEffect(_homeScoreText);
-
-        _lastAwayScore = state.AwayScore;
-        _lastHomeScore = state.HomeScore;
-
-        _awayScoreText.text = state.AwayScore.ToString();
-        _homeScoreText.text = state.HomeScore.ToString();
         _awayScoreText.color = state.AwayScore >= state.HomeScore ? UiPalette.Text1 : UiPalette.Text3;
         _homeScoreText.color = state.HomeScore >= state.AwayScore ? UiPalette.Text1 : UiPalette.Text3;
 
-        _inningText.text = PlayLogTextProvider.GetInningChipText(state.Inning, state.IsTopInning);
         _awayAttackTag.gameObject.SetActive(state.IsTopInning);
         _homeAttackTag.gameObject.SetActive(!state.IsTopInning);
 
@@ -206,6 +202,30 @@ public class ScoreboardView : UiWidgetBehaviour
         _homeAttackTag = attack;
         _homeMyTeamTag = myTeam;
         _homeNameText = teamName;
+    }
+    
+    //점수가 바뀐 쪽만 글자를 새로 쓴다
+    private static void RefreshScore(TextMeshProUGUI scoreText, int score, ref int lastScore)
+    {
+        if (score == lastScore)
+            return;
+
+        if (lastScore >= 0 && score > lastScore)
+            PlayScoreEffect(scoreText);
+
+        lastScore = score;
+        scoreText.text = score.ToString();
+    }
+
+    //초, 말이 바뀔 때만 이닝 칩 글자를 새로 쓴다
+    private void RefreshInning(GameState state)
+    {
+        if (state.Inning == _lastInning && state.IsTopInning == _lastIsTopInning)
+            return;
+
+        _lastInning = state.Inning;
+        _lastIsTopInning = state.IsTopInning;
+        _inningText.text = PlayLogTextProvider.GetInningChipText(state.Inning, state.IsTopInning);
     }
 
     //점수가 오른 쪽만 튀어오르고 금색으로 번쩍이며 빛이 터진다

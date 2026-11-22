@@ -11,10 +11,6 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
     /// </summary>
     public const int NoPitcherSubstitution = -1;
 
-    //예약이 하나도 없는 타석에서 매번 새 객체를 만들지 않도록 재사용하는 빈 지시
-    private static readonly InterruptDecision EmptyDecision =
-        new InterruptDecision(NoPitcherSubstitution, System.Array.Empty<HitterSubstitution>());
-
     /// <summary>
     /// 예약된 대타 교체 수 (일시정지 화면의 미리보기용)
     /// </summary>
@@ -24,6 +20,10 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
     /// 예약된 투수 교체 슬롯. 없으면 NoPitcherSubstitution
     /// </summary>
     public int PendingPitcherSlot => _pendingPitcherSlot;
+
+    //예약이 하나도 없는 타석에서 매번 새 객체를 만들지 않도록 재사용하는 빈 지시
+    private static readonly InterruptDecision EmptyDecision =
+        new InterruptDecision(NoPitcherSubstitution, System.Array.Empty<HitterSubstitution>());
 
     private readonly List<HitterSubstitution> _pendingHitterSubs = new List<HitterSubstitution>();
     private int _pendingPitcherSlot = NoPitcherSubstitution;
@@ -45,8 +45,7 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
         InterruptDecision decision =
             new InterruptDecision(_pendingPitcherSlot, _pendingHitterSubs.ToArray());
 
-        _pendingHitterSubs.Clear();
-        _pendingPitcherSlot = NoPitcherSubstitution;
+        ClearReservations();
 
         return decision;
     }
@@ -97,13 +96,6 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
         return true;
     }
 
-    //자동 교체 모드면 창구를 닫는다. 모드는 경기 중에도 바뀔 수 있어 매 타석 확인한다
-    private bool IsAutoMode()
-    {
-        return PlayerDataManager.Instance == null
-            || PlayerDataManager.Instance.CurrentSubstitutionMode == SubstitutionMode.Auto;
-    }
-
     /// <summary>
     /// 투수 교체를 예약한다. 뒤에 부르면 앞 예약을 덮어쓴다
     /// </summary>
@@ -116,7 +108,13 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
         }
 
         _pendingPitcherSlot = pitcherSlot;
-
         return true;
+    }
+
+    //자동 교체 모드면 창구를 닫는다. 모드는 경기 중에도 바뀔 수 있어 매 타석 확인한다
+    private bool IsAutoMode()
+    {
+        return PlayerDataManager.Instance == null
+            || PlayerDataManager.Instance.CurrentSubstitutionMode == SubstitutionMode.Auto;
     }
 }

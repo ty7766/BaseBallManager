@@ -21,8 +21,6 @@ public class LiveGameScreen : UiScreenBehaviour
     private const float BottomLineTop = ChipTop + PlayerChipView.ChipHeight + 14f;
     private const float NextLabelWidth = 116f;
 
-    private Action _onPauseRequested;
-
     [SerializeField] private ScoreboardView _scoreboard;
     [SerializeField] private BaseDiamondView _diamond;
     [SerializeField] private PlayerChipView _batterChip;
@@ -32,11 +30,12 @@ public class LiveGameScreen : UiScreenBehaviour
     [SerializeField] private PlayLogView _playLog;
     [SerializeField] private Button _pauseButton;
     [SerializeField] private Image _pauseIcon;
-    private UiTween _pauseSpinTween;
     [SerializeField] private TextMeshProUGUI _pauseLabel;
     [SerializeField] private TextMeshProUGUI _pauseHintText;
     [SerializeField] private TextMeshProUGUI _modeText;
 
+    private Action _onPauseRequested;
+    private UiTween _pauseSpinTween;
     private GameSession _session;
     private bool _isPlayerHome;
 
@@ -94,7 +93,7 @@ public class LiveGameScreen : UiScreenBehaviour
             HitterSnapshot nextBatter = battingLineup[(battingIndex + 1) % battingLineup.Length];
 
             _batterChip.SetHitter(battingLineup[battingIndex], battingIndex + 1, batterIsPlayerCard);
-            _nextBatterText.text = PlayerLabelFormat.NameWithYear(nextBatter.Name, nextBatter.Year);
+            _nextBatterText.text = nextBatter.DisplayName;
         }
 
         PitcherState pitcherState = isAwayAttacking ? state.HomePitcherState : state.AwayPitcherState;
@@ -240,6 +239,7 @@ public class LiveGameScreen : UiScreenBehaviour
         UiBuilder.PlaceRight(_staminaBar.Root, ChipInset, BottomLineTop, chipWidth, StaminaHeight);
     }
 
+    //일시정지 버튼
     private void OnPauseClicked()
     {
         _onPauseRequested?.Invoke();

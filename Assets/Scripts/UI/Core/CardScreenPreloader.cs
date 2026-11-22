@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 /// <summary>
 /// 카드 화면(인벤토리 · 강화 · 훈련 …)에 처음 들어갈 때 그 자리에서 읽던 그림을 로비에서 백그라운드로 미리 읽는다.

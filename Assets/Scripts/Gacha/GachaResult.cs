@@ -5,9 +5,9 @@
 public class GachaResult
 {
     /// <summary>
-    /// 아직 인벤토리에 넣지 않은 결과
+    /// 아직 인벤토리에 넣지 않은 결과. 인벤토리의 "없는 카드" 번호와 같은 값으로 묶어 둔다
     /// </summary>
-    public const int NoInstanceId = -1;
+    public const int NoInstanceId = InventoryManager.InvalidInstanceId;
 
     public int          CardId      { get; }
     public CardGrade    CardGrade   { get; }

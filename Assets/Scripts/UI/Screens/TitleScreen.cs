@@ -195,6 +195,7 @@ public class TitleScreen : UiScreenBehaviour
         _menuTween = sequence.OnComplete(StartHaloPulse);
     }
 
+    //메뉴가 다 오른 뒤 새 게임 버튼 둘레 빛을 무한 반복
     private void StartHaloPulse()
     {
         if (_newGameHalo == null)
@@ -204,11 +205,13 @@ public class TitleScreen : UiScreenBehaviour
             .SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetLink(gameObject);
     }
 
+    //새 게임 버튼
     private void OnNewGameClicked()
     {
         _onNewGame?.Invoke();
     }
 
+    //이어하기 버튼
     private void OnContinueClicked()
     {
         _onContinue?.Invoke();

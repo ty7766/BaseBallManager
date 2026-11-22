@@ -1,3 +1,4 @@
+﻿using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -73,7 +74,7 @@ public class StandingsRowView : UiWidgetBehaviour
         _numberTexts[0].text = record.Wins.ToString();
         _numberTexts[1].text = record.Losses.ToString();
         _numberTexts[2].text = record.Draws.ToString();
-        _numberTexts[3].text = record.WinRate.ToString("0.000");
+        _numberTexts[3].text = record.WinRate.ToString("0.000", CultureInfo.InvariantCulture);
         _numberTexts[4].text = standing.GamesBehind.ToString("0.0");
     }
 

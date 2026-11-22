@@ -142,7 +142,7 @@ public static class UiPalette
     /// </summary>
     public static Color GetTeamColorDeep(string teamName)
     {
-        Color.RGBToHSV(GetTeamColorOnDark(teamName), out float hue, out float saturation, out float value);
+        Color.RGBToHSV(GetTeamColorOnDark(teamName), out float hue, out float saturation, out _);
 
         return Color.HSVToRGB(hue, saturation, TeamDeepValue);
     }
@@ -166,7 +166,6 @@ public static class UiPalette
         return new Color(color.r, color.g, color.b, alpha);
     }
 
-    //명세의 16진 토큰을 그대로 옮겨 적기 위한 변환
     //팀 순서표에서의 자리. 없으면 -1
     private static int IndexOfTeam(string teamName)
     {
@@ -179,6 +178,7 @@ public static class UiPalette
         return -1;
     }
 
+    //명세의 16진 토큰을 그대로 옮겨 적기 위한 변환
     private static Color Hex(string html)
     {
         return ColorUtility.TryParseHtmlString(html, out Color parsed) ? parsed : Color.white;

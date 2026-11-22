@@ -26,8 +26,6 @@ public class PreGameScreen : UiScreenBehaviour
     private const float CtaFontSize = 50f;
     private const string CtaIcon = "league";
 
-    private Action _onStart;
-
     [SerializeField] private TextMeshProUGUI _tierText;
     [SerializeField] private TextMeshProUGUI _progressText;
     [SerializeField] private Image _awayField;
@@ -52,6 +50,8 @@ public class PreGameScreen : UiScreenBehaviour
     [SerializeField] private MatchLineupColumnView _awayColumn;
     [SerializeField] private MatchLineupColumnView _homeColumn;
     [SerializeField] private LobbyMenuTileView _startTile;
+
+    private Action _onStart;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -222,6 +222,7 @@ public class PreGameScreen : UiScreenBehaviour
         return card;
     }
 
+    //대진 판의 팀 이름, 로고, 팀 색, 내 팀 표식
     private void SetTeams(string awayTeamName, string homeTeamName, bool isPlayerHome)
     {
         _awayNameText.text = awayTeamName;
@@ -237,6 +238,7 @@ public class PreGameScreen : UiScreenBehaviour
         BroadcastPanel.PlaceEdgeEmblem(_homeEdgeEmblem, homeTeamName, false);
     }
 
+    //선발 카드와 이름, 보직, OVR
     private static void SetStarter(CardView card, TextMeshProUGUI nameText, TextMeshProUGUI roleText,
         TextMeshProUGUI ovrText, PitcherSnapshot pitcher, bool isPlayerCard)
     {
@@ -284,6 +286,7 @@ public class PreGameScreen : UiScreenBehaviour
         return $"상대전적 {record.GetWinsAgainst(opponent)}승 {record.GetLossesAgainst(opponent)}패";
     }
 
+    //경기 시작 칸
     private void OnStartClicked()
     {
         _onStart?.Invoke();

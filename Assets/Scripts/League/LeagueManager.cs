@@ -92,11 +92,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return false;
         }
 
-        if (AiRosterManager.Instance == null || PlayerDataManager.Instance == null)
-        {
-            Debug.LogError("[LeagueManager]: AiRosterManager 또는 PlayerDataManager가 씬에 없습니다");
+        if (!HasRosterAndPlayerManagers())
             return false;
-        }
 
         string playerTeamName = PlayerDataManager.Instance.PlayerTeamName;
 
@@ -157,11 +154,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public bool StartPostSeason()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return false;
-        }
 
         PostSeason = PostSeasonRunner.Create(_runner.Season, _runner.ContextFactory, _pullThreshold, _interruptHandler);
 
@@ -173,11 +167,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueGameScore? SimulateNextPostSeasonGame()
     {
-        if (PostSeason == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        if (!HasPostSeason())
             return null;
-        }
 
         return PostSeason.SimulateNextGame();
     }
@@ -195,11 +186,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public bool SavePostSeason()
     {
-        if (PostSeason == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        if (!HasPostSeason())
             return false;
-        }
 
         return _postSeasonSaveService.Save(PostSeason, _currentTier, PlayerDataManager.Instance == null
             ? null
@@ -211,11 +199,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public bool LoadPostSeason()
     {
-        if (AiRosterManager.Instance == null || PlayerDataManager.Instance == null)
-        {
-            Debug.LogError("[LeagueManager]: AiRosterManager 또는 PlayerDataManager가 씬에 없습니다");
+        if (!HasRosterAndPlayerManagers())
             return false;
-        }
 
         PostSeasonSaveData saveData = _postSeasonSaveService.Load();
 
@@ -259,11 +244,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueDayResult SimulateNextGame()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return null;
-        }
 
         LeagueDayResult result = _runner.SimulateNextGame();
 
@@ -278,11 +260,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public SimulationContext PeekNextPlayerGameContext()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return null;
-        }
 
         return _runner.BuildNextPlayerGameContext();
     }
@@ -292,11 +271,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public GameSession BeginPlayerGame()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return null;
-        }
 
         return _runner.BeginPlayerGame();
     }
@@ -306,11 +282,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueDayResult CommitPlayerGame(GameResult playerGameResult)
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return null;
-        }
 
         LeagueDayResult result = _runner.CommitPlayerGame(playerGameResult);
 
@@ -333,11 +306,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public bool SaveLeague()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return false;
-        }
 
         return _saveService.Save(_runner.Season);
     }
@@ -347,11 +317,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public bool LoadLeague()
     {
-        if (AiRosterManager.Instance == null || PlayerDataManager.Instance == null)
-        {
-            Debug.LogError("[LeagueManager]: AiRosterManager 또는 PlayerDataManager가 씬에 없습니다");
+        if (!HasRosterAndPlayerManagers())
             return false;
-        }
 
         LeagueSeason season = _saveService.Load();
 
@@ -390,11 +357,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueRewardResult ClaimSeasonRewards()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return null;
-        }
 
         return _rewardService.Grant(_runner.Season);
     }
@@ -404,11 +368,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public PostSeasonRewardResult ClaimPostSeasonRewards()
     {
-        if (PostSeason == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        if (!HasPostSeason())
             return null;
-        }
 
         if (PlayerDataManager.Instance == null)
         {
@@ -434,11 +395,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueStandingRow[] GetRanking()
     {
-        if (_runner == null)
-        {
-            Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        if (!HasRunner())
             return System.Array.Empty<LeagueStandingRow>();
-        }
 
         return _runner.Season.Standings.GetRanking();
     }
@@ -457,5 +415,35 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             PostSeasonRound.KoreanSeries => _koreanSeriesReward,
             _ => default
         };
+    }
+
+    //시작된 리그가 있는지
+    private bool HasRunner()
+    {
+        if (_runner != null)
+            return true;
+
+        Debug.LogError("[LeagueManager]: 시작된 리그가 없습니다");
+        return false;
+    }
+    
+    //시작된 포스트시즌이 있는지
+    private bool HasPostSeason()
+    {
+        if (PostSeason != null)
+            return true;
+
+        Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        return false;
+    }
+
+    //리그를 꾸리는데 필요한 두 매니저가 있는지
+    private static bool HasRosterAndPlayerManagers()
+    {
+        if (AiRosterManager.Instance != null && PlayerDataManager.Instance != null)
+            return true;
+
+        Debug.LogError("[LeagueManager]: AiRosterManager 또는 PlayerDataManager가 씬에 없습니다");
+        return false;
     }
 }

@@ -57,6 +57,18 @@ public class CurrencyBarView : UiWidgetBehaviour
         return view;
     }
 
+    /// <summary>
+    /// 보유량을 다시 읽는다. 재화가 바뀔 수 있는 행동 뒤에 호출한다
+    /// </summary>
+    public void Refresh()
+    {
+        if (CurrencyManager.Instance == null)
+            return;
+
+        for (int i = 0; i < _shownTypes.Length; i++)
+            _amountTexts[i].text = FormatAmount(CurrencyManager.Instance.GetAmount(_shownTypes[i]));
+    }
+
     //생성자 본문. 베이크에서 한 번만 돈다
     private void BuildWidget(CurrencyType[] shownTypes)
     {
@@ -82,18 +94,6 @@ public class CurrencyBarView : UiWidgetBehaviour
             _amountTexts[i].fontStyle = FontStyles.Bold;
             UiBuilder.Place(_amountTexts[i].rectTransform, 58f, 26f, cellWidth - 66f, 36f);
         }
-    }
-
-    /// <summary>
-    /// 보유량을 다시 읽는다. 재화가 바뀔 수 있는 행동 뒤에 호출한다
-    /// </summary>
-    public void Refresh()
-    {
-        if (CurrencyManager.Instance == null)
-            return;
-
-        for (int i = 0; i < _shownTypes.Length; i++)
-            _amountTexts[i].text = FormatAmount(CurrencyManager.Instance.GetAmount(_shownTypes[i]));
     }
 
     //재화 아이콘 스프라이트 경로

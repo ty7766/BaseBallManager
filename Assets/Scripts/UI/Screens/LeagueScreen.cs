@@ -27,12 +27,6 @@ public class LeagueScreen : UiScreenBehaviour
     private const float SwitchWidth = 400f;
     private const float SwitchHeight = 84f;
 
-    private Action _onStartGame;
-    private Action _onToggleMode;
-    private Action _onClaimRewards;
-    private Action _onBackToLobby;
-    private Action _onOpenPostSeason;
-
     [SerializeField] private TextMeshProUGUI _tierText;
     [SerializeField] private TextMeshProUGUI _progressText;
     [SerializeField] private Image _opponentField;
@@ -48,6 +42,12 @@ public class LeagueScreen : UiScreenBehaviour
     [SerializeField] private LobbyMenuTileView _claimTile;
     [SerializeField] private LobbyMenuTileView _lobbyTile;
     [SerializeField] private LobbyMenuTileView _postSeasonTile;
+
+    private Action _onStartGame;
+    private Action _onToggleMode;
+    private Action _onClaimRewards;
+    private Action _onBackToLobby;
+    private Action _onOpenPostSeason;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -70,9 +70,12 @@ public class LeagueScreen : UiScreenBehaviour
     {
         _postSeasonTile.SetInteractable(hasPostSeason);
         RefreshMode(substitutionMode);
+        _standings.Fill(ranking, playerTeamName);
 
         if (season == null)
         {
+            _tierText.text = "리그";
+            _progressText.text = string.Empty;
             ShowNextGameMessage("리그", "진행 중인 리그가 없습니다", string.Empty);
             _startTile.SetVisible(true);
             _claimTile.SetVisible(false);
@@ -101,8 +104,6 @@ public class LeagueScreen : UiScreenBehaviour
         {
             ShowNextGame(nextGame.Value, playerTeamName);
         }
-
-        _standings.Fill(ranking, playerTeamName);
     }
 
     protected override void BindEvents()
@@ -194,6 +195,7 @@ public class LeagueScreen : UiScreenBehaviour
         UiBuilder.PlaceMiddleRight(_modeSwitch.Root, 18f, 0f, SwitchWidth, SwitchHeight);
     }
 
+    //로비로, 포스트시즌 메뉴
     private LobbyMenuTileView CreateTile(string name, string label, string icon, int column, float width,
         float bottom, UnityEngine.Events.UnityAction onClick)
     {
@@ -214,6 +216,7 @@ public class LeagueScreen : UiScreenBehaviour
         rect.sizeDelta = new Vector2(width, height);
     }
 
+    //다음 경기 판에 상대 팀 로고,색,홈/원정을 채운다
     private void ShowNextGame(LeagueGame game, string playerTeamName)
     {
         bool isPlayerHome = game.HomeTeamName == playerTeamName;
@@ -241,6 +244,7 @@ public class LeagueScreen : UiScreenBehaviour
         _opponentEdgeEmblem.enabled = false;
     }
 
+    //교체 모드 스위치 위치와 설명 문구
     private void RefreshMode(SubstitutionMode substitutionMode)
     {
         bool isManual = substitutionMode == SubstitutionMode.Manual;
@@ -251,26 +255,31 @@ public class LeagueScreen : UiScreenBehaviour
             : "자동 교체만 · 경기 중에는 멈출 수 없음";
     }
 
+    //경기 시작 칸
     private void OnStartClicked()
     {
         _onStartGame?.Invoke();
     }
 
+    //교체 모드 스위치
     private void OnToggleModeClicked()
     {
         _onToggleMode?.Invoke();
     }
 
+    //시즌 보상 받기 칸
     private void OnClaimClicked()
     {
         _onClaimRewards?.Invoke();
     }
 
+    //로비로 칸
     private void OnBackClicked()
     {
         _onBackToLobby?.Invoke();
     }
 
+    //포스트시즌 칸
     private void OnPostSeasonClicked()
     {
         _onOpenPostSeason?.Invoke();

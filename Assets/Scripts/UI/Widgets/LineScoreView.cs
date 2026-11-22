@@ -27,11 +27,12 @@ public class LineScoreView : UiWidgetBehaviour
     [SerializeField] private RectTransform _homeRow;
     [SerializeField] private TextMeshProUGUI _awayLabel;
     [SerializeField] private TextMeshProUGUI _homeLabel;
+    [SerializeField] private TextMeshProUGUI[] _awaySummary = new TextMeshProUGUI[SummaryColumnCount];
+    [SerializeField] private TextMeshProUGUI[] _homeSummary = new TextMeshProUGUI[SummaryColumnCount];
+
     private readonly List<TextMeshProUGUI> _inningHeaders = new List<TextMeshProUGUI>(11);
     private readonly List<TextMeshProUGUI> _awayCells = new List<TextMeshProUGUI>(11);
     private readonly List<TextMeshProUGUI> _homeCells = new List<TextMeshProUGUI>(11);
-    [SerializeField] private TextMeshProUGUI[] _awaySummary = new TextMeshProUGUI[SummaryColumnCount];
-    [SerializeField] private TextMeshProUGUI[] _homeSummary = new TextMeshProUGUI[SummaryColumnCount];
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
@@ -40,13 +41,13 @@ public class LineScoreView : UiWidgetBehaviour
     {
         LineScoreView view = CreateNode<LineScoreView>(parent, "LineScore");
 
-        view.BuildWidget(parent);
+        view.BuildWidget();
 
         return view;
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent)
+    private void BuildWidget()
     {
         Image background = BroadcastPanel.Create(Root, "Background");
         UiBuilder.Stretch(background.rectTransform, 0f, 0f, 0f, 0f);
@@ -167,6 +168,7 @@ public class LineScoreView : UiWidgetBehaviour
         }
     }
 
+    //R · H · E 한 칸. R 만 금색이다
     private TextMeshProUGUI CreateSummaryCell(RectTransform row, int columnIndex)
     {
         TextMeshProUGUI cell = BroadcastPanel.CreateNumber(row, "Summary", CellFontSize,
