@@ -7,6 +7,14 @@ using UnityEngine;
 /// </summary>
 public class UiTween
 {
+    /// <summary>
+    /// 끝났거나 취소되었는지. UiAnimator가 목록에서 걷어내는 기준
+    /// </summary>
+    public bool IsDone { get; private set; }
+
+    //이징을 안 넘기면 쓰는 기본값. 트윈마다 대리자를 새로 만들지 않도록 한 번만 만든다
+    private static readonly Func<float, float> DefaultEase = UiEase.OutCubic;
+
     private readonly float _duration;
     private readonly float _delay;
     private readonly Func<float, float> _ease;
@@ -22,13 +30,8 @@ public class UiTween
         _delay = Mathf.Max(0f, delay);
         _onUpdate = onUpdate;
         _onComplete = onComplete;
-        _ease = ease ?? UiEase.OutCubic;
+        _ease = ease ?? DefaultEase;
     }
-
-    /// <summary>
-    /// 끝났거나 취소되었는지. UiAnimator가 목록에서 걷어내는 기준
-    /// </summary>
-    public bool IsDone { get; private set; }
 
     /// <summary>
     /// 완료 콜백 없이 즉시 중단한다

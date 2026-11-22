@@ -53,6 +53,8 @@ public static class UiSprites
     public const string CardFrame = "Card/card_frame";
     public const string Spinner = "Common/spinner_00";
     public const string ScrollHandle = "Common/scroll_handle";
+    //팀 로고 그림 경로 앞부분 (뒤에 팀 이름)
+    public const string TeamLogoPrefix = "Team/logo_";
 
     private const string ResourceRoot = "UI/";
 
@@ -61,6 +63,8 @@ public static class UiSprites
     //미리 읽기를 걸어 두고 아직 끝나지 않은 경로
     private static readonly HashSet<string> Pending = new HashSet<string>();
     private static readonly ProfilerMarker LoadMarker = new ProfilerMarker("BBM.Sprite.Load");
+    //팀 로고 경로. 카드 그리드가 칸마다 찾으므로 팀마다 한 번만 만든다
+    private static readonly Dictionary<string, string> TeamLogoPaths = new Dictionary<string, string>(16);
 
     /// <summary>
     /// 스프라이트 1장. 경로는 Resources/UI 기준 상대 경로다 ("Match/panel_large")
@@ -84,6 +88,31 @@ public static class UiSprites
         Cache[relativePath] = loaded;
 
         return loaded;
+    }
+
+    /// <summary>
+    /// 팀 로고 경로. 팀 이름이 비었으면 null
+    /// </summary>
+    public static string GetTeamLogoPath(string teamName)
+    {
+        if (string.IsNullOrEmpty(teamName))
+            return null;
+
+        if (TeamLogoPaths.TryGetValue(teamName, out string path))
+            return path;
+
+        path = TeamLogoPrefix + teamName;
+        TeamLogoPaths[teamName] = path;
+
+        return path;
+    }
+
+    /// <summary>
+    /// 팀 로고 1장. 로고 파일이 없는 환경이면 null
+    /// </summary>
+    public static Sprite GetTeamLogo(string teamName)
+    {
+        return Get(GetTeamLogoPath(teamName));
     }
 
     /// <summary>

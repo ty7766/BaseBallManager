@@ -12,11 +12,6 @@ using UnityEngine.UI;
 public sealed class GachaRevealView
 {
     /// <summary>
-    /// 뒷면이 하나도 남지 않았는가
-    /// </summary>
-    public bool IsAllRevealed => _faceDownCount == 0;
-
-    /// <summary>
     /// 결과 자리 가운데보다 카드 묶음 가운데가 이만큼 위에 있다 (아래 버튼 칸은 비우고, 안내 줄은 카드 아래에 붙는다)
     /// </summary>
     public const float CardsCenterRaise = (SkipHeight + SkipGap + HintGap + HintHeight) * 0.5f;
@@ -65,6 +60,11 @@ public sealed class GachaRevealView
     private int _faceDownCount;
     private UiTween _hintTween;
     private UiTween _dealTween;
+
+    /// <summary>
+    /// 뒷면이 하나도 남지 않았는가
+    /// </summary>
+    public bool IsAllRevealed => _faceDownCount == 0;
 
     /// <summary>
     /// 결과 자리를 만든다. 카드가 한 장 뒤집힐 때마다 onCardRevealed(무대가 같은 색으로 반응한다)
@@ -283,6 +283,7 @@ public sealed class GachaRevealView
         }
     }
 
+    //한 장이 뒤집힐 때마다 무대에 알리고, 마지막 장이면 버튼을 확인으로 바꾼다
     private void OnCardRevealed(GachaRevealCard card)
     {
         _faceDownCount = Mathf.Max(0, _faceDownCount - 1);
@@ -297,6 +298,7 @@ public sealed class GachaRevealView
         UiEffects.Pop(_skipButton.transform, 0.7f, 0.24f);
     }
 
+    //밀기 안내 줄 · 화살표. 끌 때는 모든 카드의 화살표도 지운다
     private void SetHintVisible(bool visible)
     {
         _hint.gameObject.SetActive(visible);
@@ -335,6 +337,7 @@ public sealed class GachaRevealView
         }, UiEase.Linear);
     }
 
+    //카드 비율대로 폭 → 높이
     private static float CardHeight(float width)
     {
         return width * CardView.BaseHeight / CardView.BaseWidth;

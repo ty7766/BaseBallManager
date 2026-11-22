@@ -3,7 +3,7 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// 프리팹에 직렬화되는 UI 위젯의 공통 부모.
+/// 프리팹에 직렬화되는 UI 위젯 · 화면의 공통 부모. 버튼 핸들러를 처음 켜질 때 한 번 묶는다.
 /// 플레인 클래스로 두면 화면 프리팹이 위젯 참조를 저장하지 못해 MonoBehaviour로 둔다
 /// </summary>
 public abstract class UiWidgetBehaviour : MonoBehaviour
@@ -16,7 +16,7 @@ public abstract class UiWidgetBehaviour : MonoBehaviour
     //직렬화하지 않는다. 프리팹 인스턴스는 항상 false 로 깨어나 한 번만 묶인다
     private bool _eventsBound;
 
-    //꺼진 채로 깔아 둔 화면 안의 위젯은 Awake 가 돌지 않으므로 처음 켜질 때 묶는다
+    //런타임 AddListener 는 프리팹에 직렬화되지 않아 인스턴스마다 새로 걸어야 한다. 꺼진 채로 깔린 것은 Awake 가 돌지 않으므로 처음 켜질 때 묶는다
     private void OnEnable()
     {
         if (_eventsBound)
@@ -24,6 +24,14 @@ public abstract class UiWidgetBehaviour : MonoBehaviour
 
         _eventsBound = true;
         BindEvents();
+    }
+
+    /// <summary>
+    /// 표시 여부
+    /// </summary>
+    public virtual void SetVisible(bool visible)
+    {
+        gameObject.SetActive(visible);
     }
 
     /// <summary>
@@ -58,11 +66,11 @@ public abstract class UiWidgetBehaviour : MonoBehaviour
     }
 
     /// <summary>
-    /// 표시 여부
+    /// 코드로 조립한 것은 조립하면서 리스너를 직접 걸므로 처음 켜질 때의 묶기를 건너뛴다
     /// </summary>
-    public void SetVisible(bool visible)
+    protected void SkipEventBinding()
     {
-        gameObject.SetActive(visible);
+        _eventsBound = true;
     }
 
     /// <summary>
@@ -76,7 +84,7 @@ public abstract class UiWidgetBehaviour : MonoBehaviour
 
         T widget = rect.gameObject.AddComponent<T>();
 
-        widget._eventsBound = true;
+        widget.SkipEventBinding();
 
         rect.gameObject.SetActive(true);
 

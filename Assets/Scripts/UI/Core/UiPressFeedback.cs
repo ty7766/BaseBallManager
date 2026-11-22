@@ -20,6 +20,7 @@ public class UiPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHan
     private UiTween _tween;
     private bool _pressed;
 
+    //누를 수 있는지 볼 선택 컴포넌트 (버튼 · 토글). 없으면 늘 반응한다
     private void Awake()
     {
         _selectable = GetComponent<Selectable>();
@@ -56,6 +57,7 @@ public class UiPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHan
         Release();
     }
 
+    //손을 떼거나 버튼 밖으로 나가면 튕기듯 돌아온다
     private void Release()
     {
         if (!_pressed)
@@ -66,6 +68,7 @@ public class UiPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHan
         AnimateScale(1f, ReleaseSeconds, UiEase.OutBack);
     }
 
+    //지금 크기에서 target 으로. 앞의 크기 트윈은 끊는다
     private void AnimateScale(float target, float seconds, Func<float, float> ease)
     {
         float from = transform.localScale.x;

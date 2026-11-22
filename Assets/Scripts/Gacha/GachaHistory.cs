@@ -25,11 +25,15 @@ public class GachaHistory
     }
 
     /// <summary>
-    /// 세이브 복원. 지금 기록을 비우고 오래된 순 목록으로 채운다
+    /// 세이브 복원. 지금 기록을 비우고 오래된 순 목록으로 채운다. null 이면 빈 기록이 된다
     /// </summary>
     public void Restore(IReadOnlyList<GachaHistoryEntry> entries, int limit)
     {
         _entries.Clear();
+
+        if (entries == null)
+            return;
+
         _entries.AddRange(entries);
         TrimToLimit(limit);
     }

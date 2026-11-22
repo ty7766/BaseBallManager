@@ -51,19 +51,19 @@ public sealed class CardStyle
     public float ShineStrength { get; }
 
     private static readonly CardStyle Normal3 = new CardStyle(0, "Card/card_base_normal_3", "Card/card_fg_normal_3", null,
-        Hex("#46D9FF"), Hex("#030921"), Hex("#2A6FE0"), Color.white, false, 0f, 0.12f);
+        UiPalette.Hex("#46D9FF"), UiPalette.Hex("#030921"), UiPalette.Hex("#2A6FE0"), Color.white, false, 0f, 0.12f);
 
     private static readonly CardStyle Normal4 = new CardStyle(1, "Card/card_base_normal_4", "Card/card_fg_normal_4", null,
-        Hex("#B6EC5C"), Hex("#011410"), Hex("#16A07A"), Color.white, false, 0.22f, 0.14f);
+        UiPalette.Hex("#B6EC5C"), UiPalette.Hex("#011410"), UiPalette.Hex("#16A07A"), Color.white, false, 0.22f, 0.14f);
 
     private static readonly CardStyle Normal5 = new CardStyle(2, "Card/card_base_normal_5", "Card/card_fg_normal_5", null,
-        Hex("#38E8E0"), Hex("#0A0322"), Hex("#6A3CE6"), Color.white, false, 0.38f, 0.17f);
+        UiPalette.Hex("#38E8E0"), UiPalette.Hex("#0A0322"), UiPalette.Hex("#6A3CE6"), Color.white, false, 0.38f, 0.17f);
 
     private static readonly CardStyle Signature = new CardStyle(3, "Card/card_base_signature", "Card/card_fg_signature", null,
-        Hex("#FFD3E3"), Hex("#2E0418"), Hex("#E05A8C"), Hex("#4A0826"), true, 0.2f, 0.16f);
+        UiPalette.Hex("#FFD3E3"), UiPalette.Hex("#2E0418"), UiPalette.Hex("#E05A8C"), UiPalette.Hex("#4A0826"), true, 0.2f, 0.16f);
 
     private static readonly CardStyle GoldenGlove = new CardStyle(4, "Card/card_base_goldenglove", "Card/card_fg_goldenglove",
-        "Card/card_ov_goldenglove", Hex("#FFE9A8"), Hex("#221503"), Hex("#C8962E"), Hex("#3A2606"), true, 0.2f, 0.2f);
+        "Card/card_ov_goldenglove", UiPalette.Hex("#FFE9A8"), UiPalette.Hex("#221503"), UiPalette.Hex("#C8962E"), UiPalette.Hex("#3A2606"), true, 0.2f, 0.2f);
 
     private CardStyle(int index, string baseSprite, string foregroundSprite, string overlaySprite,
         Color accentColor, Color shadowColor, Color gradeColor, Color ovrColor, bool isLightBase,
@@ -101,6 +101,41 @@ public sealed class CardStyle
     }
 
     /// <summary>
+    /// 등급 글자 (3성 · 4성 · 5성). 등급이 없으면 "-"
+    /// </summary>
+    public static string GetGradeLabel(CardGrade cardGrade)
+    {
+        return cardGrade switch
+        {
+            CardGrade.Star3 => "3성",
+            CardGrade.Star4 => "4성",
+            CardGrade.Star5 => "5성",
+            _ => "-"
+        };
+    }
+
+    /// <summary>
+    /// 카드 종류 글자 (노말 · 시그니쳐 · 골든글러브)
+    /// </summary>
+    public static string GetTypeLabel(CardType cardType)
+    {
+        return cardType switch
+        {
+            CardType.Signature => "시그니쳐",
+            CardType.GoldenGlove => "골든글러브",
+            _ => "노말"
+        };
+    }
+
+    /// <summary>
+    /// 희귀도 글자. 노말은 등급(3성 …), 시그 · 골글은 종류 이름 (뽑기 기록 · 강화 전용 카드)
+    /// </summary>
+    public static string GetRarityLabel(CardType cardType, CardGrade cardGrade)
+    {
+        return cardType == CardType.Normal ? GetGradeLabel(cardGrade) : GetTypeLabel(cardType);
+    }
+
+    /// <summary>
     /// 별 색 (3성 파랑 · 4성 초록 · 5성 보라)
     /// </summary>
     public static Color GetStarColor(CardGrade cardGrade)
@@ -124,10 +159,5 @@ public sealed class CardStyle
             CardType.GoldenGlove => UiPalette.CardGoldenGlove,
             _ => GetStarColor(cardGrade)
         };
-    }
-
-    private static Color Hex(string html)
-    {
-        return ColorUtility.TryParseHtmlString(html, out Color parsed) ? parsed : Color.white;
     }
 }

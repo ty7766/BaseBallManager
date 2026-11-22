@@ -97,6 +97,9 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         BackSprite, SpillSprite, BloomSprite, RimSprite, SheenSprite, MaskSprite, ArrowSprite, GlintSprite
     };
 
+    private static Material _lightMaterial;
+    private static Material _flareMaterial;
+
     /// <summary>
     /// 앞면이 드러났는가
     /// </summary>
@@ -147,6 +150,8 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private UiTween _bloomTween;
     private UiTween _dealTween;
     private UiTween _burstTween;
+    private UiTween _flashTween;
+    private UiTween _popTween;
     private bool _specialLit;
     private float _revealTime;
     private float _nextIdleGlint;
@@ -155,9 +160,6 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private Vector2 _gapStart;
     private Vector2 _gapEnd;
     private Vector2 _outward;
-
-    private static Material _lightMaterial;
-    private static Material _flareMaterial;
 
     //틈이 열려 있는 동안 빛 알갱이를 내보낸다 (움직임은 ParticleSystem 이 계산한다). 시그 · 골글은 앞면인 동안 빛살이 돌고 반짝인다
     private void Update()
@@ -207,12 +209,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     /// </summary>
     public void SetCard(CardDisplayInfo info, Action<int> onOpen, Action<GachaRevealCard> onRevealed)
     {
-        UiAnimator.Cancel(_flipTween);
-        UiAnimator.Cancel(_bloomTween);
-        UiAnimator.Cancel(_burstTween);
-        _flipTween = null;
-        _bloomTween = null;
-        _burstTween = null;
+        CancelRevealTweens();
         FinishDeal();
         StopSpecialLight();
         _burst.gameObject.SetActive(false);
@@ -437,6 +434,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         }, UiEase.OutCubic);
     }
 
+    //앞면이 드러난 순간. 이제 누르면 상세 보기로 넘긴다
     private void Reveal()
     {
         IsFaceUp = true;
@@ -463,9 +461,10 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
             StartSpecialLight();
 
         if (rare)
-            UiEffects.Pop(_pivot, 0.9f, 0.32f);
+            _popTween = UiEffects.Pop(_pivot, 0.9f, 0.32f);
     }
 
+    //공개 순간 앞면 번쩍임. 시그 · 골글은 흰색에 더 가깝고 세다
     private void PlayFlash()
     {
         float whiteness = _tierShakes ? SpecialFlashWhiteness : FlashWhiteness;
@@ -474,8 +473,23 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
 
         _flash.gameObject.SetActive(true);
 
-        UiAnimator.Play(FlashSeconds, t => _flash.color = UiPalette.WithAlpha(flashColor, peak * (1f - t)),
+        _flashTween = UiAnimator.Play(FlashSeconds, t => _flash.color = UiPalette.WithAlpha(flashColor, peak * (1f - t)),
             () => _flash.gameObject.SetActive(false), UiEase.OutCubic);
+    }
+
+    //지난 카드의 뒤집기 · 공개 연출을 모두 끊는다. 새 카드에 옛 연출의 색 · 크기가 덮이지 않게 한다
+    private void CancelRevealTweens()
+    {
+        UiAnimator.Cancel(_flipTween);
+        UiAnimator.Cancel(_bloomTween);
+        UiAnimator.Cancel(_burstTween);
+        UiAnimator.Cancel(_flashTween);
+        UiAnimator.Cancel(_popTween);
+        _flipTween = null;
+        _bloomTween = null;
+        _burstTween = null;
+        _flashTween = null;
+        _popTween = null;
     }
 
     //카드 뒤에서 둘레가 번쩍이고 가시 · 파편이 곧게 뻗는 플립북을 한 번 튼다. 등급이 높을수록 진하다

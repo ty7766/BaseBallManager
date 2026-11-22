@@ -31,16 +31,8 @@ public class CardFilterPanel : UiWidgetBehaviour
     private const string CheckOffSprite = "Common/checkbox_off";
     private const string CheckOnSprite = "Common/checkbox_on";
 
-    private static readonly string[] TeamNames = { "기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키움", "롯데" };
-
-    //체크박스 하나. 켜졌는지 묻고 · 바꾸는 동작을 함께 들고 있다
-    private sealed class FilterOption
-    {
-        public Image Frame;
-        public Image Check;
-        public TextMeshProUGUI Label;
-        public Func<bool> IsOn;
-    }
+    //팀 타일 = 리그 구단 순서
+    private static readonly IReadOnlyList<string> TeamNames = LeagueTeams.Names;
 
     private readonly CardFilter _working = new CardFilter();
     private readonly List<FilterOption> _options = new List<FilterOption>(24);
@@ -80,6 +72,15 @@ public class CardFilterPanel : UiWidgetBehaviour
         UiEffects.Pop(_window, 0.94f, 0.22f);
     }
 
+    /// <summary>
+    /// 고르던 것을 버리고 닫는다
+    /// </summary>
+    public void Close()
+    {
+        SetVisible(false);
+    }
+
+    //적용. 고르던 사본을 대상 필터에 옮기고 닫는다
     private void Apply()
     {
         _target.CopyFrom(_working);
@@ -87,18 +88,11 @@ public class CardFilterPanel : UiWidgetBehaviour
         _onApplied?.Invoke();
     }
 
+    //초기화. 고르던 사본만 비운다 (적용 전까지 대상은 그대로)
     private void ResetAll()
     {
         _working.Clear();
         RefreshOptions();
-    }
-
-    /// <summary>
-    /// 고르던 것을 버리고 닫는다
-    /// </summary>
-    public void Close()
-    {
-        SetVisible(false);
     }
 
     //켜진 칸은 흰 테두리 + 체크 + 밝은 글자, 꺼진 칸은 흐린 테두리
@@ -197,7 +191,7 @@ public class CardFilterPanel : UiWidgetBehaviour
         float tileTop = AddHeader("팀", top);
         float tileWidth = (ContentWidth - ChipGap * (TeamColumns - 1)) / TeamColumns;
 
-        for (int i = 0; i < TeamNames.Length; i++)
+        for (int i = 0; i < TeamNames.Count; i++)
         {
             string team = TeamNames[i];
             float x = Padding + i % TeamColumns * (tileWidth + ChipGap);
@@ -212,18 +206,19 @@ public class CardFilterPanel : UiWidgetBehaviour
             UiBuilder.Place(option.Check.rectTransform, 10f, 10f, 32f, 32f);
             UiBuilder.Place(option.Label.rectTransform, 0f, TeamTileHeight - 46f, tileWidth, 38f);
 
-            Image logo = UiBuilder.CreateImage(tile.transform, "Logo", Color.white, "Team/logo_" + team);
+            Image logo = UiBuilder.CreateImage(tile.transform, "Logo", Color.white, UiSprites.TeamLogoPrefix + team);
             UiBuilder.Place(logo.rectTransform, (tileWidth - TeamLogoSize) * 0.5f, 14f, TeamLogoSize, TeamLogoSize);
             logo.preserveAspect = true;
             logo.material = Resources.Load<Material>(StickerMaterialPath);
             logo.gameObject.SetActive(logo.sprite != null);
         }
 
-        int rows = (TeamNames.Length + TeamColumns - 1) / TeamColumns;
+        int rows = (TeamNames.Count + TeamColumns - 1) / TeamColumns;
 
         return tileTop + rows * (TeamTileHeight + ChipGap) - ChipGap + SectionGap;
     }
 
+    //항목 제목 한 줄. 다음 칸이 시작할 높이를 돌려준다
     private float AddHeader(string title, float top)
     {
         TextMeshProUGUI header = UiBuilder.CreateText(_window, "Header", 28f, UiPalette.Text3);
@@ -246,11 +241,21 @@ public class CardFilterPanel : UiWidgetBehaviour
         return option;
     }
 
+    //체크 칸을 누르면 그 값을 넣었다 뺐다 한다
     private void Toggle<T>(HashSet<T> selected, T value)
     {
         if (!selected.Remove(value))
             selected.Add(value);
 
         RefreshOptions();
+    }
+
+    //체크박스 하나. 켜졌는지 묻고 · 바꾸는 동작을 함께 들고 있다
+    private sealed class FilterOption
+    {
+        public Image Frame;
+        public Image Check;
+        public TextMeshProUGUI Label;
+        public Func<bool> IsOn;
     }
 }

@@ -8,7 +8,6 @@ using UnityEngine.UI;
 /// </summary>
 public class TeamEmblemView : UiWidgetBehaviour
 {
-    private const string LogoResourcePrefix = "Team/logo_";
     private const string StickerMaterialPath = "UI/Materials/StickerOutline";
     //테두리 자리는 셰이더가 그림 안쪽 여백으로 잡으므로 칸을 거의 꽉 채운다
     private const float LogoInsetRatio = 0.02f;
@@ -50,7 +49,7 @@ public class TeamEmblemView : UiWidgetBehaviour
     /// </summary>
     public void SetTeam(string teamName)
     {
-        Sprite logo = UiSprites.Get(LogoResourcePrefix + teamName);
+        Sprite logo = UiSprites.GetTeamLogo(teamName);
 
         if (logo != null)
         {

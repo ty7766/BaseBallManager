@@ -16,6 +16,7 @@ public class CardFilterButtonView : UiWidgetBehaviour
     public const float ButtonHeight = 80f;
 
     private const string IconSprite = "Common/icon_filter";
+    private const string BadgeSprite = "Common/press_disc";
     private const float IconSize = 40f;
     private const float BadgeSize = 40f;
 
@@ -92,18 +93,20 @@ public class CardFilterButtonView : UiWidgetBehaviour
         _panel.Open(CurrentFilter, OnApplied);
     }
 
+    //창에서 적용을 누르면 배지를 맞추고 화면에 알린다
     private void OnApplied()
     {
         RefreshBadge();
         _onChanged?.Invoke();
     }
 
+    //고른 조건 수 배지. 없으면 숨긴다
     private void RefreshBadge()
     {
         int count = CurrentFilter.SelectedCount;
 
         _badge.gameObject.SetActive(count > 0);
-        _badgeText.text = count.ToString();
+        _badgeText.text = NumberTexts.Get(count);
     }
 
     //깔때기 아이콘 + "필터" 글자, 오른쪽 위에 고른 수 배지
@@ -119,7 +122,7 @@ public class CardFilterButtonView : UiWidgetBehaviour
         Image icon = UiBuilder.CreateImage(_button.transform, "Icon", UiPalette.Text1, IconSprite);
         UiBuilder.Place(icon.rectTransform, 28f, (ButtonHeight - IconSize) * 0.5f, IconSize, IconSize);
 
-        _badge = UiBuilder.CreateImage(Root, "Badge", UiPalette.AccentGold, "Common/press_disc");
+        _badge = UiBuilder.CreateImage(Root, "Badge", UiPalette.AccentGold, BadgeSprite);
         _badge.rectTransform.anchorMin = new Vector2(1f, 1f);
         _badge.rectTransform.anchorMax = new Vector2(1f, 1f);
         _badge.rectTransform.anchoredPosition = new Vector2(-6f, -6f);

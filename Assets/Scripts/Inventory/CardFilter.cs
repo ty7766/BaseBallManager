@@ -8,7 +8,7 @@ using UnityEngine;
 public class CardFilter
 {
     /// <summary>
-    /// 고른 선수 타입 (HitterOnly · PitcherOnly)
+    /// 고른 조건 — 선수 타입(HitterOnly · PitcherOnly) · 등급 · 종류 · 팀. 비어 있는 항목은 검사하지 않는다
     /// </summary>
     public HashSet<PlayerTypeFilter> PlayerTypes { get; } = new HashSet<PlayerTypeFilter>();
     public HashSet<CardGrade> Grades { get; } = new HashSet<CardGrade>();

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,6 +10,11 @@ using UnityEngine.UI;
 public static class UiEffects
 {
     private const int SpinnerFrameCount = 8;
+    //멈출 때까지 도는 스피너의 총 길이. 그 전에 끊는다
+    private const float SpinForeverSeconds = 3600f;
+
+    //스피너 프레임 그림. 경로마다 한 번만 읽고, 프레임이 하나도 없으면 null 을 둔다
+    private static readonly Dictionary<string, Sprite[]> SpinnerFrames = new Dictionary<string, Sprite[]>(2);
 
     /// <summary>
     /// 화면 맨 위 파티클 레이어. 부트스트랩이 한 번 넣는다
@@ -46,6 +52,22 @@ public static class UiEffects
 
         return UiAnimator.Play(duration, t => group.alpha = 1f - t,
             () => group.gameObject.SetActive(false), UiEase.Linear);
+    }
+
+    /// <summary>
+    /// 작아지며 사라진다. 끝나면 숨긴다 (조합 · 분해 재료)
+    /// </summary>
+    public static UiTween ShrinkAndHide(RectTransform target, float duration)
+    {
+        if (target == null)
+            return null;
+
+        return UiAnimator.Play(duration, t =>
+        {
+            float scale = 1f - t;
+
+            target.localScale = new Vector3(scale, scale, 1f);
+        }, () => target.gameObject.SetActive(false), UiEase.InCubic);
     }
 
     /// <summary>
@@ -102,20 +124,12 @@ public static class UiEffects
 
         Color original = graphic.color;
 
-        return UiAnimator.Play(duration, t =>
-        {
-            float amount = UiEase.Pulse(t);
-
-            graphic.color = new Color(
-                original.r + (flashColor.r - original.r) * amount,
-                original.g + (flashColor.g - original.g) * amount,
-                original.b + (flashColor.b - original.b) * amount,
-                original.a + (flashColor.a - original.a) * amount);
-        }, () => graphic.color = original, UiEase.Linear, delay);
+        return UiAnimator.Play(duration, t => graphic.color = Color.LerpUnclamped(original, flashColor, UiEase.Pulse(t)),
+            () => graphic.color = original, UiEase.Linear, delay);
     }
 
     /// <summary>
-    /// 숫자가 올라가며 바뀐다 (훈련 스탯 · 획득 재화)
+    /// 숫자가 올라가며 바뀐다 (훈련 스탯 · 획득 재화). 숫자가 바뀐 프레임에만 글자를 새로 만든다
     /// </summary>
     public static UiTween CountUp(TMP_Text text, int from, int to, string format = "{0}",
         float duration = 0.5f, float delay = 0f)
@@ -123,10 +137,16 @@ public static class UiEffects
         if (text == null)
             return null;
 
+        int shown = int.MinValue;
+
         return UiAnimator.Play(duration, t =>
         {
             int value = from + Mathf.RoundToInt((to - from) * t);
 
+            if (value == shown)
+                return;
+
+            shown = value;
             text.text = string.Format(format, value);
         }, () => text.text = string.Format(format, to), UiEase.OutCubic, delay);
     }
@@ -156,69 +176,28 @@ public static class UiEffects
     }
 
     /// <summary>
-    /// 스프라이트 프레임을 돌려 회전 아이콘을 만든다 (일시정지 예약됨 표시)
-    /// </summary>
-    public static UiTween Spin(Image image, string framePathPrefix, float secondsPerLoop = 0.8f)
-    {
-        if (image == null)
-            return null;
-
-        Sprite[] frames = new Sprite[SpinnerFrameCount];
-        int loaded = 0;
-
-        for (int i = 0; i < SpinnerFrameCount; i++)
-        {
-            frames[i] = UiSprites.Get(framePathPrefix + i.ToString("00"));
-
-            if (frames[i] != null)
-                loaded++;
-        }
-
-        if (loaded == 0)
-            return RotateZ(image.rectTransform, secondsPerLoop);
-
-        return UiAnimator.Play(secondsPerLoop, t =>
-        {
-            int frame = Mathf.Clamp((int)(t * SpinnerFrameCount), 0, SpinnerFrameCount - 1);
-
-            if (frames[frame] != null)
-                image.sprite = frames[frame];
-        }, null, UiEase.Linear);
-    }
-
-    /// <summary>
-    /// 멈출 때까지 계속 도는 스피너. 반환한 트윈을 Cancel하면 멈춘다
+    /// 멈출 때까지 계속 도는 스피너 (일시정지 예약됨 표시). 반환한 트윈을 Cancel하면 멈춘다.
+    /// 프레임 그림이 없으면 아이콘을 통째로 돌린다
     /// </summary>
     public static UiTween SpinForever(Image image, string framePathPrefix, float secondsPerLoop = 0.8f)
     {
         if (image == null)
             return null;
 
-        const float totalSeconds = 3600f;
+        Sprite[] frames = GetSpinnerFrames(framePathPrefix);
 
-        Sprite[] frames = new Sprite[SpinnerFrameCount];
-        int loaded = 0;
-
-        for (int i = 0; i < SpinnerFrameCount; i++)
-        {
-            frames[i] = UiSprites.Get(framePathPrefix + i.ToString("00"));
-
-            if (frames[i] != null)
-                loaded++;
-        }
-
-        if (loaded == 0)
+        if (frames == null)
         {
             RectTransform rect = image.rectTransform;
 
-            return UiAnimator.Play(totalSeconds, t =>
-                    rect.localEulerAngles = new Vector3(0f, 0f, -360f * (t * totalSeconds / secondsPerLoop % 1f)),
+            return UiAnimator.Play(SpinForeverSeconds, t =>
+                    rect.localEulerAngles = new Vector3(0f, 0f, -360f * (t * SpinForeverSeconds / secondsPerLoop % 1f)),
                 () => rect.localEulerAngles = Vector3.zero, UiEase.Linear);
         }
 
-        return UiAnimator.Play(totalSeconds, t =>
+        return UiAnimator.Play(SpinForeverSeconds, t =>
         {
-            float loopProgress = t * totalSeconds / secondsPerLoop % 1f;
+            float loopProgress = t * SpinForeverSeconds / secondsPerLoop % 1f;
             int frame = Mathf.Clamp((int)(loopProgress * SpinnerFrameCount), 0, SpinnerFrameCount - 1);
 
             if (frames[frame] != null)
@@ -226,16 +205,28 @@ public static class UiEffects
         }, null, UiEase.Linear);
     }
 
-    /// <summary>
-    /// Z축 회전 1바퀴. 프레임 애셋이 없을 때의 대체
-    /// </summary>
-    public static UiTween RotateZ(RectTransform rect, float secondsPerLoop = 0.8f)
+    //prefix00 ~ prefix07 프레임. 하나도 없으면 null
+    private static Sprite[] GetSpinnerFrames(string framePathPrefix)
     {
-        if (rect == null)
-            return null;
+        if (SpinnerFrames.TryGetValue(framePathPrefix, out Sprite[] cached))
+            return cached;
 
-        return UiAnimator.Play(secondsPerLoop,
-            t => rect.localEulerAngles = new Vector3(0f, 0f, -360f * t),
-            () => rect.localEulerAngles = Vector3.zero, UiEase.Linear);
+        Sprite[] frames = new Sprite[SpinnerFrameCount];
+        int loaded = 0;
+
+        for (int i = 0; i < SpinnerFrameCount; i++)
+        {
+            frames[i] = UiSprites.Get(framePathPrefix + i.ToString("00"));
+
+            if (frames[i] != null)
+                loaded++;
+        }
+
+        if (loaded == 0)
+            frames = null;
+
+        SpinnerFrames[framePathPrefix] = frames;
+
+        return frames;
     }
 }

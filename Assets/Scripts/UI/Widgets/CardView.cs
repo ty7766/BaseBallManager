@@ -50,10 +50,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //이름 뒤 연도는 조금 작게 붙인다 (곽빈'26)
     private const string YearOpenTag = "<size=85%>'";
     private const string YearCloseTag = "</size>";
-    //강화 + 기호는 숫자보다 작고 조금 위로
-    private const string EnhancePlusTag = "<size=60%><voffset=0.12em>+</voffset></size>";
-    //미리 만들어 둘 강화 메달 글자 수 (+0 ~ +15)
-    private const int CachedEnhanceLevels = 16;
     //OVR 칸 (카드 좌표). 세 자리는 두 자리가 차지하는 가장 넓은 폭에 맞춰 가로로만 누른다
     private const float OvrLeft = 46f;
     //OVR · 포지션은 위 테두리에서 조금 띄운다
@@ -77,15 +73,12 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const string LockOpenSprite = "Card/lock_open";
     private const string GlowSignatureSprite = "Card/card_fx_glow_signature";
     private const string GlowGoldenGloveSprite = "Card/card_fx_glow_goldenglove";
-    private const string TeamLogoPrefix = "Team/logo_";
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
     private const float ThumbMaxDisplayWidth = 360f;
 
     private static readonly ProfilerMarker SetCardMarker = new ProfilerMarker("BBM.Card.SetCard");
-    //그리드는 스크롤할 때마다 칸을 다시 그린다. 카드 이름 · 팀 로고 경로 · 강화 글자는 한 번 만든 것을 돌려 쓴다
+    //그리드는 스크롤할 때마다 칸을 다시 그린다. 카드 이름은 카드마다 한 번 만든 것을 돌려 쓴다
     private static readonly Dictionary<int, string> NameTexts = new Dictionary<int, string>(128);
-    private static readonly Dictionary<string, string> TeamLogoPaths = new Dictionary<string, string>(16);
-    private static readonly string[] EnhanceTexts = new string[CachedEnhanceLevels];
     //두 자리 OVR 중 가장 넓은 글자 (예: "00"). 카드 글꼴은 하나라 처음 그리는 카드가 한 번 재고 모두 같이 쓴다
     private static string _ovrWidestTwoDigits;
 
@@ -603,7 +596,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _positionText.color = style.OvrColor;
         _positionText.fontSharedMaterial = ovrMaterial;
 
-        Sprite logo = UiSprites.Get(GetTeamLogoPath(info.TeamName));
+        Sprite logo = UiSprites.GetTeamLogo(info.TeamName);
 
         _teamLogo.sprite = logo;
         _teamLogo.gameObject.SetActive(logo != null);
@@ -682,7 +675,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             return;
 
         _enhanceBadge.sprite = UiSprites.Get(EnhanceBadgeStyle.GetSpritePath(enhanceLevel));
-        _enhanceText.text = GetEnhanceText(enhanceLevel);
+        _enhanceText.text = EnhanceBadgeStyle.GetLevelText(enhanceLevel);
         _enhanceText.color = EnhanceBadgeStyle.GetInkColor(enhanceLevel);
         _enhanceText.fontSize = (enhanceLevel >= EnhanceBadgeStyle.HoloLevel ? EnhanceWideFontSize : EnhanceFontSize) * _scale;
     }
@@ -712,7 +705,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private void FillBack(in CardDisplayInfo info, Color typeColor)
     {
         _backNameText.text = PlayerLabelFormat.NameWithYear(info.Name, info.Year);
-        _backDetailText.text = $"{info.Position} · {info.TeamName} · {GradeLabel(info.CardGrade)}";
+        _backDetailText.text = $"{info.Position} · {info.TeamName} · {CardStyle.GetGradeLabel(info.CardGrade)}";
         _backOvrText.text = $"<size=80%>OVR</size> {UiFontProvider.WrapCardFont(NumberTexts.Get(info.FinalOvr))}";
         _backOvrText.color = typeColor;
 
@@ -749,18 +742,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         return Mathf.Clamp(statValue, 0, (int)StatBarMaxStat) / StatBarMaxStat * StatBarFullWidth;
     }
 
-    //뒷면 등급 글자
-    private static string GradeLabel(CardGrade grade)
-    {
-        return grade switch
-        {
-            CardGrade.Star3 => "3성",
-            CardGrade.Star4 => "4성",
-            CardGrade.Star5 => "5성",
-            _ => "-"
-        };
-    }
-
     //이름 + 작은 '연도. 마스터 값이라 카드 번호마다 한 번만 만든다
     private static string GetNameText(in CardDisplayInfo info)
     {
@@ -771,30 +752,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         NameTexts[info.CardId] = text;
 
         return text;
-    }
-
-    //팀 로고 그림 경로. 팀마다 한 번만 만든다
-    private static string GetTeamLogoPath(string teamName)
-    {
-        if (string.IsNullOrEmpty(teamName))
-            return null;
-
-        if (TeamLogoPaths.TryGetValue(teamName, out string path))
-            return path;
-
-        path = TeamLogoPrefix + teamName;
-        TeamLogoPaths[teamName] = path;
-
-        return path;
-    }
-
-    //강화 메달 글자 (+3). 자주 나오는 단계는 한 번만 만든다
-    private static string GetEnhanceText(int enhanceLevel)
-    {
-        if (enhanceLevel < 0 || enhanceLevel >= CachedEnhanceLevels)
-            return EnhancePlusTag + enhanceLevel;
-
-        return EnhanceTexts[enhanceLevel] ??= EnhancePlusTag + enhanceLevel;
     }
 
     //길게 눌러 상세 보기로 넘긴 손을 뗄 때 딸려 오는 클릭은 버린다

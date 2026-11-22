@@ -119,6 +119,7 @@ public sealed class GachaLightParticles
         _emitDebt = 0f;
     }
 
+    //알갱이 1개를 위치 · 속도 · 수명 · 임의 크기 · 등급색으로 내보낸다
     private void EmitOne(Vector2 position, Vector2 velocity, float life)
     {
         ParticleSystem.EmitParams emitParams = new ParticleSystem.EmitParams

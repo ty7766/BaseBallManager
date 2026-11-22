@@ -11,6 +11,11 @@ public readonly struct UiParticleSettings
     /// </summary>
     public const string SpriteRoot = "Fx/";
 
+    //프리셋 그림 경로. 상수 결합이라 터질 때마다 문자열을 만들지 않는다
+    private const string StarSprite = SpriteRoot + "star";
+    private const string SparkSprite = SpriteRoot + "spark";
+    private const string ConfettiSprite = SpriteRoot + "confetti";
+
     public int Count { get; }
     public string SpritePath { get; }
     public float MinSpeed { get; }
@@ -64,23 +69,23 @@ public readonly struct UiParticleSettings
     {
         return kind switch
         {
-            UiEffectKind.GradeUp => new UiParticleSettings(32, SpriteRoot + "star",
+            UiEffectKind.GradeUp => new UiParticleSettings(32, StarSprite,
                 UiPalette.CardSignature, UiPalette.AccentGold,
                 340f, 760f, 900f, 1.1f, 18f, 36f, 360f, 0.2f, true),
 
-            UiEffectKind.Enhance => new UiParticleSettings(24, SpriteRoot + "spark",
+            UiEffectKind.Enhance => new UiParticleSettings(24, SparkSprite,
                 UiPalette.StateReserved, UiPalette.Text1,
                 300f, 640f, 700f, 0.85f, 12f, 24f, 360f, 0.3f, false),
 
-            UiEffectKind.Craft => new UiParticleSettings(36, SpriteRoot + "star",
+            UiEffectKind.Craft => new UiParticleSettings(36, StarSprite,
                 UiPalette.CardGoldenGlove, UiPalette.AccentGold,
                 360f, 820f, 820f, 1.2f, 16f, 34f, 360f, 0.2f, true),
 
-            UiEffectKind.Champion => new UiParticleSettings(64, SpriteRoot + "confetti",
+            UiEffectKind.Champion => new UiParticleSettings(64, ConfettiSprite,
                 UiPalette.AccentGold, UiPalette.CardSignature,
                 480f, 1150f, 1500f, 1.8f, 16f, 34f, 200f, 1f, true),
 
-            _ => new UiParticleSettings(10, SpriteRoot + "spark",
+            _ => new UiParticleSettings(10, SparkSprite,
                 UiPalette.StatePitching, UiPalette.Text1,
                 220f, 440f, 900f, 0.6f, 9f, 16f, 140f, 1f, false)
         };

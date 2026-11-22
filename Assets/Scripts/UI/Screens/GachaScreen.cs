@@ -36,15 +36,10 @@ public class GachaScreen : UiScreenBehaviour
     private const float BannerTop = 204f;
     private const float BannerBottom = 420f;
     private const string GuaranteeBadge = "10회 뽑기 시 4성 이상 1장 확정";
+    private const string RollFailedMessage = "뽑기에 실패했습니다 (뽑기권 또는 보관함 공간 확인)";
 
     //배너 순서 (좌우로 넘긴다)
     private static readonly GachaType[] BannerOrder = { GachaType.Normal, GachaType.Signature };
-
-    private Action _onBack;
-    private Action<int> _onCardSelected;
-    private Action<string, bool> _onNotify;
-    //공개 무대가 화면 전체를 덮으면 true, 걷히면 false (가려지는 공용 배경을 끄고 켠다)
-    private Action<bool> _onStageCoverChanged;
 
     [SerializeField] private CurrencyBarView _currencyBar;
     [SerializeField] private GachaBannerView _banner;
@@ -58,6 +53,17 @@ public class GachaScreen : UiScreenBehaviour
     private readonly List<int> _resultInstanceIds = new List<int>(TenRollCount);
     private readonly List<CardDisplayInfo> _resultCards = new List<CardDisplayInfo>(TenRollCount);
     private readonly List<CardDisplayInfo> _featured = new List<CardDisplayInfo>(GachaBannerView.FeaturedCount);
+    //대표 카드는 배너 종류 · 내 팀이 같으면 늘 같다. 바뀔 때만 카드 전체를 다시 훑는다
+    private readonly List<CardMasterData> _featuredCandidates = new List<CardMasterData>(64);
+
+    private Action _onBack;
+    private Action<int> _onCardSelected;
+    private Action<string, bool> _onNotify;
+    //공개 무대가 화면 전체를 덮으면 true, 걷히면 false (가려지는 공용 배경을 끄고 켠다)
+    private Action<bool> _onStageCoverChanged;
+    private GachaType _featuredType;
+    private string _featuredTeam;
+    private bool _hasFeatured;
     private GachaRevealStage _stage;
     //배너에 있는 동안 공개 무대 · 카드를 미리 만드는 코루틴
     private Coroutine _prewarm;
@@ -177,15 +183,14 @@ public class GachaScreen : UiScreenBehaviour
         }
 
         _bannerIndex = 0;
-        _historyPanel?.Close();
+        CloseHistory();
         _stage?.Close();
     }
 
     //배너 수만큼 넘김 표시. 지금 배너만 길게 · 밝게
     private void BuildDots()
     {
-        float total = DotActiveWidth + (_dots.Length - 1) * (DotWidth + DotGap);
-        float left = (1080f - total) * 0.5f;
+        float left = GetDotsLeft();
 
         for (int i = 0; i < _dots.Length; i++)
         {
@@ -231,10 +236,10 @@ public class GachaScreen : UiScreenBehaviour
             GuaranteeBadge, signature ? UiPalette.CardSignature : UiPalette.CardStar3, _featured);
     }
 
+    //지금 배너의 점만 길고 밝게
     private void RefreshDots()
     {
-        float total = DotActiveWidth + (_dots.Length - 1) * (DotWidth + DotGap);
-        float x = (1080f - total) * 0.5f;
+        float x = GetDotsLeft();
 
         for (int i = 0; i < _dots.Length; i++)
         {
@@ -249,18 +254,36 @@ public class GachaScreen : UiScreenBehaviour
         }
     }
 
+    //넘김 점 줄의 왼쪽 끝. 긴 점 하나 + 짧은 점들을 화면 가운데에 놓는다
+    private float GetDotsLeft()
+    {
+        float total = DotActiveWidth + (_dots.Length - 1) * (DotWidth + DotGap);
+
+        return (UiBuilder.DesignSize.x - total) * 0.5f;
+    }
+
     //대표 카드는 모두 내 팀 카드다. 등급 높은 순 → OVR 높은 순이라 5성이 모자라면 4성 · 3성으로 채운다 (일반은 노말, 시그니쳐는 시그니쳐).
     //내 팀 카드가 3장도 안 될 때만 다른 팀에서 채운다
     private void CollectFeatured(GachaType gachaType)
     {
+        string team = PlayerDataManager.Instance == null ? null : PlayerDataManager.Instance.PlayerTeamName;
+
+        if (_hasFeatured && _featuredType == gachaType && _featuredTeam == team)
+            return;
+
         _featured.Clear();
 
         if (CardDataManager.Instance == null)
             return;
 
+        _hasFeatured = true;
+        _featuredType = gachaType;
+        _featuredTeam = team;
+
         CardType wantedType = gachaType == GachaType.Signature ? CardType.Signature : CardType.Normal;
-        string team = PlayerDataManager.Instance == null ? null : PlayerDataManager.Instance.PlayerTeamName;
-        List<CardMasterData> candidates = new List<CardMasterData>(64);
+        List<CardMasterData> candidates = _featuredCandidates;
+
+        candidates.Clear();
 
         foreach (CardMasterData card in CardDataManager.Instance.GetAllHitters())
             AddCandidate(candidates, card, wantedType);
@@ -297,6 +320,7 @@ public class GachaScreen : UiScreenBehaviour
             candidates.Add(card);
     }
 
+    //천장까지 남은 횟수
     private static string BuildPityText(GachaType gachaType)
     {
         if (GachaManager.Instance == null || GachaManager.Instance.PityLimit <= 0)
@@ -326,20 +350,27 @@ public class GachaScreen : UiScreenBehaviour
         label.alpha = alpha;
     }
 
+    //이전 배너 (화살표 · 오른쪽으로 밀기)
     private void ShowPreviousBanner()
     {
-        _bannerIndex = (_bannerIndex + BannerOrder.Length - 1) % BannerOrder.Length;
-        Refresh();
-        UiEffects.Pop(_banner.Root, 0.96f, 0.2f);
+        ShiftBanner(BannerOrder.Length - 1);
     }
 
+    //다음 배너 (화살표 · 왼쪽으로 밀기)
     private void ShowNextBanner()
     {
-        _bannerIndex = (_bannerIndex + 1) % BannerOrder.Length;
+        ShiftBanner(1);
+    }
+
+    //배너를 step 칸 넘기고 다시 그린다
+    private void ShiftBanner(int step)
+    {
+        _bannerIndex = (_bannerIndex + step) % BannerOrder.Length;
         Refresh();
         UiEffects.Pop(_banner.Root, 0.96f, 0.2f);
     }
 
+    //1회 뽑기
     private void RollOnce()
     {
         if (GachaManager.Instance == null)
@@ -349,8 +380,7 @@ public class GachaScreen : UiScreenBehaviour
 
         if (result == null)
         {
-            _onNotify?.Invoke("뽑기에 실패했습니다 (뽑기권 또는 보관함 공간 확인)", false);
-            Refresh();
+            NotifyRollFailed();
             return;
         }
 
@@ -359,6 +389,7 @@ public class GachaScreen : UiScreenBehaviour
         OpenStage(1);
     }
 
+    //10회 뽑기
     private void RollTen()
     {
         if (GachaManager.Instance == null)
@@ -368,8 +399,7 @@ public class GachaScreen : UiScreenBehaviour
 
         if (results.Count == 0)
         {
-            _onNotify?.Invoke("뽑기에 실패했습니다 (뽑기권 또는 보관함 공간 확인)", false);
-            Refresh();
+            NotifyRollFailed();
             return;
         }
 
@@ -381,6 +411,14 @@ public class GachaScreen : UiScreenBehaviour
         OpenStage(results.Count);
     }
 
+    //뽑기가 실패하면 알리고 버튼 상태를 다시 맞춘다
+    private void NotifyRollFailed()
+    {
+        _onNotify?.Invoke(RollFailedMessage, false);
+        Refresh();
+    }
+
+    //인벤토리에 들어간 카드만 결과로 모은다
     private void AddResult(GachaResult result)
     {
         if (result.InstanceId != GachaResult.NoInstanceId)
@@ -402,13 +440,14 @@ public class GachaScreen : UiScreenBehaviour
 
         string kind = BannerOrder[_bannerIndex] == GachaType.Signature ? "시그니쳐 뽑기" : "일반 뽑기";
 
-        _historyPanel?.Close();
+        CloseHistory();
         _stage.Open($"{kind}  ·  {rolledCount}회", _resultCards, GetLightColor(_resultCards), OnResultClicked, CloseStage);
 
         if (_resultInstanceIds.Count < rolledCount)
             _onNotify?.Invoke("보관함이 꽉 차 일부 카드를 받지 못했습니다", false);
     }
 
+    //다 뒤집은 뒤 확인. 무대를 걷고 로비를 다시 그린다
     private void CloseStage()
     {
         _stage?.Close();
@@ -418,8 +457,8 @@ public class GachaScreen : UiScreenBehaviour
     //배너에 있는 동안 공개 무대 · 카드를 미리 만든다. 그림을 다 읽은 뒤 한 프레임에 한 장씩 조립한다
     private IEnumerator PrewarmStage()
     {
-        yield return StartCoroutine(GachaRevealStage.PreloadAssets());
-        yield return StartCoroutine(GachaRevealCard.PreloadAssets());
+        yield return GachaRevealStage.PreloadAssets();
+        yield return GachaRevealCard.PreloadAssets();
         yield return null;
         EnsureStage();
 
@@ -475,11 +514,20 @@ public class GachaScreen : UiScreenBehaviour
         _historyPanel.Open();
     }
 
+    //기록 창이 있으면 닫는다
+    private void CloseHistory()
+    {
+        if (_historyPanel != null)
+            _historyPanel.Close();
+    }
+
+    //결과 카드를 누르면 상세 보기
     private void OnResultClicked(int instanceId)
     {
         _onCardSelected?.Invoke(instanceId);
     }
 
+    //로비로
     private void OnBackClicked()
     {
         _onBack?.Invoke();

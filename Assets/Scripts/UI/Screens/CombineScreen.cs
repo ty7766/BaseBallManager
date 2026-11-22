@@ -44,8 +44,6 @@ public class CombineScreen : CardWorkScreen
     private const float OddsBarHeight = 12f;
     private const float ConsumeSeconds = 0.36f;
     private const string PlusSprite = "Common/icon_plus";
-    private const string LockedReason = "잠금";
-    private const string LineUpReason = "라인업";
     private const string OtherTypeReason = "선택 불가";
 
     private static readonly CardGrade[] OddsGrades = { CardGrade.Star3, CardGrade.Star4, CardGrade.Star5 };
@@ -84,6 +82,10 @@ public class CombineScreen : CardWorkScreen
     private readonly RawImage[][] _streams = new RawImage[MaterialSlotCount][];
     private readonly float[][] _streamStarts = new float[MaterialSlotCount][];
     private readonly float[][] _streamLengths = new float[MaterialSlotCount][];
+    //줄마다 관 조각. 재료가 들고 날 때마다 색만 바꾸므로 처음 한 번 모아 둔다
+    private readonly Image[][] _pipes = new Image[MaterialSlotCount][];
+    //결과 확률 (3성 · 4성 · 5성)
+    private readonly float[] _odds = new float[OddsGradeCount];
 
     private CombineResult _lastResult;
     private float _flowDistance;
@@ -136,6 +138,7 @@ public class CombineScreen : CardWorkScreen
         BuildSidePanels();
     }
 
+    //재료 칸을 누르면 빼고, 길게 누르면 상세 보기
     protected override void WireWork()
     {
         for (int i = 0; i < MaterialSlotCount; i++)
@@ -184,6 +187,7 @@ public class CombineScreen : CardWorkScreen
         SetAction(_materialIds.Count == required, ActionLabel);
     }
 
+    //목록 카드를 누르는 순서대로 재료 칸이 찬다. 다시 누르면 뺀다
     protected override void OnListCardClicked(int instanceId)
     {
         if (!_materialIds.Remove(instanceId))
@@ -200,6 +204,7 @@ public class CombineScreen : CardWorkScreen
         OnMaterialsChanged();
     }
 
+    //떠나면 재료 · 결과를 비운다
     protected override void ClearWork()
     {
         _materialIds.Clear();
@@ -232,6 +237,7 @@ public class CombineScreen : CardWorkScreen
             : null;
     }
 
+    //조합 실행. 성공하면 재료가 빨려 들어가는 연출
     protected override void OnActionClicked()
     {
         if (CombineManager.Instance == null || _materialIds.Count != RequiredCount)
@@ -248,14 +254,6 @@ public class CombineScreen : CardWorkScreen
 
         _materialIds.Clear();
         PlaySequence(PlayCombine(result));
-    }
-
-    private static string GetUnusableReason(CardDisplayInfo info)
-    {
-        if (info.IsLocked)
-            return LockedReason;
-
-        return LineUpManager.Instance != null && LineUpManager.Instance.IsCardAssigned(info.InstanceId) ? LineUpReason : null;
     }
 
     //왼쪽: 고른 수, 오른쪽: 결과 확률 막대 3줄 또는 안내 글
@@ -281,11 +279,11 @@ public class CombineScreen : CardWorkScreen
     //등급 글자(등급 색) · 막대 · 퍼센트
     private void BuildOddsRow(int index, float top)
     {
-        Color gradeColor = GetGradeColor(OddsGrades[index]);
+        Color gradeColor = CardStyle.GetStarColor(OddsGrades[index]);
 
         TextMeshProUGUI label = UiBuilder.CreateText(_oddsGroup, "Grade", 28f, gradeColor);
         UiBuilder.Place(label.rectTransform, 0f, top, 60f, OddsRowHeight);
-        label.text = GetGradeLabel(OddsGrades[index]);
+        label.text = CardStyle.GetGradeLabel(OddsGrades[index]);
 
         Image track = UiBuilder.CreateImage(_oddsGroup, "Track", UiPalette.WithAlpha(UiPalette.Text1, 0.12f),
             UiSprites.ScrollHandle, Image.Type.Sliced);
@@ -310,7 +308,8 @@ public class CombineScreen : CardWorkScreen
             AddPipe(root, path[i], path[i + 1]);
 
         RectTransform streams = UiBuilder.CreateRect(root, "Streams");
-        Texture streamTexture = UiSprites.Get(StreamSprite)?.texture;
+        Sprite streamSprite = UiSprites.Get(StreamSprite);
+        Texture streamTexture = streamSprite != null ? streamSprite.texture : null;
         Material additive = Resources.Load<Material>(AdditiveMaterialPath);
 
         UiBuilder.Place(streams, 0f, 0f, 0f, 0f);
@@ -374,6 +373,7 @@ public class CombineScreen : CardWorkScreen
         };
     }
 
+    //재료 칸 가운데 x. 가운데 칸이 화면 가운데
     private static float GetMaterialCenterX(int index)
     {
         return ScreenCenterX + (index - (MaterialSlotCount - 1) * 0.5f) * MaterialSpacing;
@@ -394,6 +394,7 @@ public class CombineScreen : CardWorkScreen
         }
     }
 
+    //물줄기 띠와 경로 위 시작 거리 · 길이를 모아 둔다
     private void CacheStreams(int index)
     {
         Vector2[] path = GetFlowPath(index);
@@ -418,16 +419,28 @@ public class CombineScreen : CardWorkScreen
     private void TintFlowLine(int index, bool filled)
     {
         Color color = filled ? PipeFilledColor : PipeEmptyColor;
+        Image[] pipes = _pipes[index] ??= CollectPipes(_flowRoots[index]);
 
-        foreach (Transform child in _flowRoots[index])
-        {
-            Image pipe = child.GetComponent<Image>();
-
-            if (pipe != null)
-                pipe.color = color;
-        }
+        for (int i = 0; i < pipes.Length; i++)
+            pipes[i].color = color;
 
         _streamRoots[index].gameObject.SetActive(filled || _surging);
+    }
+
+    //배선 바로 아래의 관 조각들 (물줄기 묶음은 Image 가 아니라 빠진다)
+    private static Image[] CollectPipes(RectTransform flowRoot)
+    {
+        List<Image> pipes = new List<Image>(flowRoot.childCount);
+
+        for (int i = 0; i < flowRoot.childCount; i++)
+        {
+            Image pipe = flowRoot.GetChild(i).GetComponent<Image>();
+
+            if (pipe != null)
+                pipes.Add(pipe);
+        }
+
+        return pipes.ToArray();
     }
 
     //재료가 없으면 처음 안내(결과 카드가 떠 있으면 비움), 노말 재료는 다 채워야 확률 막대, 시그 · 골글이면 같은 종류 1장
@@ -441,7 +454,7 @@ public class CombineScreen : CardWorkScreen
         }
         else if (CardDisplayInfo.TryCreate(_materialIds[0], out CardDisplayInfo first) && first.CardType != CardType.Normal)
         {
-            _infoText.text = $"{GetTypeLabel(first.CardType)} 카드 중\n무작위 1장";
+            _infoText.text = $"{CardStyle.GetTypeLabel(first.CardType)} 카드 중\n무작위 1장";
         }
         else if (_materialIds.Count < RequiredCount)
         {
@@ -459,10 +472,15 @@ public class CombineScreen : CardWorkScreen
             RefreshOdds();
     }
 
+    //노말 재료 3장의 결과 등급 확률 막대
     private void RefreshOdds()
     {
         (float star3, float star4, float star5) = CombineManager.Instance.GetNormalGradeOdds(_materialIds);
-        float[] odds = { star3, star4, star5 };
+        float[] odds = _odds;
+
+        odds[0] = star3;
+        odds[1] = star4;
+        odds[2] = star5;
 
         for (int i = 0; i < OddsGrades.Length; i++)
         {
@@ -473,6 +491,7 @@ public class CombineScreen : CardWorkScreen
         }
     }
 
+    //재료가 바뀌면 지난 결과를 걷고 위 칸 · 목록 선택을 다시 맞춘다
     private void OnMaterialsChanged()
     {
         _lastResult = null;
@@ -481,6 +500,7 @@ public class CombineScreen : CardWorkScreen
         RefreshWork(true);
     }
 
+    //재료 칸을 누르면 그 재료를 뺀다
     private void RemoveMaterialAt(int slot)
     {
         if (IsPlaying || slot >= _materialIds.Count)
@@ -490,6 +510,7 @@ public class CombineScreen : CardWorkScreen
         OnMaterialsChanged();
     }
 
+    //재료 칸을 길게 누르면 상세 보기
     private void ShowMaterialDetail(int slot)
     {
         if (slot < _materialIds.Count)
@@ -507,7 +528,7 @@ public class CombineScreen : CardWorkScreen
         {
             _streamRoots[i].gameObject.SetActive(true);
             UiEffects.Burst(_materialCards[i].Root, UiEffectKind.CombineAbsorb);
-            ShrinkAway(_materialCards[i].Root);
+            UiEffects.ShrinkAndHide(_materialCards[i].Root, ConsumeSeconds);
         }
 
         yield return new WaitForSecondsRealtime(ConsumeSeconds + 0.1f);
@@ -525,54 +546,12 @@ public class CombineScreen : CardWorkScreen
         UiEffects.Pop(_resultCard.Root, 0.5f, 0.36f);
         UiEffects.Burst(_resultCard.Root, result.IsUpgraded ? UiEffectKind.CombineGradeUp : UiEffectKind.CombineForge);
 
-        Notify($"{GetGradeLabel(result.Grade)} 카드를 받았습니다", true);
+        Notify($"{CardStyle.GetGradeLabel(result.Grade)} 카드를 받았습니다", true);
 
         yield return new WaitForSecondsRealtime(0.4f);
 
         RefreshChrome();
         RefreshList();
         RefreshWork(false);
-    }
-
-    private static void ShrinkAway(RectTransform card)
-    {
-        UiAnimator.Play(ConsumeSeconds, t =>
-        {
-            float scale = 1f - t;
-
-            card.localScale = new Vector3(scale, scale, 1f);
-        }, () => card.gameObject.SetActive(false), UiEase.InCubic);
-    }
-
-    private static string GetGradeLabel(CardGrade grade)
-    {
-        return grade switch
-        {
-            CardGrade.Star3 => "3성",
-            CardGrade.Star4 => "4성",
-            CardGrade.Star5 => "5성",
-            _ => "-"
-        };
-    }
-
-    private static Color GetGradeColor(CardGrade grade)
-    {
-        return grade switch
-        {
-            CardGrade.Star3 => UiPalette.CardStar3,
-            CardGrade.Star4 => UiPalette.CardStar4,
-            CardGrade.Star5 => UiPalette.CardStar5,
-            _ => UiPalette.Text2
-        };
-    }
-
-    private static string GetTypeLabel(CardType type)
-    {
-        return type switch
-        {
-            CardType.Signature => "시그니쳐",
-            CardType.GoldenGlove => "골든글러브",
-            _ => "노말"
-        };
     }
 }

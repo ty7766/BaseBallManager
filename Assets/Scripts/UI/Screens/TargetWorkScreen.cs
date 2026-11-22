@@ -202,6 +202,18 @@ public abstract class TargetWorkScreen : CardWorkScreen
         RefreshWork(animate);
     }
 
+    /// <summary>
+    /// 작업 칸 오른쪽 폭을 다 쓰는 가운데 정렬 글자 한 줄 (베이크 시점)
+    /// </summary>
+    protected TextMeshProUGUI CreatePreviewText(string name, float fontSize, Color color, float top, float height)
+    {
+        TextMeshProUGUI text = UiBuilder.CreateText(WorkPanel, name, fontSize, color, TextAlignmentOptions.Center);
+
+        UiBuilder.Place(text.rectTransform, PreviewLeft, top, PreviewWidth, height);
+
+        return text;
+    }
+
     private bool ShowsMaterials()
     {
         return HasTarget && MaterialListLabel != null;

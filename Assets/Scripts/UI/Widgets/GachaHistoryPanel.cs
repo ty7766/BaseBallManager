@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -124,13 +125,14 @@ public class GachaHistoryPanel : UiWidgetBehaviour
             Color rarityColor = CardStyle.GetRarityColor(master.CardType, master.CardGrade);
 
             SetCell(row, 0, PlayerLabelFormat.NameWithYear(master.Name, master.Year), rarityColor);
-            SetCell(row, 1, GetRarityLabel(master.CardType, master.CardGrade), rarityColor);
+            SetCell(row, 1, CardStyle.GetRarityLabel(master.CardType, master.CardGrade), rarityColor);
         }
 
         SetCell(row, 2, entry.GachaType == GachaType.Signature ? "시그니쳐" : "일반", UiPalette.Text2);
-        SetCell(row, 3, entry.RolledAtLocal.ToString(TimeFormat), UiPalette.Text2);
+        SetCell(row, 3, entry.RolledAtLocal.ToString(TimeFormat, CultureInfo.InvariantCulture), UiPalette.Text2);
     }
 
+    //칸 하나의 글자 · 색
     private void SetCell(int row, int column, string text, Color color)
     {
         TextMeshProUGUI cell = _cells[row, column];
@@ -139,6 +141,7 @@ public class GachaHistoryPanel : UiWidgetBehaviour
         cell.color = color;
     }
 
+    //< > 화살표
     private void TurnPage(int step)
     {
         _page += step;
@@ -255,6 +258,7 @@ public class GachaHistoryPanel : UiWidgetBehaviour
             contentWidth - ArrowButtonWidth * 2f, FooterHeight);
     }
 
+    //오래된 순 전체 기록. 매니저가 없으면 빈 목록
     private static IReadOnlyList<GachaHistoryEntry> GetHistory()
     {
         if (GachaManager.Instance == null)
@@ -267,20 +271,5 @@ public class GachaHistoryPanel : UiWidgetBehaviour
     private static TextAlignmentOptions GetColumnAlignment(int column)
     {
         return column == 3 ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
-    }
-
-    private static string GetRarityLabel(CardType cardType, CardGrade cardGrade)
-    {
-        return cardType switch
-        {
-            CardType.Signature => "시그니쳐",
-            CardType.GoldenGlove => "골든글러브",
-            _ => cardGrade switch
-            {
-                CardGrade.Star5 => "5성",
-                CardGrade.Star4 => "4성",
-                _ => "3성"
-            }
-        };
     }
 }

@@ -8,14 +8,6 @@ using UnityEngine.UI;
 /// </summary>
 public class TrainScreen : TargetWorkScreen
 {
-    //지금 카드로 할 수 있는 것
-    private enum TrainStep
-    {
-        Train,
-        Breakthrough,
-        Done
-    }
-
     private const int StatCount = CardInstance.TrainStatCount;
     private const int CostChipCount = 2;
     //이름 · 단계 글자 · 단계 막대 · 스탯 2×2 · 비용 칩 · 안내 순으로 위에서 아래. 카드 높이 안에서 가운데쯤
@@ -40,9 +32,6 @@ public class TrainScreen : TargetWorkScreen
     private const float GainFadeSeconds = 0.6f;
     private const float FlashPeak = 0.4f;
     private const float FlashSeconds = 0.28f;
-    private const string PointIcon = "Currency/currency_point";
-    private const string TrainCardIcon = "Currency/currency_train_card";
-    private const string BreakthroughIcon = "Currency/currency_breakthrough_card";
     private const string MaxLevelColorTag = "<color=#6E7C92>";
     private const string MaxReason = "최대 훈련";
 
@@ -94,6 +83,7 @@ public class TrainScreen : TargetWorkScreen
         _noteText = CreatePreviewText("Note", 24f, UiPalette.Text3, CostTop + CostChipHeight + 8f, 34f);
     }
 
+    //대상을 바꾸면 떠 있던 +N 을 지운다
     protected override void OnTargetChanged()
     {
         for (int i = 0; i < StatCount; i++)
@@ -125,7 +115,7 @@ public class TrainScreen : TargetWorkScreen
             int trainDelta = target.GetTrainDelta(i);
 
             _statLabels[i].text = labels[i];
-            _statValues[i].text = target.GetFinalStat(i).ToString();
+            _statValues[i].text = NumberTexts.Get(target.GetFinalStat(i));
             _statDeltas[i].text = trainDelta > 0 ? $"+{trainDelta}" : string.Empty;
         }
 
@@ -140,11 +130,12 @@ public class TrainScreen : TargetWorkScreen
             default:
                 SetCostChipCount(0);
                 _noteText.text = "훈련을 모두 마친 카드입니다";
-                SetAction(false, "최대 훈련");
+                SetAction(false, MaxReason);
                 break;
         }
     }
 
+    //훈련 · 돌파 중 지금 할 수 있는 것을 한다
     protected override void OnActionClicked()
     {
         switch (GetStep(TargetInstanceId))
@@ -156,15 +147,6 @@ public class TrainScreen : TargetWorkScreen
                 Breakthrough();
                 break;
         }
-    }
-
-    private TextMeshProUGUI CreatePreviewText(string name, float fontSize, Color color, float top, float height)
-    {
-        TextMeshProUGUI text = UiBuilder.CreateText(WorkPanel, name, fontSize, color, TextAlignmentOptions.Center);
-
-        UiBuilder.Place(text.rectTransform, PreviewLeft, top, PreviewWidth, height);
-
-        return text;
     }
 
     //한 칸 = 스탯 이름 · 최종 값 · 오른쪽 아래 훈련 누적(+5). 이번에 오른 만큼(+1)은 누적 바로 위에 잠깐 떴다 사라진다
@@ -182,6 +164,7 @@ public class TrainScreen : TargetWorkScreen
         UiBuilder.CenterPivot(_statGains[index].rectTransform);
     }
 
+    //스탯 칸 안의 글자 하나
     private TextMeshProUGUI CreateStatText(string name, float fontSize, Color color, TextAlignmentOptions alignment,
         float left, float top, float width, float height)
     {
@@ -210,6 +193,7 @@ public class TrainScreen : TargetWorkScreen
         UiBuilder.Place(_costOwned[index].rectTransform, 76f, 36f, CostChipWidth - 88f, 24f);
     }
 
+    //훈련 → 돌파 → 끝 순으로 지금 할 수 있는 것
     private static TrainStep GetStep(int instanceId)
     {
         if (TrainManager.Instance != null && TrainManager.Instance.CanTrain(instanceId))
@@ -226,9 +210,9 @@ public class TrainScreen : TargetWorkScreen
     {
         (int pointCost, int trainCardCost) = TrainManager.Instance.GetTrainCost(target.TrainLevel);
 
-        SetCostChipCount(2);
-        bool pointEnough = SetCostChip(0, PointIcon, pointCost, CurrencyType.Point);
-        bool cardEnough = SetCostChip(1, TrainCardIcon, trainCardCost, CurrencyType.TrainCard);
+        SetCostChipCount(CostChipCount);
+        bool pointEnough = SetCostChip(0, pointCost, CurrencyType.Point);
+        bool cardEnough = SetCostChip(1, trainCardCost, CurrencyType.TrainCard);
 
         _noteText.text = string.Empty;
         SetAction(pointEnough && cardEnough, ActionLabel);
@@ -241,18 +225,19 @@ public class TrainScreen : TargetWorkScreen
         int openedLevel = TrainManager.Instance == null ? 0 : TrainManager.Instance.MaxTrainLevelAfterBreakthrough;
 
         SetCostChipCount(1);
-        bool enough = SetCostChip(0, BreakthroughIcon, cost, CurrencyType.BreakthroughCard) && cost > 0;
+        bool enough = SetCostChip(0, cost, CurrencyType.BreakthroughCard) && cost > 0;
 
         _noteText.text = $"돌파하면 훈련 상한 {target.TrainLevel} → {openedLevel}";
         SetAction(enough, "돌파", true);
     }
 
-    private bool SetCostChip(int index, string iconPath, int cost, CurrencyType type)
+    //비용 칩 하나를 채우고 보유량이 충분한지 돌려준다
+    private bool SetCostChip(int index, int cost, CurrencyType type)
     {
         int owned = CurrencyManager.Instance == null ? 0 : CurrencyManager.Instance.GetAmount(type);
         bool enough = owned >= cost;
 
-        _costIcons[index].sprite = UiSprites.Get(iconPath);
+        _costIcons[index].sprite = UiSprites.Get(CurrencyIcons.GetPath(type));
         _costAmounts[index].text = cost.ToString("N0");
         _costAmounts[index].color = enough ? UiPalette.Text1 : UiPalette.StateOut;
         _costOwned[index].text = $"보유 {owned:N0}";
@@ -277,6 +262,7 @@ public class TrainScreen : TargetWorkScreen
         }
     }
 
+    //훈련 단계 막대. animate 면 늘어나는 연출
     private void SetBar(float ratio, bool animate)
     {
         RectTransform fill = _levelBarFill.rectTransform;
@@ -297,6 +283,7 @@ public class TrainScreen : TargetWorkScreen
             () => fill.sizeDelta = new Vector2(targetWidth, BarHeight), UiEase.OutCubic);
     }
 
+    //1단계 훈련. 오른 스탯마다 +N 을 띄운다
     private void Train()
     {
         if (TrainManager.Instance == null || !CardDisplayInfo.TryCreate(TargetInstanceId, out CardDisplayInfo before))
@@ -327,6 +314,7 @@ public class TrainScreen : TargetWorkScreen
         Grid.RefreshCard(TargetInstanceId);
     }
 
+    //돌파. 훈련 상한을 연다
     private void Breakthrough()
     {
         if (BreakthroughManager.Instance == null)
@@ -379,12 +367,18 @@ public class TrainScreen : TargetWorkScreen
             () => flash.color = UiPalette.WithAlpha(Color.white, 0f), UiEase.Linear);
     }
 
+    //돌던 트윈을 끊고 비운다
     private static void CancelTween(ref UiTween tween)
     {
-        if (tween == null)
-            return;
-
         UiAnimator.Cancel(tween);
         tween = null;
+    }
+
+    //지금 카드로 할 수 있는 것
+    private enum TrainStep
+    {
+        Train,
+        Breakthrough,
+        Done
     }
 }

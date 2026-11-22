@@ -8,7 +8,6 @@ public static class CardScreenPreloader
 {
     //카드 목록 첫 화면에 깔리는 장수 (4열 × 보이는 줄 + 위아래 여유 한 줄)
     private const int FirstPageCount = 28;
-    private const string TeamLogoPrefix = "Team/logo_";
 
     /// <summary>
     /// 지금 보유한 카드 기준으로 미리 읽기를 건다. 이미 올라와 있거나 읽는 중인 그림은 건너뛴다.
@@ -33,7 +32,7 @@ public static class CardScreenPreloader
             PreloadStyle(CardStyle.Get(master.CardType, master.CardGrade), styleRequested);
 
             if (teams.Add(master.TeamName))
-                UiSprites.PreloadAsync(TeamLogoPrefix + master.TeamName);
+                UiSprites.PreloadAsync(UiSprites.GetTeamLogoPath(master.TeamName));
 
             if (index++ < FirstPageCount)
                 PlayerPhotoProvider.PreloadThumb(master.PhotoKey);
