@@ -116,49 +116,49 @@
 | 54 | `UI/Widgets/CardView.cs` | 신규 | 824 | ✅ 그리드 스크롤마다 칸을 다시 그릴 때 만들던 문자열 4개(OVR · 로고 경로 · 이름+연도 · 강화) → 공용 `NumberTexts`(신규, 0~999) · 카드별 이름 / 팀별 경로 / 단계별 강화 글자 캐시 · 두 자리 OVR 최대 폭 글자를 카드마다 10번 재던 것 → 전체 1번 · `SetCard` `in` 전달 · 뒷면 막대 좌표 상수화 · 안 쓰는 `parent` 매개변수 · 멤버 순서 · 주석. 프리팹 다시 구워 ID 제외 동일 확인 · 플레이에서 칸 글자 확인. 메모: 라인업 카드는 뒷면을 만들고 뒤집지 않음 → #62 에서 |
 | 55 | `UI/Widgets/CardCellView.cs` | 신규 | 226 | ✅ 칸을 붙일 때마다 `OnClicked` · `OnLongPressed` 대리자를 4개씩 새로 만들던 것 → 생성자에서 한 번 · 중복 클릭 설정 제거 · public 멤버 위치 · "2초" 낡은 주석 · 주석 |
 | 56 | `UI/Widgets/CardGridView.cs` | 신규 | 474 | ✅ `RefreshBlocked` 가 칸마다 인벤토리 · 마스터를 다시 조회하던 것 → 이미 든 `_items` 사용 · `-1` → `NoSlot` · 직렬화 필드 순서 · 안 쓰는 `parent` · 기본값 매개변수 제거 · 열거자 박싱 1곳 · 주석. 프리팹 3개 다시 구워 ID 제외 동일 |
-| 57 | `UI/Screens/CardPickerScreen.cs` | 신규 | 192 | |
-| 58 | `UI/Screens/CardDetailScreen.cs` | 신규 | 114 | |
-| 59 | `UI/Screens/LobbyScreen.cs` | 신규 | 201 | |
-| 60 | `UI/Screens/InventoryScreen.cs` | 신규 | 188 | |
-| 61 | `UI/Screens/GachaScreen.cs` | 신규 | 453 | |
-| 62 | `UI/Screens/LineUpScreen.cs` | 신규 | 647 | |
-| 63 | `UI/Screens/EnhanceScreen.cs` | 신규 | 568 | |
-| 64 | `UI/Screens/TrainScreen.cs` | 신규 | 390 | |
-| 65 | `UI/Screens/CombineScreen.cs` | 신규 | 578 | |
-| 66 | `UI/Screens/DismantleScreen.cs` | 신규 | 365 | |
-| 67 | `UI/Screens/GoldenGloveCraftScreen.cs` | 신규 | 545 | |
-| 68 | `UI/Screens/PostSeasonScreen.cs` | 신규 | 253 | |
-| 69 | `UI/Core/UiEase.cs` | 신규 | 52 | |
-| 70 | `UI/Core/UiTween.cs` | 신규 | 64 | |
-| 71 | `UI/Core/UiAnimator.cs` | 신규 | 79 | |
-| 72 | `UI/Core/UiEffectKind.cs` | 신규 | 16 | |
-| 73 | `UI/Core/UiParticleSettings.cs` | 신규 | 88 | |
-| 74 | `UI/Core/UiEffects.cs` | 신규 | 241 | |
-| 75 | `UI/Widgets/UiEffectLayer.cs` | 신규 | 278 | |
-| 76 | `UI/Core/UiEventBinder.cs` | 신규 | 55 | |
-| 77 | `UI/Core/UiWidgetBehaviour.cs` | 신규 | 85 | |
-| 78 | `UI/Core/UiScreenBehaviour.cs` | 신규 | 201 | |
-| 79 | `UI/Core/UiTabStyle.cs` | 신규 | 33 | |
-| 80 | `Player/GameFlowManager.cs` | 수정 +65 −3 | 211 | |
-| 81 | `Line Up/LineUpManager.cs` | 수정 +50 −31 | 479 | |
-| 82 | `UI/Core/CardMaterials.cs` | 신규 | 129 | |
-| 83 | `UI/Core/CardTextMaterials.cs` | 신규 | 79 | |
-| 84 | `UI/Core/EnhanceBadgeStyle.cs` | 신규 | 53 | |
-| 85 | `UI/Widgets/CardStyle.cs` | 신규 | 133 | |
-| 86 | `UI/Widgets/GachaRevealCard.cs` | 신규 | 758 | |
-| 87 | `UI/Widgets/GachaRevealView.cs` | 신규 | 314 | |
-| 88 | `Gacha/GachaHistoryEntry.cs` | 신규 | 23 | |
-| 89 | `Gacha/GachaHistory.cs` | 신규 | 45 | |
-| 90 | `UI/Widgets/GachaHistoryPanel.cs` | 신규 | 286 | |
-| 91 | `GoldenGlove/GoldenGloveCraftManager.cs` | 수정 +2 −1 · 미미 | 151 | |
-| 92 | `UI/Core/UiPressFeedback.cs` | 신규 | 105 | |
-| 93 | `UI/Widgets/GachaLightParticles.cs` | 신규 | 193 | |
-| 94 | `Inventory/CardFilter.cs` | 수정 +49 −24 | 79 | |
-| 95 | `UI/Widgets/CardFilterButtonView.cs` | 신규 | 134 | |
-| 96 | `UI/Widgets/CardFilterPanel.cs` | 신규 | 256 | |
-| 97 | `Enhance/EnhanceManager.cs` | 수정 +100 −54 | 263 | |
-| 98 | `UI/Widgets/EnhanceCardTileView.cs` | 신규 | 206 | |
-| 99 | `UI/Screens/CardWorkScreen.cs` | 신규 | 439 | |
+| 57 | `UI/Screens/CardPickerScreen.cs` | 신규 | 192 | ✅ 필드 순서 · 목록 `readonly` · 요약 정정(고를 수 없는 카드는 흐리게가 아니라 목록에서 뺀다) · 주석 |
+| 58 | `UI/Screens/CardDetailScreen.cs` | 신규 | 114 | ✅ 뒤집은 채로 닫고 다른 카드를 열면 앞면인데 "다시 누르면 앞면으로" 안내가 남던 문제 → 열 때 앞면 안내로 (플레이 확인) · 필드 순서 · 주석 |
+| 59 | `UI/Screens/LobbyScreen.cs` | 신규 | 201 | ✅ 주석 1개. 엠블럼 `SetTeam` 은 같은 팀이면 건너뛰어 매번 불러도 됨 |
+| 60 | `UI/Screens/InventoryScreen.cs` | 신규 | 188 | ✅ 확장 버튼 비용 "골드 1000" → "골드 1,000" (확인 창과 같은 표기) · 필드 순서 · `HandleBack` 위치 · 주석 |
+| 61 | `UI/Screens/GachaScreen.cs` | 신규 | 453 | ✅ 뽑기 · 배너 넘김마다 카드 마스터 325장을 훑고 정렬하던 대표 카드 모으기 → 배너 종류 · 내 팀이 바뀔 때만 (플레이: 배너 왕복 · 뽑기 뒤에도 같은 3장) · 컴포넌트 `?.` → null 검사 · 이전/다음 배너 · 실패 안내 중복 묶기 · 미리 읽기 코루틴 중첩 정리 · 점 줄 1080 → 설계 폭 · 주석 |
+| 62 | `UI/Screens/LineUpScreen.cs` | 신규 | 647 | ✅ 칸 카드 25장이 한 번도 안 뒤집는 뒷면(장당 28개)까지 만들던 것 → 앞면만 (화면 Transform 약 1,539 → 839, 플레이 실측) · `Refresh` 마다 칸 동작 람다 약 60개를 새로 넘기던 것 → 칸을 만들 때 한 번 · 중복 타순 조회 2번 → 1번 · 칸 수를 `LineUpManager` 상수로 · 안 쓰는 상수 2개 · 자동 편성 분기 묶기 · 멤버 순서 · 주석. 플레이: 칸 누르기 → 선택 모달 · 타순 ◀▶ 중복 표시 · 길게 누르기 → 상세 · X · 자동 편성 정상 |
+| 63 | `UI/Screens/EnhanceScreen.cs` | 신규 | 568 | ✅ 메달 글자 태그가 `CardView` 와 따로 정의돼 있던 것 → `EnhanceBadgeStyle.GetLevelText`(단계별 캐시) 하나로 · `CreatePreviewText` 를 훈련 화면과 함께 부모 `TargetWorkScreen` 으로 · 최대 단계 안내 중복 묶기 · 주석. 플레이: 같은 카드 재료로 +0 → +1 · 재료 소모 · 메달 갱신 |
+| 64 | `UI/Screens/TrainScreen.cs` | 신규 | 390 | ✅ `CreatePreviewText` 부모로 · 스탯 값 `NumberTexts` · "최대 훈련" 글자 / 비용 칩 수 상수 재사용 · `CancelTween` 의 중복 null 검사 · 중첩 enum 위치 · 주석. 플레이: Lv.1 → 2 · 오른 스탯 +2 표시. 강화 · 훈련 · 라인업 프리팹 다시 구워 ID 제외 동일 |
+| 65 | `UI/Screens/CombineScreen.cs` | 신규 | 578 | ✅ 재료가 바뀔 때마다 배선 자식을 `foreach`(박싱) + `GetComponent` 로 훑던 것 → 관 조각 배열 캐시 · 확률 배열 매번 할당 → 필드 · 등급 글자 · 색을 `CardStyle` 공용으로(`CardView` 와 중복) · 잠금/라인업 판정과 작아지며 사라지는 연출을 분해 화면과 함께 `CardWorkScreen.GetUnusableReason` · `UiEffects.ShrinkAndHide` 로 · 스프라이트 `?.` → null 검사 · 주석. 플레이: 3장 → 1장 · 확률 50/45/5% |
+| 66 | `UI/Screens/DismantleScreen.cs` | 신규 | 365 | ✅ 공통 판정 · 연출 사용 · 컴포넌트 `?.` → null 검사 · 재화 아이콘 경로를 `CurrencyIcons`(신규)로 · 주석. 플레이: 1장 분해 포인트 +300 |
+| 67 | `UI/Screens/GoldenGloveCraftScreen.cs` | 신규 | 545 | ✅ 재화 아이콘 · 팀 로고 경로를 공용으로 — 아이콘 경로가 재화 줄 · 훈련 · 분해 · 골글 · 강화 전용 카드 칸 6곳, 로고 앞부분이 5곳에 따로 있던 것 → `CurrencyIcons.GetPath` · `UiSprites.GetTeamLogo`(카드 그리드의 팀별 경로 캐시도 이리로) · 주석. 플레이: 비용 아이콘 · 로고 10개 정상 |
+| 68 | `UI/Screens/PostSeasonScreen.cs` | 신규 | 253 | ✅ 우승 연출이 앱을 켠 뒤 첫 포스트시즌에만 터지던 문제(플래그가 다시 안 꺼짐) → 연출한 포스트시즌 객체를 기억해 새 시즌엔 다시 · 필드 순서 · 시리즈 줄 문자열 3조각 → 1개 · 주석. 7개 화면 다시 구워 ID 제외 동일 |
+| 69 | `UI/Core/UiEase.cs` | 신규 | 52 | ✅ 변경 없음 |
+| 70 | `UI/Core/UiTween.cs` | 신규 | 64 | ✅ 이징을 안 넘긴 트윈마다 기본 이징 대리자를 새로 만들던 것 → 정적 1개 · `IsDone` 위치 |
+| 71 | `UI/Core/UiAnimator.cs` | 신규 | 79 | ✅ 끝난 트윈을 뒤에서부터 `RemoveAt`(같은 프레임에 여럿 끝나면 O(n²)) → 순서를 지키는 `RemoveAll` 1번(O(n), 조건 대리자 정적) · 메서드 안 주석 → 필드 주석 |
+| 72 | `UI/Core/UiEffectKind.cs` | 신규 | 16 | ✅ 변경 없음 |
+| 73 | `UI/Core/UiParticleSettings.cs` | 신규 | 88 | ✅ 터질 때마다 `"Fx/" + "star"` 를 이어 붙이던 것 → 상수 결합(컴파일 때 끝) |
+| 74 | `UI/Core/UiEffects.cs` | 신규 | 241 | ✅ 호출 없는 `Spin` · `RotateZ` 제거 · 스피너 프레임 8장을 부를 때마다 경로를 만들어 찾던 것 → 경로별 1회 캐시 · `CountUp` 이 매 프레임 문자열을 만들던 것 → 숫자가 바뀐 프레임만 · `Flash` 수동 보간 → `Color.LerpUnclamped` · `ShrinkAndHide` 추가(#65) |
+| 75 | `UI/Widgets/UiEffectLayer.cs` | 신규 | 278 | ✅ 조각 160개를 돌려 쓸 때 날아가던 조각의 앞 트윈을 안 끊어, 동시 160개를 넘으면 앞 트윈이 새로 날아가던 조각을 꺼 버리던 문제 → 조각별 트윈 배열로 끊고 시작 (플레이: 256개 분사 후 첫 수명이 지나도 160개 유지) · 넘친 목록 잘라내기 제거 · 안 쓰는 `Root` 제거 |
+| 76 | `UI/Core/UiEventBinder.cs` | 신규 | 55 | ✅ 요약 정정 (Awake 마다 → 처음 켜질 때 한 번) |
+| 77 | `UI/Core/UiWidgetBehaviour.cs` | 신규 | 85 | ✅ 화면 공통 부모와 같은 코드(루트 · 처음 켜질 때 묶기 · Bind 3종)가 두 벌이던 것 → `UiScreenBehaviour` 가 이것을 상속 · `SetVisible` virtual · 묶기 건너뛰기 `SkipEventBinding` |
+| 78 | `UI/Core/UiScreenBehaviour.cs` | 신규 | 201 | ✅ 위 상속으로 중복 약 40줄 제거 · `SetVisible` override · 멤버 순서. 플레이: 타이틀 · 인벤토리 · 로비 버튼이 프리팹 경로로 묶여 화면 전환 정상 |
+| 79 | `UI/Core/UiTabStyle.cs` | 신규 | 33 | ✅ 변경 없음 (탭 갱신 때만 불림) |
+| 80 | `Player/GameFlowManager.cs` | 수정 +65 −3 | 211 | ✅ 바뀐 줄(자동 저장 시점 · 시그 뽑기권 · 테스트 재화) 문제 없음. ⚠️ 7단계 출시 빌드 전 씬 값 확인: 테스트 재화 일괄 999,999 · 튜토리얼 뽑기권 500 / 시그 200 |
+| 81 | `Line Up/LineUpManager.cs` | 수정 +50 −31 | 479 | ✅ 중복 타순 검사 두 개 중 `HasDuplicateBattingOrder` 만 범위(1~9) 확인 없이 `1 << 타순` 을 써 범위 밖 값에서 둘이 다른 답을 낼 수 있던 것 → 같은 범위 기준 |
+| 82 | `UI/Core/CardMaterials.cs` | 신규 | 129 | ✅ 변경 없음 (스타일별 1회 복제 · 공유) |
+| 83 | `UI/Core/CardTextMaterials.cs` | 신규 | 79 | ✅ 변경 없음 |
+| 84 | `UI/Core/EnhanceBadgeStyle.cs` | 신규 | 53 | ✅ 메달 글자 `GetLevelText` 추가(#63) · 자체 `Hex` 사본 제거 |
+| 85 | `UI/Widgets/CardStyle.cs` | 신규 | 133 | ✅ `GetGradeLabel` 추가(#65) · `Hex` 가 `UiPalette` · `EnhanceBadgeStyle` · 여기 세 곳에 똑같이 있던 것 → `UiPalette.Hex` 하나를 공개해 공용 |
+| 86 | `UI/Widgets/GachaRevealCard.cs` | 신규 | 758 | ✅ 새 결과를 깔 때 뒤집기 · 번짐 · 폭발 트윈만 끊고 공개 번쩍임 · 희귀 카드 튀어 오름은 안 붙잡아 두어, 공개 0.3초 안에 다음 결과가 깔리면 옛 연출이 새 카드의 번쩍임 색 · 눌림 크기를 덮던 것 → 다섯 트윈을 함께 끊는 `CancelRevealTweens` · 정적 머티리얼 필드 위치 · 주석 |
+| 87 | `UI/Widgets/GachaRevealView.cs` | 신규 | 314 | ✅ 상수 · 프로퍼티 순서 · 주석 3개 |
+| 88 | `Gacha/GachaHistoryEntry.cs` | 신규 | 23 | ✅ 프로퍼티 위치 |
+| 89 | `Gacha/GachaHistory.cs` | 신규 | 45 | ✅ public `Restore` 에 null 이 오면 `AddRange` 가 예외 → 빈 기록으로 (세이브 경로는 이미 빈 목록을 넘김) |
+| 90 | `UI/Widgets/GachaHistoryPanel.cs` | 신규 | 286 | ✅ 시간 `HH:mm` 의 `:` 가 기기 언어의 시간 구분자로 바뀔 수 있던 것 → 고정 문화권 · 등급 · 종류 글자를 `CardStyle.GetGradeLabel` · `GetTypeLabel`(신규, 조합 화면과 공용)로 · 주석 |
+| 91 | `GoldenGlove/GoldenGloveCraftManager.cs` | 수정 +2 −1 · 미미 | 151 | ✅ 바뀐 줄(만든 골글 카드 자동 잠금) 문제 없음 |
+| 92 | `UI/Core/UiPressFeedback.cs` | 신규 | 105 | ✅ 주석 3개 |
+| 93 | `UI/Widgets/GachaLightParticles.cs` | 신규 | 193 | ✅ 주석 1개 |
+| 94 | `Inventory/CardFilter.cs` | 수정 +49 −24 | 79 | ✅ 공개 조건 집합 4개 중 첫 번째에만 붙어 있던 요약 → 네 집합 모두 설명 |
+| 95 | `UI/Widgets/CardFilterButtonView.cs` | 신규 | 134 | ✅ 배지 숫자 `NumberTexts` · 그림 경로 상수 · 주석 |
+| 96 | `UI/Widgets/CardFilterPanel.cs` | 신규 | 256 | ✅ 10개 구단 이름이 `GameFlowManager` · `UiPalette`(팀 색 순서) · 골글 제작 · 여기 네 곳에 따로 있던 것 → `League/LeagueTeams`(신규) 하나로 · 중첩 클래스 · public `Close` 위치 · 주석. 플레이: 팀 선택 10팀 · 필터 팀 칸 · 로고 10개 · 팀 색 정상, 골글 · 팀 선택 프리팹 다시 구워 ID 제외 동일 |
+| 97 | `Enhance/EnhanceManager.cs` | 수정 +100 −54 | 263 | ✅ 바뀐 줄(여러 재료 · 묶음 한 번에, 소모 전 전체 검사) 문제 없음 |
+| 98 | `UI/Widgets/EnhanceCardTileView.cs` | 신규 | 206 | ✅ 전용 카드 종류마다 등급 글자 · 희귀도 색을 따로 매기던 것 → 종류 · 등급만 매기고 `CardStyle.GetRarityLabel`(신규, 뽑기 기록과 공용) · `GetRarityColor` · 아이콘 경로 `CurrencyIcons`(#67) · 주석 |
+| 99 | `UI/Screens/CardWorkScreen.cs` | 신규 | 439 | ✅ 공통 판정 `GetUnusableReason` 추가(#65) · 작업 칸 규격 상수 묶음 사이에 끼었던 사유 상수 위치 · 주석 6개 |
 | 100 | `Combine/CombineManager.cs` | 수정 +42 −1 | 220 | |
 | 101 | `UI/Screens/TargetWorkScreen.cs` | 신규 | 246 | |
 | 102 | `Dismantle/DismantleManager.cs` | 수정 +6 −0 · 미미 | 174 | |
