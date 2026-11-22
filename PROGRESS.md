@@ -53,69 +53,69 @@
 ### 1-1. 2차 리팩토링 · 최적화 대상 (세션 70, 11-18)
 
 - 대상: 1차 머지(`bff7059`, 09-27) 이후 추가 · 수정된 `.cs` — 런타임 135개(약 26,000줄) + 에디터 도구 12개. `Plugins/Demigiant/DOTween` 모듈 9개는 외부 코드라 제외
-- 방식: Claude 가 수정안을 완성 코드로 제시 → **작성자가 직접 입력** → Claude 가 Read 로 확인 · 컴파일 검증. 학습 질문은 그때그때
+- 방식: #1~#42 는 Claude 가 수정안을 완성 코드로 제시 → **작성자가 직접 입력** → Claude 가 Read 로 확인 · 컴파일 검증 (#37 만 Claude 작성). **#43 부터는 작성자 요청(11-22)으로 Claude 가 직접 수정 · 컴파일 · 프리팹 굽기 · 플레이 확인까지 한다**
 - 순서: 1차와 같이 커밋 순. 같은 커밋 안에서는 로직 → `UI/Core` → `Widgets` → `Screens` → `Flow` (의존 받는 쪽 먼저)
 - `미미` = 1차 때 전문을 본 파일에 시그니처 전파 · 주석 삭제만 있었던 것 → 바뀐 줄만 확인
 - 기준선 먼저: 현재 코드로 개발 빌드를 폰에 깔고 화면별 프로파일러 수치를 기록한다. 기기에서 병목으로 드러난 파일은 순서와 무관하게 앞당긴다
 
 | # | 파일 | 구분 | 줄 | 상태 |
 |---|---|---|---|---|
-| 1 | `Player/SubstitutionMode.cs` | 신규 | 8 | |
-| 2 | `Simulation/HitterSnapshot.cs` | 수정 +16 −1 | 37 | |
-| 3 | `Simulation/PitcherSnapshot.cs` | 수정 +16 −1 | 37 | |
-| 4 | `Simulation/PitcherState.cs` | 수정 +1 −1 · 미미 | 83 | |
-| 5 | `Builders/SimulationContextBuilder.cs` | 수정 +2 −2 · 미미 | 181 | |
-| 6 | `Builders/AiRosterBuilder.cs` | 수정 +2 −2 · 미미 | 146 | |
-| 7 | `Simulation/GamePlaybackDriver.cs` | 신규 | 173 | |
-| 8 | `Player/PlayerSaveData.cs` | 수정 +21 −0 | 90 | |
-| 9 | `Player/PlayerDataManager.cs` | 수정 +35 −1 | 114 | |
-| 10 | `Player/PlayerSaveService.cs` | 수정 +60 −2 | 435 | |
-| 11 | `League/LeagueManager.cs` | 수정 +57 −0 | 461 | |
-| 12 | `Cards/CardMasterData.cs` | 수정 +24 −1 | 55 | |
-| 13 | `Cards/HitterMasterData.cs` | 수정 +2 −2 · 미미 | 21 | |
-| 14 | `Cards/PitcherMasterData.cs` | 수정 +2 −2 · 미미 | 21 | |
-| 15 | `CSVParse/CardCSVLoader.cs` | 수정 +41 −4 | 219 | |
-| 16 | `Simulation/GameSession.cs` | 수정 +5 −0 · 미미 | 102 | |
-| 17 | `Simulation/LiveGameController.cs` | 수정 +32 −0 | 122 | |
-| 18 | `League/LeagueRunner.cs` | 수정 +75 −0 | 159 | |
-| 19 | `UI/Core/LeagueTierNames.cs` | 신규 | 26 | |
-| 20 | `UI/Core/PlayerLabelFormat.cs` | 신규 | 34 | |
-| 21 | `UI/Core/UiPalette.cs` | 신규 | 186 | |
-| 22 | `UI/Core/UiSprites.cs` | 신규 | 81 | |
-| 23 | `UI/Core/UiFontProvider.cs` | 신규 | 105 | |
-| 24 | `UI/Core/PlayLogTextProvider.cs` | 신규 | 103 | |
-| 25 | `UI/Core/UiBuilder.cs` | 신규 | 349 | |
-| 26 | `UI/Core/UiRouter.cs` | 신규 | 88 | |
-| 27 | `UI/Widgets/UiRowState.cs` | 신규 | 11 | |
-| 28 | `UI/Widgets/CardVisualLookup.cs` | 신규 | 49 | |
-| 29 | `UI/Widgets/StaminaBarView.cs` | 신규 | 76 | |
-| 30 | `UI/Widgets/TeamEmblemView.cs` | 신규 | 85 | |
-| 31 | `UI/Widgets/PlayerChipView.cs` | 신규 | 112 | |
-| 32 | `UI/Widgets/BaseDiamondView.cs` | 신규 | 126 | |
-| 33 | `UI/Widgets/StatTableView.cs` | 신규 | 156 | |
-| 34 | `UI/Widgets/LineScoreView.cs` | 신규 | 180 | |
-| 35 | `UI/Widgets/ScoreboardView.cs` | 신규 | 218 | |
-| 36 | `UI/Widgets/LineupRowView.cs` | 신규 | 229 | |
-| 37 | `UI/Widgets/PlayLogView.cs` | 신규 | 376 | |
-| 38 | `UI/Screens/TitleScreen.cs` | 신규 | 231 | |
-| 39 | `UI/Screens/TeamSelectScreen.cs` | 신규 | 154 | |
-| 40 | `UI/Screens/LeagueScreen.cs` | 신규 | 278 | |
-| 41 | `UI/Screens/PreGameScreen.cs` | 신규 | 291 | |
-| 42 | `UI/Screens/LiveGameScreen.cs` | 신규 | 247 | |
-| 43 | `UI/Screens/PauseSubstitutionScreen.cs` | 신규 | 537 | |
-| 44 | `UI/Screens/PostGameScreen.cs` | 신규 | 289 | |
-| 45 | `UI/Flow/RosterBootstrapper.cs` | 신규 | 70 | |
-| 46 | `UI/Flow/AppFlowController.cs` | 신규 | 546 | |
-| 47 | `UI/GameUiBootstrap.cs` | 신규 | 97 | |
-| 48 | `Gacha/GachaResult.cs` | 수정 +16 −0 | 33 | |
-| 49 | `Gacha/GachaManager.cs` | 수정 +42 −10 | 401 | |
-| 50 | `UI/Core/CardDisplayInfo.cs` | 신규 | 213 | |
-| 51 | `UI/Core/PlayerPhotoProvider.cs` | 신규 | 124 | |
-| 52 | `UI/Widgets/ToastView.cs` | 신규 | 80 | |
-| 53 | `UI/Widgets/CurrencyBarView.cs` | 신규 | 119 | |
-| 54 | `UI/Widgets/CardView.cs` | 신규 | 824 | |
-| 55 | `UI/Widgets/CardCellView.cs` | 신규 | 226 | |
-| 56 | `UI/Widgets/CardGridView.cs` | 신규 | 474 | |
+| 1 | `Player/SubstitutionMode.cs` | 신규 | 8 | ✅ |
+| 2 | `Simulation/HitterSnapshot.cs` | 수정 +16 −1 | 37 | ✅ |
+| 3 | `Simulation/PitcherSnapshot.cs` | 수정 +16 −1 | 37 | ✅ |
+| 4 | `Simulation/PitcherState.cs` | 수정 +1 −1 · 미미 | 83 | ✅ |
+| 5 | `Builders/SimulationContextBuilder.cs` | 수정 +2 −2 · 미미 | 181 | ✅ |
+| 6 | `Builders/AiRosterBuilder.cs` | 수정 +2 −2 · 미미 | 146 | ✅ |
+| 7 | `Simulation/GamePlaybackDriver.cs` | 신규 | 173 | ✅ |
+| 8 | `Player/PlayerSaveData.cs` | 수정 +21 −0 | 90 | ✅ |
+| 9 | `Player/PlayerDataManager.cs` | 수정 +35 −1 | 114 | ✅ |
+| 10 | `Player/PlayerSaveService.cs` | 수정 +60 −2 | 435 | ✅ |
+| 11 | `League/LeagueManager.cs` | 수정 +57 −0 | 461 | ✅ |
+| 12 | `Cards/CardMasterData.cs` | 수정 +24 −1 | 55 | ✅ |
+| 13 | `Cards/HitterMasterData.cs` | 수정 +2 −2 · 미미 | 21 | ✅ |
+| 14 | `Cards/PitcherMasterData.cs` | 수정 +2 −2 · 미미 | 21 | ✅ |
+| 15 | `CSVParse/CardCSVLoader.cs` | 수정 +41 −4 | 219 | ✅ |
+| 16 | `Simulation/GameSession.cs` | 수정 +5 −0 · 미미 | 102 | ✅ |
+| 17 | `Simulation/LiveGameController.cs` | 수정 +32 −0 | 122 | ✅ |
+| 18 | `League/LeagueRunner.cs` | 수정 +75 −0 | 159 | ✅ |
+| 19 | `UI/Core/LeagueTierNames.cs` | 신규 | 26 | ✅ |
+| 20 | `UI/Core/PlayerLabelFormat.cs` | 신규 | 34 | ✅ |
+| 21 | `UI/Core/UiPalette.cs` | 신규 | 186 | ✅ |
+| 22 | `UI/Core/UiSprites.cs` | 신규 | 81 | ✅ |
+| 23 | `UI/Core/UiFontProvider.cs` | 신규 | 105 | ✅ |
+| 24 | `UI/Core/PlayLogTextProvider.cs` | 신규 | 103 | ✅ |
+| 25 | `UI/Core/UiBuilder.cs` | 신규 | 349 | ✅ |
+| 26 | `UI/Core/UiRouter.cs` | 신규 | 88 | ✅ |
+| 27 | `UI/Widgets/UiRowState.cs` | 신규 | 11 | ✅ |
+| 28 | `UI/Widgets/CardVisualLookup.cs` | 신규 | 49 | ✅ |
+| 29 | `UI/Widgets/StaminaBarView.cs` | 신규 | 76 | ✅ |
+| 30 | `UI/Widgets/TeamEmblemView.cs` | 신규 | 85 | ✅ |
+| 31 | `UI/Widgets/PlayerChipView.cs` | 신규 | 112 | ✅ |
+| 32 | `UI/Widgets/BaseDiamondView.cs` | 신규 | 126 | ✅ |
+| 33 | `UI/Widgets/StatTableView.cs` | 신규 | 156 | ✅ |
+| 34 | `UI/Widgets/LineScoreView.cs` | 신규 | 180 | ✅ |
+| 35 | `UI/Widgets/ScoreboardView.cs` | 신규 | 218 | ✅ |
+| 36 | `UI/Widgets/LineupRowView.cs` | 신규 | 229 | ✅ |
+| 37 | `UI/Widgets/PlayLogView.cs` | 신규 | 376 | ✅ Claude 작성(작성자 요청) · 줄 칸 32개를 돌려 쓰는 구조 + `PlayLogRowView` · `PlayLogEntry` · `PlayLogEntryKind` 신규. 중계 GameObject 경기당 약 700 → 224 · 첫 경기 TMP 생성 약 300 → 0. `LiveGameScreen` 프리팹 다시 구움. 플레이 확인 중 기존 버그 수정: 경기 초반(내용 < 뷰포트) 정규화 위치가 소수점 오차로 1 이 돼 최신 따라가기가 저절로 풀림 → 맨 아래에서 올라간 거리(40px)로 판정 |
+| 38 | `UI/Screens/TitleScreen.cs` | 신규 | 231 | ✅ private 주석 3개 |
+| 39 | `UI/Screens/TeamSelectScreen.cs` | 신규 | 154 | ✅ `EnsureButton` 반복마다 같은 격자 폭·왼쪽 계산을 반복문 밖으로 · 주석 3개 |
+| 40 | `UI/Screens/LeagueScreen.cs` | 신규 | 278 | ✅ 리그 없음 갈래가 지난 리그의 티어·진행 글자·순위표를 남기던 문제 → 글자 비우기 + `_standings.Fill` 맨 위로 · 콜백 필드 순서 · 주석 8개 |
+| 41 | `UI/Screens/PreGameScreen.cs` | 신규 | 291 | ✅ 콜백 필드 순서 · 주석 3개 |
+| 42 | `UI/Screens/LiveGameScreen.cs` | 신규 | 247 | ✅ 다음 타자 글자를 타석마다 `NameWithYear` 로 새로 만들던 것 → 캐시된 `DisplayName` (타석당 할당 2 → 0) · 필드 순서 |
+| 43 | `UI/Screens/PauseSubstitutionScreen.cs` | 신규 | 537 | ✅ 내 팀/상대 명단 삼항 8곳 + 현재 투수 삼항 3곳 → `Open` 때 `CacheRosters` · `GetCurrentPitcher` · 선택 없음 `-1` 10곳 → `NoSelection` · 주자 문구 `+=` 조립 → 8칸 표(할당 0) · 패널 비율 상수화. 프리팹 다시 구워 ID 제외 4만 3,697줄 동일 확인 |
+| 44 | `UI/Screens/PostGameScreen.cs` | 신규 | 289 | ✅ 다음 경기에도 지난 투수 탭 · 가로 스크롤이 남던 문제 → `OnHidden` 초기화(+ `StatTableView.ResetScroll`) · 타율 `.000` 형식 + 고정 문화권(쉼표 소수점 기기 대비, `StandingsRowView` 승률도) · 열거자 박싱 제거 |
+| 45 | `UI/Flow/RosterBootstrapper.cs` | 신규 | 70 | ✅ 빠른 시작마다 이미 받은 튜토리얼 보상을 다시 요청해 경고를 찍던 호출 제거 · 뽑기권 부족은 `LogWarning` · 낡은 요약 갱신 |
+| 46 | `UI/Flow/AppFlowController.cs` | 신규 | 546 | ✅ `_currentGame` + `_hasCurrentGame` → `LeagueGame?` (경기 끝나면 비움) · 껍데기 메서드 2개 제거 · `EnterLeague` 저장을 null 검사 헬퍼로 · 생명주기 순서 · 주석 22개 |
+| 47 | `UI/GameUiBootstrap.cs` | 신규 | 97 | ✅ public `CreateCanvas` 위치 · `GetComponent` → 캐스팅 · 주석 |
+| 48 | `Gacha/GachaResult.cs` | 수정 +16 −0 | 33 | ✅ `NoInstanceId` 를 `InventoryManager.InvalidInstanceId` 로 묶음 (같은 뜻의 -1 이 두 곳에 따로 있던 것) |
+| 49 | `Gacha/GachaManager.cs` | 수정 +42 −10 | 401 | ✅ 바뀐 줄(기록 · instanceId 담기) 문제 없음. 인벤토리 공간은 `CanRoll` 이 먼저 확인해 `AddCard` 실패 경로 없음 |
+| 50 | `UI/Core/CardDisplayInfo.cs` | 신규 | 213 | ✅ AI 카드 표시 정보마다 `new CardInstance` (+ 훈련 배열) → 정적 빈 카드 1개 재사용. 중계 칩이 AI 타자마다 부르던 할당 제거 (플레이 실측 2만 회 0B, 예전 회당 약 48B · 값 6장 동일) · 멤버 순서 |
+| 51 | `UI/Core/PlayerPhotoProvider.cs` | 신규 | 124 | ✅ 변경 없음 (원본 12장 LRU 는 List 로 충분 · 대기 콜백 묶기 · 주석 규칙 충족) |
+| 52 | `UI/Widgets/ToastView.cs` | 신규 | 80 | ✅ 안내 2개가 같은 프레임에 뜨면 올라오던 중간 위치를 목표로 읽어 토스트가 40px 아래에 굳던 문제 · 사라지는 중에 온 새 안내가 같이 꺼지던 문제 → 연출을 들고 있다 끊고 제자리에서 시작 (플레이 확인) · 안 쓰는 `Root` 제거. 함께: `AppFlowController.OnClaimSeasonRewards` 가 순위 보상 안내를 곧바로 "다음 리그" 안내로 덮어쓰던 것 수정 |
+| 53 | `UI/Widgets/CurrencyBarView.cs` | 신규 | 119 | ✅ public `Refresh` 를 `BuildWidget` 위로 |
+| 54 | `UI/Widgets/CardView.cs` | 신규 | 824 | ✅ 그리드 스크롤마다 칸을 다시 그릴 때 만들던 문자열 4개(OVR · 로고 경로 · 이름+연도 · 강화) → 공용 `NumberTexts`(신규, 0~999) · 카드별 이름 / 팀별 경로 / 단계별 강화 글자 캐시 · 두 자리 OVR 최대 폭 글자를 카드마다 10번 재던 것 → 전체 1번 · `SetCard` `in` 전달 · 뒷면 막대 좌표 상수화 · 안 쓰는 `parent` 매개변수 · 멤버 순서 · 주석. 프리팹 다시 구워 ID 제외 동일 확인 · 플레이에서 칸 글자 확인. 메모: 라인업 카드는 뒷면을 만들고 뒤집지 않음 → #62 에서 |
+| 55 | `UI/Widgets/CardCellView.cs` | 신규 | 226 | ✅ 칸을 붙일 때마다 `OnClicked` · `OnLongPressed` 대리자를 4개씩 새로 만들던 것 → 생성자에서 한 번 · 중복 클릭 설정 제거 · public 멤버 위치 · "2초" 낡은 주석 · 주석 |
+| 56 | `UI/Widgets/CardGridView.cs` | 신규 | 474 | ✅ `RefreshBlocked` 가 칸마다 인벤토리 · 마스터를 다시 조회하던 것 → 이미 든 `_items` 사용 · `-1` → `NoSlot` · 직렬화 필드 순서 · 안 쓰는 `parent` · 기본값 매개변수 제거 · 열거자 박싱 1곳 · 주석. 프리팹 3개 다시 구워 ID 제외 동일 |
 | 57 | `UI/Screens/CardPickerScreen.cs` | 신규 | 192 | |
 | 58 | `UI/Screens/CardDetailScreen.cs` | 신규 | 114 | |
 | 59 | `UI/Screens/LobbyScreen.cs` | 신규 | 201 | |
