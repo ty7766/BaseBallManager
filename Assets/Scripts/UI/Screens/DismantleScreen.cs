@@ -29,14 +29,12 @@ public class DismantleScreen : CardWorkScreen
     private const float CountTop = RewardTop + RewardChipHeight + 20f;
     private const float NoteTop = CountTop + 56f;
     private const float ConsumeSeconds = 0.36f;
-    private const string LockedReason = "잠금";
-    private const string LineUpReason = "라인업";
 
     private static readonly string[] RewardIconPaths =
     {
-        "Currency/currency_point",
-        "Currency/currency_train_card",
-        "Currency/currency_goldenglove_point"
+        CurrencyIcons.GetPath(CurrencyType.Point),
+        CurrencyIcons.GetPath(CurrencyType.TrainCard),
+        CurrencyIcons.GetPath(CurrencyType.GoldenGlovePoint)
     };
 
     private static readonly string[] RewardLabels = { "포인트", "훈련 카드", "골글 포인트" };
@@ -123,6 +121,7 @@ public class DismantleScreen : CardWorkScreen
         SetAction(_pickedIds.Count > 0, _pickedIds.Count > 0 ? $"분해  {_pickedIds.Count}장" : ActionLabel);
     }
 
+    //목록 카드를 누르면 줄에 담고, 다시 누르면 뺀다
     protected override void OnListCardClicked(int instanceId)
     {
         if (!_pickedIds.Remove(instanceId))
@@ -139,6 +138,7 @@ public class DismantleScreen : CardWorkScreen
         OnPickedChanged(true);
     }
 
+    //떠나면 담은 카드를 비운다
     protected override void ClearWork()
     {
         _pickedIds.Clear();
@@ -147,7 +147,9 @@ public class DismantleScreen : CardWorkScreen
     //떠나면 받은 재화 창도 닫는다
     protected override void OnHidden()
     {
-        _rewardPopup?.CloseImmediately();
+        if (_rewardPopup != null)
+            _rewardPopup.CloseImmediately();
+
         base.OnHidden();
     }
 
@@ -161,14 +163,13 @@ public class DismantleScreen : CardWorkScreen
         }
     }
 
+    //잠금 · 라인업 카드는 분해할 수 없다
     protected override string GetBlockedReason(CardDisplayInfo info)
     {
-        if (info.IsLocked)
-            return LockedReason;
-
-        return LineUpManager.Instance != null && LineUpManager.Instance.IsCardAssigned(info.InstanceId) ? LineUpReason : null;
+        return GetUnusableReason(info);
     }
 
+    //담은 카드를 한꺼번에 분해하고 받은 재화를 더한다
     protected override void OnActionClicked()
     {
         if (DismantleManager.Instance == null || _pickedIds.Count == 0)
@@ -289,6 +290,7 @@ public class DismantleScreen : CardWorkScreen
         _noteText.text = $"훈련 카드는 장마다 {dropChance * 100f:0}% 확률로 나옵니다";
     }
 
+    //담은 카드가 바뀌면 위 칸 · 목록 선택을 다시 맞춘다. 새로 담았으면 줄 끝으로 민다
     private void OnPickedChanged(bool scrollToEnd)
     {
         RefreshChrome();
@@ -299,6 +301,7 @@ public class DismantleScreen : CardWorkScreen
             _trayScroll.horizontalNormalizedPosition = 1f;
     }
 
+    //줄의 카드를 누르면 뺀다
     private void RemovePickedAt(int slot)
     {
         if (IsPlaying || slot >= _pickedIds.Count)
@@ -308,6 +311,7 @@ public class DismantleScreen : CardWorkScreen
         OnPickedChanged(false);
     }
 
+    //줄의 카드를 길게 누르면 상세 보기
     private void ShowPickedDetail(int slot)
     {
         if (slot < _pickedIds.Count)
@@ -322,7 +326,7 @@ public class DismantleScreen : CardWorkScreen
         for (int i = 0; i < shownCards && i < _trayCards.Count; i++)
         {
             UiEffects.Burst(_trayCards[i].Root, UiEffectKind.Enhance);
-            ShrinkAway(_trayCards[i].Root);
+            UiEffects.ShrinkAndHide(_trayCards[i].Root, ConsumeSeconds);
         }
 
         yield return new WaitForSecondsRealtime(ConsumeSeconds + 0.1f);
@@ -351,15 +355,5 @@ public class DismantleScreen : CardWorkScreen
             lines[i] = new RewardLine(RewardIconPaths[i], received[i]);
 
         _rewardPopup.Show($"{done}장 분해 완료", lines);
-    }
-
-    private static void ShrinkAway(RectTransform card)
-    {
-        UiAnimator.Play(ConsumeSeconds, t =>
-        {
-            float scale = 1f - t;
-
-            card.localScale = new Vector3(scale, scale, 1f);
-        }, () => card.gameObject.SetActive(false), UiEase.InCubic);
     }
 }

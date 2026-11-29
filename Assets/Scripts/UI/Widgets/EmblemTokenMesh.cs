@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -188,6 +188,7 @@ public static class EmblemTokenMesh
             _triangles = new List<int>(vertexCapacity / 4 * 6);
         }
 
+        //사각형 하나 = 정점 4 · 삼각형 2. kind 는 앞면(1) · 옆벽(0)
         public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
             Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD, Vector3 normal, float kind)
         {
@@ -217,6 +218,7 @@ public static class EmblemTokenMesh
             _triangles.Add(first + 2);
         }
 
+        //모은 것을 메시로. 정점이 65535 를 넘으면 32비트 인덱스
         public Mesh ToMesh()
         {
             Mesh mesh = new Mesh { name = "EmblemToken" };

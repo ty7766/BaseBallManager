@@ -1,3 +1,4 @@
+﻿using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,6 +20,11 @@ public class PlayerFaceView : UiWidgetBehaviour
     [SerializeField] private Image _photo;
     [SerializeField] private Image _shine;
 
+    //백그라운드로 읽힌 썸네일을 받는 곳. 요청마다 대리자를 새로 만들지 않도록 처음 한 번만 만든다
+    private Action<string, Sprite> _onThumbLoaded;
+    //지금 보여 줄 사진 키. 그 사이 다른 선수로 바뀌면 늦게 온 사진을 버린다
+    private string _photoKey;
+
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
     /// </summary>
@@ -32,17 +38,20 @@ public class PlayerFaceView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 카드 사진과 등급 색을 채운다
+    /// 카드 사진과 등급 색을 채운다. 사진은 백그라운드로 읽어 다 읽히면 끼운다
     /// </summary>
     public void SetCard(CardDisplayInfo info)
     {
         CardStyle style = CardStyle.Get(info.CardType, info.CardGrade);
-        Sprite photo = PlayerPhotoProvider.Get(info.PhotoKey, true);
+
+        if (_onThumbLoaded == null)
+            _onThumbLoaded = OnThumbLoaded;
+
+        _photoKey = info.PhotoKey;
 
         _background.color = UiPalette.WithAlpha(style.GradeColor, BackgroundAlpha);
         _background.material = CardMaterials.GetHolo(style);
-        _photo.sprite = photo;
-        _photo.enabled = photo != null;
+        ShowPhoto(PlayerPhotoProvider.RequestThumb(_photoKey, _onThumbLoaded));
         _shine.material = CardMaterials.Shine;
         _shine.color = UiPalette.WithAlpha(Color.white, Mathf.Clamp01(style.ShineStrength * ShineBoost));
         _shine.enabled = true;
@@ -53,6 +62,7 @@ public class PlayerFaceView : UiWidgetBehaviour
     /// </summary>
     public void SetEmpty()
     {
+        _photoKey = null;
         _background.color = UiPalette.BgRow;
         _background.material = null;
         _photo.enabled = false;
@@ -78,5 +88,21 @@ public class PlayerFaceView : UiWidgetBehaviour
         _shine = UiBuilder.CreateImage(_background.transform, "Shine", Color.white);
         UiBuilder.Stretch(_shine.rectTransform, 0f, 0f, 0f, 0f);
         _shine.enabled = false;
+    }
+
+    //백그라운드로 읽힌 썸네일. 그 사이 다른 선수로 바뀌었거나 칸이 사라졌으면 버린다
+    private void OnThumbLoaded(string photoKey, Sprite photo)
+    {
+        if (this == null || photoKey != _photoKey)
+            return;
+
+        ShowPhoto(photo);
+    }
+
+    //사진이 있으면 끼우고 없으면 칸만 남긴다
+    private void ShowPhoto(Sprite photo)
+    {
+        _photo.sprite = photo;
+        _photo.enabled = photo != null;
     }
 }

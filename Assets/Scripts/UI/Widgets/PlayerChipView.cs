@@ -18,11 +18,20 @@ public class PlayerChipView : UiWidgetBehaviour
     private const float OvrWidth = 72f;
     private const float OvrGap = 8f;
 
+    //아직 아무도 그리지 않은 칩
+    private const int NoShownPlayer = int.MinValue;
+
     [SerializeField] private PlayerFaceView _face;
     [SerializeField] private TextMeshProUGUI _roleText;
     [SerializeField] private TextMeshProUGUI _nameText;
     [SerializeField] private TextMeshProUGUI _detailText;
     [SerializeField] private TextMeshProUGUI _ovrText;
+
+    //지금 칩에 그려진 선수. 같은 선수를 다시 받으면 글자를 새로 만들지 않는다
+    private int _shownInstanceId = NoShownPlayer;
+    private int _shownOvr;
+    private int _shownBattingOrder;
+    private bool _shownIsPlayerCard;
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
@@ -41,6 +50,9 @@ public class PlayerChipView : UiWidgetBehaviour
     /// </summary>
     public void SetHitter(HitterSnapshot snapshot, int battingOrder, bool isPlayerCard)
     {
+        if (!TryUpdateShownPlayer(snapshot.InstanceId, snapshot.OVR, battingOrder, isPlayerCard))
+            return;
+
         _nameText.text = snapshot.Name;
         _detailText.text = $"'{PlayerLabelFormat.Year(snapshot.Year)} · {snapshot.Position} · {battingOrder}번";
         ApplyCard(snapshot.InstanceId, snapshot.OVR, isPlayerCard);
@@ -51,6 +63,9 @@ public class PlayerChipView : UiWidgetBehaviour
     /// </summary>
     public void SetPitcher(PitcherSnapshot snapshot, bool isPlayerCard)
     {
+        if (!TryUpdateShownPlayer(snapshot.InstanceId, snapshot.OVR, 0, isPlayerCard))
+            return;
+
         _nameText.text = snapshot.Name;
         _detailText.text = $"'{PlayerLabelFormat.Year(snapshot.Year)} · {snapshot.Position}";
         ApplyCard(snapshot.InstanceId, snapshot.OVR, isPlayerCard);
@@ -108,5 +123,18 @@ public class PlayerChipView : UiWidgetBehaviour
 
         if (isPlayerCard)
             _ovrText.color = CardVisualLookup.GetTypeColor(info.CardType);
+    }
+
+    //그려진 선수와 다를 때만 기록하고 true.
+    private bool TryUpdateShownPlayer(int instanceId, int ovr, int battingOrder, bool isPlayerCard)
+    {
+        if (instanceId == _shownInstanceId && ovr == _shownOvr && battingOrder == _shownBattingOrder && isPlayerCard == _shownIsPlayerCard)
+            return false;
+
+        _shownInstanceId = instanceId;
+        _shownOvr = ovr;
+        _shownBattingOrder = battingOrder;
+        _shownIsPlayerCard = isPlayerCard;
+        return true;
     }
 }

@@ -101,14 +101,14 @@ public class TeamSelectScreen : UiScreenBehaviour
     //팀 버튼은 목록 길이에 맞춰 필요한 만큼만 만든다
     private TeamSelectButtonView EnsureButton(int index)
     {
+        float gridWidth = ColumnCount * ButtonWidth + (ColumnCount - 1) * ColumnGap;
+        float gridLeft = (UiBuilder.DesignSize.x - gridWidth) * 0.5f;
+
         while (_teamButtons.Count <= index)
         {
             int teamIndex = _teamButtons.Count;
             int row = teamIndex / ColumnCount;
             int column = teamIndex % ColumnCount;
-
-            float gridWidth = ColumnCount * ButtonWidth + (ColumnCount - 1) * ColumnGap;
-            float gridLeft = (UiBuilder.DesignSize.x - gridWidth) * 0.5f;
 
             TeamSelectButtonView button = TeamSelectButtonView.Create(Root, ButtonHeight, LabelFontSize,
                 () => OnTeamClicked(teamIndex));
@@ -124,6 +124,7 @@ public class TeamSelectScreen : UiScreenBehaviour
         return _teamButtons[index];
     }
 
+    //팀 칸을 누르면 그 팀을 고른다
     private void OnTeamClicked(int index)
     {
         if (index < 0 || index >= _teamNames.Count)
@@ -133,6 +134,7 @@ public class TeamSelectScreen : UiScreenBehaviour
         RefreshSelection();
     }
 
+    //고른 칸 표시, 확인 버튼 활성, 안내 문구를 맞춘다
     private void RefreshSelection()
     {
         for (int i = 0; i < _teamNames.Count && i < _teamButtons.Count; i++)
@@ -144,6 +146,7 @@ public class TeamSelectScreen : UiScreenBehaviour
         _selectionText.text = hasSelection ? $"{_selectedTeamName} 선택" : "팀을 고르세요";
     }
 
+    //이 팀으로 시작
     private void OnConfirmClicked()
     {
         if (string.IsNullOrEmpty(_selectedTeamName))

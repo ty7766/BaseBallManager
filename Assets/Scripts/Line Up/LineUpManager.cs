@@ -262,7 +262,7 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
 
         foreach ((int instanceId, int battingOrder) hitter in _hitterSlots.Values)
         {
-            if (hitter.instanceId == EmptySlot)
+            if (hitter.instanceId == EmptySlot || hitter.battingOrder < 1 || hitter.battingOrder > HitterSlotCount)
                 continue;
 
             int bit = 1 << hitter.battingOrder;

@@ -34,7 +34,6 @@ public class EnhanceScreen : TargetWorkScreen
     private const float StepSeconds = 0.3f;
     private const float SettleSeconds = 0.4f;
     private const string ArrowSprite = "Gacha/swipe_arrow";
-    private const string EnhancePlusTag = "<size=60%><voffset=0.12em>+</voffset></size>";
     private const string PreviewColorTag = "<color=#F2C14E>";
     private const string StatValueColorTag = "<color=#F3F6FA>";
     private const string MaxReason = "최대 강화";
@@ -144,6 +143,7 @@ public class EnhanceScreen : TargetWorkScreen
         }
     }
 
+    //대상을 바꾸면 고르던 재료는 비운다
     protected override void OnTargetChanged()
     {
         _selectedMaterialIds.Clear();
@@ -199,13 +199,14 @@ public class EnhanceScreen : TargetWorkScreen
         leadingTiles.Add(_enhanceCardTile.Root);
     }
 
+    //같은 카드 재료를 넣고 뺀다. 최대 단계까지 찼으면 더 넣지 않는다
     protected override void OnMaterialClicked(int instanceId)
     {
         if (!_selectedMaterialIds.Remove(instanceId))
         {
             if (GetRemainingLevels() <= 0)
             {
-                Notify($"+{MaxLevel} 까지만 올릴 수 있습니다", false);
+                NotifyMaxReached();
                 return;
             }
 
@@ -262,6 +263,7 @@ public class EnhanceScreen : TargetWorkScreen
         _shownGain = gain;
     }
 
+    //강화 실행. 성공하면 한 단계씩 오르는 연출을 튼다
     protected override void OnActionClicked()
     {
         if (Gain <= 0 || EnhanceManager.Instance == null)
@@ -282,15 +284,6 @@ public class EnhanceScreen : TargetWorkScreen
         PlaySequence(PlayEnhance(before));
     }
 
-    private TextMeshProUGUI CreatePreviewText(string name, float fontSize, Color color, float top, float height)
-    {
-        TextMeshProUGUI text = UiBuilder.CreateText(WorkPanel, name, fontSize, color, TextAlignmentOptions.Center);
-
-        UiBuilder.Place(text.rectTransform, PreviewLeft, top, PreviewWidth, height);
-
-        return text;
-    }
-
     //카드 앞면과 같은 육각 메달 + 새긴 숫자
     private Image CreateMedal(string name, float left, float top, out TextMeshProUGUI label)
     {
@@ -303,11 +296,13 @@ public class EnhanceScreen : TargetWorkScreen
         return medal;
     }
 
+    //대상이 이미 최대 강화인지
     private bool IsTargetMaxed()
     {
         return EnhanceManager.Instance == null || !EnhanceManager.Instance.CanEnhance(TargetInstanceId);
     }
 
+    //지금 재료 목록에 있는 카드인지
     private bool ContainsMaterial(int instanceId)
     {
         foreach (CardInstance material in _materials)
@@ -319,6 +314,7 @@ public class EnhanceScreen : TargetWorkScreen
         return false;
     }
 
+    //덜 키운 재료부터 (강화 → 훈련 → 번호 순)
     private static int CompareMaterial(CardInstance a, CardInstance b)
     {
         int byEnhance = a.EnhanceLevel.CompareTo(b.EnhanceLevel);
@@ -331,6 +327,7 @@ public class EnhanceScreen : TargetWorkScreen
         return byTrain != 0 ? byTrain : a.InstanceId.CompareTo(b.InstanceId);
     }
 
+    //전용 카드를 한 단계 몫 이상 가졌고 대상이 아직 오를 수 있을 때만 맨 앞 칸을 띄운다
     private bool ShowsEnhanceCardTile()
     {
         return _enhanceCardType != CurrencyType.None && _ownedEnhanceCards >= _cardsPerLevel && !IsTargetMaxed();
@@ -346,6 +343,7 @@ public class EnhanceScreen : TargetWorkScreen
         _enhanceCardTile.SetHandlers(OnAddEnhanceCard, OnRemoveEnhanceCard);
     }
 
+    //대상의 지금 강화 단계
     private int GetTargetLevel()
     {
         CardInstance target = HasTarget ? InventoryManager.Instance.GetCard(TargetInstanceId) : null;
@@ -353,11 +351,13 @@ public class EnhanceScreen : TargetWorkScreen
         return target == null ? 0 : target.EnhanceLevel;
     }
 
+    //지금 고른 재료를 다 써도 더 오를 수 있는 단계 수. 음수면 넘친 것이다
     private int GetRemainingLevels()
     {
         return MaxLevel - GetTargetLevel() - Gain;
     }
 
+    //전용 카드 칸 + 버튼. 한 단계 몫씩 더한다
     private void OnAddEnhanceCard()
     {
         if (IsPlaying)
@@ -365,7 +365,7 @@ public class EnhanceScreen : TargetWorkScreen
 
         if (GetRemainingLevels() <= 0)
         {
-            Notify($"+{MaxLevel} 까지만 올릴 수 있습니다", false);
+            NotifyMaxReached();
             return;
         }
 
@@ -379,6 +379,7 @@ public class EnhanceScreen : TargetWorkScreen
         OnMaterialsChanged();
     }
 
+    //전용 카드 칸 - 버튼
     private void OnRemoveEnhanceCard()
     {
         if (IsPlaying || _selectedSets <= 0)
@@ -388,6 +389,13 @@ public class EnhanceScreen : TargetWorkScreen
         OnMaterialsChanged();
     }
 
+    //최대 단계까지 찼다고 알린다
+    private void NotifyMaxReached()
+    {
+        Notify($"+{MaxLevel} 까지만 올릴 수 있습니다", false);
+    }
+
+    //재료가 바뀌면 목록 선택 · 전용 카드 칸 · 미리보기를 다시 맞춘다
     private void OnMaterialsChanged()
     {
         RefreshListSelection();
@@ -402,11 +410,12 @@ public class EnhanceScreen : TargetWorkScreen
     {
         medal.sprite = UiSprites.Get(EnhanceBadgeStyle.GetSpritePath(Mathf.Max(1, level)));
         medal.color = level > 0 ? Color.white : EmptyMedalColor;
-        label.text = EnhancePlusTag + level;
+        label.text = EnhanceBadgeStyle.GetLevelText(level);
         label.color = level > 0 ? EnhanceBadgeStyle.GetInkColor(level) : EmptyMedalInk;
         label.fontSize = level >= EnhanceBadgeStyle.HoloLevel ? MedalWideFontSize : MedalFontSize;
     }
 
+    //재료가 있으면 지금 메달이 왼쪽으로 비켜서며 화살표 · 오를 메달이 나온다
     private void SetMedalPair(bool pair, bool animate)
     {
         RectTransform current = _currentMedal.rectTransform;
@@ -438,6 +447,7 @@ public class EnhanceScreen : TargetWorkScreen
             UiEffects.Pop(_arrow.transform, 0.4f, 0.24f, MedalSlideSeconds * 0.5f);
     }
 
+    //메달 왼쪽 끝 → 가운데 기준 위치
     private static Vector2 GetMedalCenter(float left)
     {
         return new Vector2(left + MedalWidth * 0.5f, -(MedalTop + MedalHeight * 0.5f));
@@ -484,6 +494,7 @@ public class EnhanceScreen : TargetWorkScreen
         }
     }
 
+    //gain 단계 더 오르면 OVR 이 얼마나 오르는지 (훈련 몫은 그대로라 빼고 잰다)
     private static int GetOvrGain(CardDisplayInfo info, int gain)
     {
         return CardStatsCalculator.CalculateFinalOVR(info.BaseOvr, info.EnhanceLevel + gain, null)

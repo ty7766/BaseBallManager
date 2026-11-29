@@ -22,6 +22,7 @@ public class StatTableView : UiWidgetBehaviour
     [SerializeField] private string[] _numericHeaders;
     [SerializeField] private float _nameWidth;
     [SerializeField] private float _cellWidth;
+
     private readonly List<TextMeshProUGUI> _nameCells = new List<TextMeshProUGUI>(16);
     private readonly List<TextMeshProUGUI[]> _numberCells = new List<TextMeshProUGUI[]>(16);
     private readonly List<Image> _rowBackgrounds = new List<Image>(16);
@@ -34,53 +35,9 @@ public class StatTableView : UiWidgetBehaviour
     {
         StatTableView view = CreateNode<StatTableView>(parent, "StatTable");
 
-        view.BuildWidget(parent, numericHeaders, nameWidth, cellWidth, nameHeaderText);
+        view.BuildWidget(numericHeaders, nameWidth, cellWidth, nameHeaderText);
 
         return view;
-    }
-
-    //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent, string[] numericHeaders, float nameWidth, float cellWidth,
-        string nameHeaderText = "선수")
-    {
-        _numericHeaders = numericHeaders;
-        _nameWidth = nameWidth;
-        _cellWidth = cellWidth;
-
-        _nameColumn = UiBuilder.CreateRect(Root, "NameColumn");
-        _nameColumn.anchorMin = new Vector2(0f, 0f);
-        _nameColumn.anchorMax = new Vector2(0f, 1f);
-        _nameColumn.pivot = new Vector2(0f, 1f);
-        _nameColumn.offsetMin = new Vector2(0f, 0f);
-        _nameColumn.offsetMax = new Vector2(nameWidth, 0f);
-
-        TextMeshProUGUI nameHeader = UiBuilder.CreateText(_nameColumn, "NameHeader", HeaderSize, UiPalette.Text3);
-        UiBuilder.Place(nameHeader.rectTransform, 20f, 14f, nameWidth - 24f, 36f);
-        nameHeader.text = nameHeaderText;
-
-        ScrollRect scroll = UiBuilder.CreateTableScroll(Root, "NumberScroll", out _numberContent);
-        RectTransform scrollRect = scroll.GetComponent<RectTransform>();
-
-        scrollRect.anchorMin = new Vector2(0f, 0f);
-        scrollRect.anchorMax = new Vector2(1f, 1f);
-        scrollRect.pivot = new Vector2(0f, 1f);
-        scrollRect.offsetMin = new Vector2(nameWidth, 0f);
-        scrollRect.offsetMax = new Vector2(0f, 0f);
-        scroll.vertical = false;
-
-        RectTransform headerRow = UiBuilder.CreateRect(_numberContent, "HeaderRow");
-        UiBuilder.Place(headerRow, 0f, 0f, numericHeaders.Length * cellWidth, HeaderHeight);
-
-        for (int i = 0; i < numericHeaders.Length; i++)
-        {
-            TextMeshProUGUI cell = UiBuilder.CreateText(headerRow, "Header", HeaderSize,
-                UiPalette.Text3, TextAlignmentOptions.Center);
-
-            UiBuilder.Place(cell.rectTransform, i * cellWidth, 14f, cellWidth, 36f);
-            cell.text = numericHeaders[i];
-        }
-
-        _numberContent.sizeDelta = new Vector2(numericHeaders.Length * cellWidth, HeaderHeight);
     }
 
     /// <summary>
@@ -122,6 +79,58 @@ public class StatTableView : UiWidgetBehaviour
         float contentHeight = HeaderHeight + names.Count * RowHeight;
 
         _numberContent.sizeDelta = new Vector2(_numericHeaders.Length * _cellWidth, contentHeight);
+    }
+
+    /// <summary>
+    /// 숫자 열 가로 스크롤을 맨 왼쪽으로 되돌린다
+    /// </summary>
+    public void ResetScroll()
+    {
+        _numberContent.anchoredPosition = Vector2.zero;
+    }
+
+    //생성자 본문. 베이크에서 한 번만 돈다
+    private void BuildWidget(string[] numericHeaders, float nameWidth, float cellWidth,
+        string nameHeaderText = "선수")
+    {
+        _numericHeaders = numericHeaders;
+        _nameWidth = nameWidth;
+        _cellWidth = cellWidth;
+
+        _nameColumn = UiBuilder.CreateRect(Root, "NameColumn");
+        _nameColumn.anchorMin = new Vector2(0f, 0f);
+        _nameColumn.anchorMax = new Vector2(0f, 1f);
+        _nameColumn.pivot = new Vector2(0f, 1f);
+        _nameColumn.offsetMin = new Vector2(0f, 0f);
+        _nameColumn.offsetMax = new Vector2(nameWidth, 0f);
+
+        TextMeshProUGUI nameHeader = UiBuilder.CreateText(_nameColumn, "NameHeader", HeaderSize, UiPalette.Text3);
+        UiBuilder.Place(nameHeader.rectTransform, 20f, 14f, nameWidth - 24f, 36f);
+        nameHeader.text = nameHeaderText;
+
+        ScrollRect scroll = UiBuilder.CreateTableScroll(Root, "NumberScroll", out _numberContent);
+        RectTransform scrollRect = scroll.GetComponent<RectTransform>();
+
+        scrollRect.anchorMin = new Vector2(0f, 0f);
+        scrollRect.anchorMax = new Vector2(1f, 1f);
+        scrollRect.pivot = new Vector2(0f, 1f);
+        scrollRect.offsetMin = new Vector2(nameWidth, 0f);
+        scrollRect.offsetMax = new Vector2(0f, 0f);
+        scroll.vertical = false;
+
+        RectTransform headerRow = UiBuilder.CreateRect(_numberContent, "HeaderRow");
+        UiBuilder.Place(headerRow, 0f, 0f, numericHeaders.Length * cellWidth, HeaderHeight);
+
+        for (int i = 0; i < numericHeaders.Length; i++)
+        {
+            TextMeshProUGUI cell = UiBuilder.CreateText(headerRow, "Header", HeaderSize,
+                UiPalette.Text3, TextAlignmentOptions.Center);
+
+            UiBuilder.Place(cell.rectTransform, i * cellWidth, 14f, cellWidth, 36f);
+            cell.text = numericHeaders[i];
+        }
+
+        _numberContent.sizeDelta = new Vector2(numericHeaders.Length * cellWidth, HeaderHeight);
     }
 
     //부족한 행을 만들어 둔다 (행 수는 경기마다 바뀐다)

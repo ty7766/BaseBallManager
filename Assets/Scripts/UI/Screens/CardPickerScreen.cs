@@ -13,17 +13,16 @@ public class CardPickerScreen : UiScreenBehaviour
     //제목 아래 오른쪽 필터 버튼 줄
     private const float FilterRowTop = 104f;
 
-    private Action _onCancel;
-
     [SerializeField] private TextMeshProUGUI _titleText;
     [SerializeField] private TextMeshProUGUI _selectionText;
     [SerializeField] private CardFilterButtonView _filterButton;
     [SerializeField] private CardGridView _grid;
     [SerializeField] private Button _confirmButton;
 
-    private List<int> _selectedIds = new List<int>(4);
-    private List<int> _candidateIds = new List<int>(64);
+    private readonly List<int> _selectedIds = new List<int>(4);
+    private readonly List<int> _candidateIds = new List<int>(64);
 
+    private Action _onCancel;
     private Func<CardDisplayInfo, bool> _canSelect;
     private Action<List<int>> _onConfirm;
     private int _requiredCount = 1;
@@ -37,7 +36,7 @@ public class CardPickerScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 선택 모달을 연다. canSelect가 false인 카드는 흐리게 그리고 고를 수 없다
+    /// 선택 모달을 연다. canSelect가 false인 카드는 목록에서 뺀다
     /// </summary>
     public void Open(string title, int requiredCount,
         Func<CardDisplayInfo, bool> canSelect, Action<List<int>> onConfirm)
@@ -147,6 +146,7 @@ public class CardPickerScreen : UiScreenBehaviour
         _confirmButton.interactable = _selectedIds.Count == _requiredCount;
     }
 
+    //1장 고르기는 누르는 즉시 확정, 여러 장은 넣고 빼며 필요 장수까지 모은다
     private void OnCardClicked(int instanceId)
     {
         if (_requiredCount == 1)
@@ -168,6 +168,7 @@ public class CardPickerScreen : UiScreenBehaviour
         _confirmButton.interactable = _selectedIds.Count == _requiredCount;
     }
 
+    //확정 버튼. 필요 장수를 다 골랐을 때만
     private void OnConfirmClicked()
     {
         if (_selectedIds.Count != _requiredCount)
@@ -176,6 +177,7 @@ public class CardPickerScreen : UiScreenBehaviour
         Confirm();
     }
 
+    //고른 목록을 사본으로 넘긴다. 콜백은 한 번만 부르도록 먼저 비운다
     private void Confirm()
     {
         Action<List<int>> callback = _onConfirm;
@@ -184,6 +186,7 @@ public class CardPickerScreen : UiScreenBehaviour
         callback?.Invoke(new List<int>(_selectedIds));
     }
 
+    //취소. 고르던 콜백은 버린다
     private void OnCancelClicked()
     {
         _onConfirm = null;

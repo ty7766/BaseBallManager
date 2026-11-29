@@ -18,6 +18,10 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     protected const float WorkTop = 120f;
     protected const float WorkHeight = 340f * CardView.BaseHeight / CardView.BaseWidth;
 
+    //재료로 쓸 수 없는 카드 위에 덮는 사유
+    private const string LockedReason = "잠금";
+    private const string LineUpReason = "라인업";
+
     //아래 카드 목록 — 머리 줄(왼쪽 이름 · 오른쪽 필터) 아래로
     private const float ListRowTop = WorkTop + WorkHeight + 24f;
     private const float GridTop = ListRowTop + CardFilterButtonView.ButtonHeight + 36f;
@@ -372,6 +376,18 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         return UiPalette.WithAlpha(UiPalette.Text1, EmptySlotLineAlpha);
     }
 
+    /// <summary>
+    /// 잠금 · 라인업 카드는 재료로 쓸 수 없다 (조합 · 분해). 쓸 수 있으면 null
+    /// </summary>
+    protected static string GetUnusableReason(CardDisplayInfo info)
+    {
+        if (info.IsLocked)
+            return LockedReason;
+
+        return LineUpManager.Instance != null && LineUpManager.Instance.IsCardAssigned(info.InstanceId) ? LineUpReason : null;
+    }
+
+    //연출이 끝날 때까지 입력 막이를 켜 둔다
     private IEnumerator RunSequence(IEnumerator sequence)
     {
         _inputBlocker.gameObject.SetActive(true);
@@ -382,6 +398,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         _inputBlocker.gameObject.SetActive(false);
     }
 
+    //아래 버튼. 화면 끝 쪽은 여백, 가운데 쪽은 좁게 띄운다
     private void PlaceBottomButton(Button button, float anchorLeft, float anchorRight)
     {
         RectTransform rect = button.GetComponent<RectTransform>();
@@ -414,24 +431,28 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         WireWork();
     }
 
+    //필터를 적용하면 목록을 다시 깐다 (재료 목록일 때는 필터가 숨어 있다)
     private void OnFilterChanged()
     {
         if (ShowsFilter)
             RefreshList();
     }
 
+    //연출 중이 아닐 때만 목록 카드 누름을 화면에 넘긴다
     private void OnGridClicked(int instanceId)
     {
         if (!IsPlaying)
             OnListCardClicked(instanceId);
     }
 
+    //실행 버튼
     private void OnActionButtonClicked()
     {
         if (!IsPlaying && HasWork)
             OnActionClicked();
     }
 
+    //로비로
     private void OnLobbyClicked()
     {
         _onBack?.Invoke();

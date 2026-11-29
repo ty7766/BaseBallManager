@@ -1,5 +1,8 @@
 ﻿using UnityEngine;
 
+/// <summary>
+/// 플레이어 팀, 해금 티어, 튜토리얼, 교체 방식 같은 진행 정보를 들고 있는다
+/// </summary>
 public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
 {
     public string PlayerTeamName { get; private set; }
@@ -85,9 +88,6 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
     public bool Restore(string teamName, LeagueTier highestUnlockedTier, bool tutorialCompleted,
         SubstitutionMode substitutionMode)
     {
-        if (!SetPlayerTeam(teamName))
-            return false;
-
         if (!LeagueTierTable.IsValidTier(highestUnlockedTier))
         {
             Debug.LogError($"[PlayerDataManager] : 알 수 없는 리그 티어입니다 ({(int)highestUnlockedTier})");
@@ -99,6 +99,9 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
             Debug.LogError($"[PlayerDataManager] : 알 수 없는 교체 방식입니다 ({(int)substitutionMode})");
             return false;
         }
+
+        if (!SetPlayerTeam(teamName))
+            return false;
 
         HighestUnlockedTier = highestUnlockedTier;
         TutorialCompleted = tutorialCompleted;

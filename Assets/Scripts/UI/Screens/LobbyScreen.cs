@@ -172,6 +172,7 @@ public class LobbyScreen : UiScreenBehaviour
         return RowBottom(topRow) + RowHeights[topRow];
     }
 
+    //메뉴 칸 번호에 맞는 동작을 부른다 (0 = 리그 입장)
     private void OnMenuClicked(int index)
     {
         if (_menuActions == null || index < 0 || index >= _menuActions.Length)

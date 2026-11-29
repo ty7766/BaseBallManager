@@ -12,16 +12,17 @@ public class PostSeasonScreen : UiScreenBehaviour
     private const float RowHeight = 140f;
     private const float RowGap = 12f;
 
-    private Action _onBack;
-    private Action<string, bool> _onNotify;
-
     [SerializeField] private TextMeshProUGUI _stateText;
     [SerializeField] private TextMeshProUGUI _championText;
     [SerializeField] private TextMeshProUGUI[] _seriesTexts = new TextMeshProUGUI[MaxSeriesRows];
     [SerializeField] private Image[] _seriesBackgrounds = new Image[MaxSeriesRows];
     [SerializeField] private Button _nextGameButton;
     [SerializeField] private Button _claimButton;
-    private bool _championEffectPlayed;
+
+    private Action _onBack;
+    private Action<string, bool> _onNotify;
+    //우승 연출을 이미 튼 포스트시즌. 다음 시즌의 포스트시즌은 다른 객체라 다시 튼다
+    private PostSeasonRunner _celebratedPostSeason;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -155,6 +156,7 @@ public class PostSeasonScreen : UiScreenBehaviour
         Refresh();
     }
 
+    //다음 경기 1개를 돌리고 결과를 알린 뒤 저장한다
     private void SimulateNextGame()
     {
         if (LeagueManager.Instance == null)
@@ -177,6 +179,7 @@ public class PostSeasonScreen : UiScreenBehaviour
         Refresh();
     }
 
+    //포스트시즌 보상 받기
     private void ClaimRewards()
     {
         if (LeagueManager.Instance == null)
@@ -197,24 +200,24 @@ public class PostSeasonScreen : UiScreenBehaviour
         Refresh();
     }
 
+    //라운드 · 두 팀 · 승수 · 선승 수 · 승자 · 우리 팀 표시를 한 줄로
     private static string BuildSeriesText(PostSeasonSeries series, string playerTeamName)
     {
         string lower = string.IsNullOrEmpty(series.LowerSeedTeamName) ? "미정" : series.LowerSeedTeamName;
         string marker = IsPlayerSeries(series, playerTeamName) ? "  ◀ 우리 팀" : string.Empty;
         string winner = series.IsFinished ? $"   승 {series.WinnerTeamName}" : string.Empty;
+        string score = $"{series.HigherSeedWins} - {series.LowerSeedWins}";
 
-        return $"{GetRoundName(series.Round)}   {series.HigherSeedTeamName} " +
-               $"{series.HigherSeedWins} - {series.LowerSeedWins} {lower}" +
-               $"   ({series.WinsToClinch}선승){winner}{marker}";
+        return $"{GetRoundName(series.Round)}   {series.HigherSeedTeamName} {score} {lower}   ({series.WinsToClinch}선승){winner}{marker}";
     }
 
     //우승이 확정된 뒤 한 번만 터진다
     private void PlayChampionEffectOnce(PostSeasonRunner postSeason, string playerTeamName)
     {
-        if (_championEffectPlayed || !postSeason.IsFinished || string.IsNullOrEmpty(postSeason.ChampionTeamName))
+        if (_celebratedPostSeason == postSeason || !postSeason.IsFinished || string.IsNullOrEmpty(postSeason.ChampionTeamName))
             return;
 
-        _championEffectPlayed = true;
+        _celebratedPostSeason = postSeason;
 
         UiEffects.Pop(_championText.transform, 0.6f, 0.4f);
 
@@ -234,6 +237,7 @@ public class PostSeasonScreen : UiScreenBehaviour
         return series.HigherSeedTeamName == playerTeamName || series.LowerSeedTeamName == playerTeamName;
     }
 
+    //라운드 이름
     private static string GetRoundName(PostSeasonRound round)
     {
         return round switch
@@ -246,6 +250,7 @@ public class PostSeasonScreen : UiScreenBehaviour
         };
     }
 
+    //로비로
     private void OnBackClicked()
     {
         _onBack?.Invoke();

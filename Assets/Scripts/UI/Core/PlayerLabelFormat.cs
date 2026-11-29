@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// 선수 표기 공용 서식. 연도는 두 자리, 이름은 `이름 '연도` 꼴이다 (명세 1-1 · 6-4)
 /// </summary>
 public static class PlayerLabelFormat

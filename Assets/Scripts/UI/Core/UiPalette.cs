@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>
 /// 경기_UI_명세 6-2 색 토큰. 화면 코드는 색 리터럴을 쓰지 않고 여기만 참조한다
@@ -94,10 +95,6 @@ public static class UiPalette
     //불투명 칸 바탕에 깔 아주 짙은 팀 색의 밝기 (HSV 의 V)
     private const float TeamDeepValue = 0.16f;
 
-    private static readonly string[] TeamOrder =
-    {
-        "기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키움", "롯데"
-    };
 
     /// <summary>
     /// 팀 고유색. 모르는 팀명이면 패널색을 돌려준다
@@ -142,7 +139,7 @@ public static class UiPalette
     /// </summary>
     public static Color GetTeamColorDeep(string teamName)
     {
-        Color.RGBToHSV(GetTeamColorOnDark(teamName), out float hue, out float saturation, out float value);
+        Color.RGBToHSV(GetTeamColorOnDark(teamName), out float hue, out float saturation, out _);
 
         return Color.HSVToRGB(hue, saturation, TeamDeepValue);
     }
@@ -166,21 +163,25 @@ public static class UiPalette
         return new Color(color.r, color.g, color.b, alpha);
     }
 
-    //명세의 16진 토큰을 그대로 옮겨 적기 위한 변환
+    /// <summary>
+    /// "#RRGGBB" 16진 토큰을 색으로. 명세 · 디자인 팔레트 값을 그대로 옮겨 적을 때 쓴다 (읽지 못하면 흰색)
+    /// </summary>
+    public static Color Hex(string html)
+    {
+        return ColorUtility.TryParseHtmlString(html, out Color parsed) ? parsed : Color.white;
+    }
+
     //팀 순서표에서의 자리. 없으면 -1
     private static int IndexOfTeam(string teamName)
     {
-        for (int i = 0; i < TeamOrder.Length; i++)
+        IReadOnlyList<string> teams = LeagueTeams.Names;
+
+        for (int i = 0; i < teams.Count; i++)
         {
-            if (TeamOrder[i] == teamName)
+            if (teams[i] == teamName)
                 return i;
         }
 
         return -1;
-    }
-
-    private static Color Hex(string html)
-    {
-        return ColorUtility.TryParseHtmlString(html, out Color parsed) ? parsed : Color.white;
     }
 }

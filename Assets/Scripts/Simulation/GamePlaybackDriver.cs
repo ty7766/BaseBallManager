@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -152,8 +153,10 @@ public class GamePlaybackDriver : MonoBehaviour
     //이번 타석에서 새로 생긴 로그를 화면 순서대로 내보낸다
     private void PublishLastStep()
     {
-        foreach (SimulationStealLog stealLog in Session.LastStepStealLogs)
-            StealLogAdded?.Invoke(stealLog);
+        IReadOnlyList<SimulationStealLog> stealLogs = Session.LastStepStealLogs;
+
+        for (int i = 0; i < stealLogs.Count; i++)
+            StealLogAdded?.Invoke(stealLogs[i]);
 
         if (Session.LastStepBatterLog != null)
             BatterLogAdded?.Invoke(Session.LastStepBatterLog);

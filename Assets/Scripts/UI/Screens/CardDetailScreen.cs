@@ -12,12 +12,11 @@ public class CardDetailScreen : UiScreenBehaviour
     private const string HintFront = "카드를 누르면 뒷면 · 왼쪽 아래 자물쇠로 잠금";
     private const string HintBack = "다시 누르면 앞면으로 돌아갑니다";
 
-    private Action _onClose;
-    private Action<string, bool> _onNotify;
-
     [SerializeField] private CardView _cardView;
     [SerializeField] private TextMeshProUGUI _hintText;
 
+    private Action _onClose;
+    private Action<string, bool> _onNotify;
     private int _instanceId = InventoryManager.InvalidInstanceId;
     private bool _showBack;
 
@@ -42,6 +41,7 @@ public class CardDetailScreen : UiScreenBehaviour
         _showBack = false;
 
         _cardView.SetFlipped(false);
+        _hintText.text = HintFront;
         _cardView.SetCard(info);
         _cardView.PlayAppear();
     }
@@ -83,6 +83,7 @@ public class CardDetailScreen : UiScreenBehaviour
         closeRect.offsetMax = new Vector2(-40f, 140f);
     }
 
+    //카드를 누르면 뒤집고 안내 문구를 바꾼다
     private void Flip()
     {
         _showBack = !_showBack;
@@ -90,6 +91,7 @@ public class CardDetailScreen : UiScreenBehaviour
         _hintText.text = _showBack ? HintBack : HintFront;
     }
 
+    //자물쇠. 잠금을 뒤집어 저장하고 결과를 알린다
     private void ToggleLock()
     {
         if (!CardDisplayInfo.TryCreate(_instanceId, out CardDisplayInfo info))
@@ -107,6 +109,7 @@ public class CardDetailScreen : UiScreenBehaviour
         _onNotify?.Invoke(nextLocked ? "카드를 잠갔습니다" : "잠금을 풀었습니다", true);
     }
 
+    //닫기 · 뒤로
     private void OnCloseClicked()
     {
         _onClose?.Invoke();

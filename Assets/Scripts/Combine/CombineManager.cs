@@ -40,9 +40,9 @@ public class CombineManager : SingletonBehaviour<CombineManager>
         float star4 = 0f;
         float star5 = 0f;
 
-        foreach (int instanceId in materialInstanceIds)
+        for (int i = 0; i < materialInstanceIds.Count; i++)
         {
-            CardInstance card = InventoryManager.Instance.GetCard(instanceId);
+            CardInstance card = InventoryManager.Instance.GetCard(materialInstanceIds[i]);
             CardMasterData masterData = card == null ? null : CardDataManager.Instance.GetCardMasterData(card.CardId);
 
             if (masterData == null || masterData.CardType != CardType.Normal)

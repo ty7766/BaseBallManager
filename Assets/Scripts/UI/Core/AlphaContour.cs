@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -144,6 +144,7 @@ public static class AlphaContour
             }
         }
 
+        //덧댄 격자 좌표의 알파. 덧댄 가장자리는 0
         private float Sample(int paddedX, int paddedY)
         {
             int x = paddedX - 1;
@@ -185,6 +186,7 @@ public static class AlphaContour
             return Mathf.Abs(span) < 1e-5f ? 0.5f : Mathf.Clamp01((_threshold - from) / span);
         }
 
+        //경계 조각 하나 (from 변 → to 변)
         private void AddSegment(int from, int to)
         {
             _next[from] = to;

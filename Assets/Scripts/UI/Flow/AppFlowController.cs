@@ -37,8 +37,32 @@ public class AppFlowController : MonoBehaviour
     private CardDetailScreen _cardDetailScreen;
 
     private GameSession _session;
-    private LeagueGame _currentGame;
-    private bool _hasCurrentGame;
+    //경기 전 화면에 띄운 경기. 경기가 끝나면 비운다
+    private LeagueGame? _currentGame;
+
+    //매 프레임 UI 연출 · 토스트 시간을 흘리고 뒤로가기 키를 받는다
+    private void Update()
+    {
+        float deltaSeconds = Time.unscaledDeltaTime;
+
+        UiAnimator.Tick(deltaSeconds);
+        _toast?.Tick(deltaSeconds);
+
+        if (WasBackKeyPressed())
+            GoBack();
+    }
+
+    //드라이버 이벤트 구독을 푼다
+    private void OnDestroy()
+    {
+        if (_driver == null)
+            return;
+
+        _driver.BatterLogAdded -= OnBatterLogAdded;
+        _driver.StealLogAdded -= OnStealLogAdded;
+        _driver.Paused -= OnPlaybackPaused;
+        _driver.Finished -= OnPlaybackFinished;
+    }
 
     /// <summary>
     /// 캔버스와 진행 드라이버를 받아 모든 화면을 조립하고 타이틀을 띄운다
@@ -69,17 +93,6 @@ public class AppFlowController : MonoBehaviour
         _driver.Finished += OnPlaybackFinished;
 
         ShowTitle();
-    }
-
-    private void Update()
-    {
-        float deltaSeconds = Time.unscaledDeltaTime;
-
-        UiAnimator.Tick(deltaSeconds);
-        _toast?.Tick(deltaSeconds);
-
-        if (WasBackKeyPressed())
-            GoBack();
     }
 
     //안드로이드 뒤로가기 키와 iOS 의 ESC 는 새 입력 시스템에서 escapeKey 로 들어온다
@@ -120,17 +133,6 @@ public class AppFlowController : MonoBehaviour
         }
 
         ShowLobby();
-    }
-
-    private void OnDestroy()
-    {
-        if (_driver == null)
-            return;
-
-        _driver.BatterLogAdded -= OnBatterLogAdded;
-        _driver.StealLogAdded -= OnStealLogAdded;
-        _driver.Paused -= OnPlaybackPaused;
-        _driver.Finished -= OnPlaybackFinished;
     }
 
     //화면 프리팹을 깔고 콜백을 꽂는다. 프리팹이 없으면 코드로 조립된다
@@ -177,12 +179,12 @@ public class AppFlowController : MonoBehaviour
             OnClaimSeasonRewards, ShowLobby, () => ShowScreen(_postSeasonScreen));
         _preGameScreen.Initialize(OnPreGameStart);
         _liveGameScreen.Initialize(OnPauseRequested);
-        _pauseScreen.Initialize(OnSubstitutionApplied, OnSubstitutionSkipped);
-        _postGameScreen.Initialize(OnReturnToLeague);
+        _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
+        _postGameScreen.Initialize(ShowLeague);
         _postSeasonScreen.Initialize(ShowLobby, ShowToast);
 
         _inventoryScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
-        _gachaScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
+        _gachaScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast, covered => _backdrop.SetVisible(!covered));
         _lineUpScreen.Initialize(ShowLobby, OpenCardPicker, ShowToast, OpenCardDetail);
         _enhanceScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _trainScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
@@ -194,6 +196,7 @@ public class AppFlowController : MonoBehaviour
         _cardDetailScreen.Initialize(CloseCardDetail, ShowToast);
     }
 
+    //타이틀. 저장이 있으면 이어하기를 켠다
     private void ShowTitle()
     {
         bool hasSave = GameFlowManager.Instance != null && GameFlowManager.Instance.HasSave();
@@ -206,6 +209,7 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_titleScreen);
     }
 
+    //새 게임 → 팀 선택
     private void OnNewGameRequested()
     {
         if (GameFlowManager.Instance == null)
@@ -215,6 +219,7 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_teamSelectScreen);
     }
 
+    //이어하기. 플레이어 · 리그 · 포스트시즌 저장을 불러오고 로비로
     private void OnContinueRequested()
     {
         if (GameFlowManager.Instance == null || !GameFlowManager.Instance.ContinueGame())
@@ -241,6 +246,7 @@ public class AppFlowController : MonoBehaviour
         ShowLobby();
     }
 
+    //팀 확정. 새 게임을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
     private void OnTeamConfirmed(string teamName)
     {
         if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName))
@@ -256,14 +262,17 @@ public class AppFlowController : MonoBehaviour
         ShowLobby();
     }
 
-    //로비로 올 때마다 자동 저장하고, 로비에는 카드가 없으므로 올려 둔 선수 사진을 한꺼번에 내린다
+    //로비로 올 때마다 자동 저장하고 올려 둔 선수 사진을 내린 뒤, 카드 화면 첫 페이지에 쓸 그림 · 글자를 미리 준비한다
     private void ShowLobby()
     {
         AutoSave();
         _router.Show(_lobbyScreen);
         PlayerPhotoProvider.UnloadAll();
+        CardScreenPreloader.Preload();
+        CardTextWarmer.WarmOnce(this);
     }
 
+    //로비 메뉴에서 여는 화면
     private void ShowScreen(UiScreenBehaviour screen)
     {
         _router.Show(screen);
@@ -291,6 +300,7 @@ public class AppFlowController : MonoBehaviour
             GameFlowManager.Instance.AutoSave();
     }
 
+    //리그 입장. 진행 중인 시즌이 없으면 최고 해금 티어로 새로 연다
     private void EnterLeague()
     {
         if (LeagueManager.Instance == null || PlayerDataManager.Instance == null)
@@ -316,11 +326,11 @@ public class AppFlowController : MonoBehaviour
             return;
         }
 
-        GameFlowManager.Instance.AutoSave();
-
+        AutoSave();
         ShowLeague();
     }
 
+    //리그 화면을 지금 시즌 상태로 채워 띄운다
     private void ShowLeague()
     {
         LeagueManager league = LeagueManager.Instance;
@@ -335,6 +345,7 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_leagueScreen);
     }
 
+    //다음 경기 → 경기 전 화면
     private void OnStartGameRequested()
     {
         LeagueManager league = LeagueManager.Instance;
@@ -350,15 +361,15 @@ public class AppFlowController : MonoBehaviour
             return;
         }
 
-        _currentGame = league.NextPlayerGame.Value;
-        _hasCurrentGame = true;
+        _currentGame = league.NextPlayerGame;
 
-        _preGameScreen.SetGame(league.CurrentSeason, _currentGame, context,
+        _preGameScreen.SetGame(league.CurrentSeason, _currentGame.Value, context,
             PlayerDataManager.Instance.PlayerTeamName);
 
         _router.Show(_preGameScreen);
     }
 
+    //교체 모드 수동 ↔ 자동
     private void OnToggleSubstitutionMode()
     {
         if (PlayerDataManager.Instance == null)
@@ -399,13 +410,16 @@ public class AppFlowController : MonoBehaviour
 
         LeagueManager.Instance.DeleteSavedLeague();
 
-        ShowToast("다음 리그를 시작할 수 있습니다", true);
+        if (result == null)
+            ShowToast("다음 리그를 시작할 수 있습니다", true);
+
         ShowLobby();
     }
 
+    //경기 전 화면의 시작. 경기를 만들고 중계를 돌린다
     private void OnPreGameStart()
     {
-        if (LeagueManager.Instance == null || !_hasCurrentGame)
+        if (LeagueManager.Instance == null || !_currentGame.HasValue)
             return;
 
         _session = LeagueManager.Instance.BeginPlayerGame();
@@ -416,7 +430,9 @@ public class AppFlowController : MonoBehaviour
             return;
         }
 
-        _liveGameScreen.BeginGame(_session, _currentGame.AwayTeamName, _currentGame.HomeTeamName,
+        LeagueGame game = _currentGame.Value;
+
+        _liveGameScreen.BeginGame(_session, game.AwayTeamName, game.HomeTeamName,
             _session.Context.IsPlayerHome);
         _liveGameScreen.SetPauseState(IsManualMode(), false);
 
@@ -425,40 +441,41 @@ public class AppFlowController : MonoBehaviour
         _driver.Play(_session);
     }
 
+    //타석이 끝날 때마다 중계 줄과 전광판을 갱신한다
     private void OnBatterLogAdded(SimulationBatterLog log)
     {
         _liveGameScreen.AppendBatterLog(log);
         _liveGameScreen.Refresh();
     }
 
+    //도루 로그는 타석 로그보다 먼저 들어온다
     private void OnStealLogAdded(SimulationStealLog log)
     {
         _liveGameScreen.AppendStealLog(log);
     }
 
+    //일시정지를 요청한다. 실제로 멈추면 OnPlaybackPaused 가 온다
     private void OnPauseRequested()
     {
         if (_driver.RequestPause())
             _liveGameScreen.SetPauseState(IsManualMode(), true);
     }
 
+    //멈췄을 때 교체 화면을 덮어 띄운다
     private void OnPlaybackPaused()
     {
         _pauseScreen.Open(_session, _interruptController, _session.Context.IsPlayerHome);
         _router.ShowOverlay(_pauseScreen);
     }
 
+    //교체 예약 후 재개
     private void OnSubstitutionApplied()
     {
         ClosePauseScreen();
         ShowToast("교체를 예약했습니다", true);
     }
 
-    private void OnSubstitutionSkipped()
-    {
-        ClosePauseScreen();
-    }
-
+    //교체 화면을 닫고 경기를 이어 간다
     private void ClosePauseScreen()
     {
         _router.HideOverlay(_pauseScreen);
@@ -466,9 +483,10 @@ public class AppFlowController : MonoBehaviour
         _liveGameScreen.SetPauseState(IsManualMode(), false);
     }
 
+    //경기 끝. 결과를 리그에 반영 · 저장하고 경기 후 화면으로
     private void OnPlaybackFinished()
     {
-        if (_session == null || LeagueManager.Instance == null)
+        if (_session == null || !_currentGame.HasValue || LeagueManager.Instance == null)
             return;
 
         GameResult result = _session.BuildResult();
@@ -480,7 +498,9 @@ public class AppFlowController : MonoBehaviour
 
         BoxScore boxScore = BoxScoreBuilder.Build(result.BatterLogs, result.StealLogs);
 
-        _postGameScreen.SetResult(boxScore, _currentGame.AwayTeamName, _currentGame.HomeTeamName,
+        LeagueGame game = _currentGame.Value;
+
+        _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName,
             _session.Context.IsPlayerHome);
 
         _router.Show(_postGameScreen);
@@ -489,11 +509,7 @@ public class AppFlowController : MonoBehaviour
         GameFlowManager.Instance.SaveGame();
 
         _session = null;
-    }
-
-    private void OnReturnToLeague()
-    {
-        ShowLeague();
+        _currentGame = null;
     }
 
     //카드 선택 모달. 선택이 끝나면 모달을 닫고 콜백을 넘긴다
@@ -509,19 +525,20 @@ public class AppFlowController : MonoBehaviour
         _router.ShowOverlay(_cardPickerScreen);
     }
 
+    //카드 선택 모달을 닫는다
     private void CloseCardPicker()
     {
         _router.HideOverlay(_cardPickerScreen);
     }
 
+    //카드 상세를 덮어 띄운다
     private void OpenCardDetail(int instanceId)
     {
         _cardDetailScreen.Open(instanceId);
         _router.ShowOverlay(_cardDetailScreen);
     }
 
-    //상세 보기에서 잠금을 바꿨을 수 있으니 아래에 깔린 인벤토리는 다시 그린다.
-    //사진은 내리지 않는다 — 아래 화면 카드가 같은 썸네일을 쓰고 있어 내리면 사라진다 (로비로 갈 때 내린다)
+    //상세에서 잠금을 바꿨을 수 있어 아래 화면을 다시 그린다. 사진은 아래 카드가 같이 쓰고 있어 로비로 갈 때 내린다
     private void CloseCardDetail()
     {
         _router.HideOverlay(_cardDetailScreen);
@@ -533,11 +550,13 @@ public class AppFlowController : MonoBehaviour
             workScreen.Refresh();
     }
 
+    //화면 아래 알림
     private void ShowToast(string message, bool success)
     {
         _toast?.Show(message, success);
     }
 
+    //교체 모드가 수동인지. 수동일 때만 일시정지 버튼을 쓴다
     private static bool IsManualMode()
     {
         return PlayerDataManager.Instance != null

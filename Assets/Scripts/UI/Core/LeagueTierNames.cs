@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// 티어 enum을 화면 표기로 바꾼다 (Basic1 → 베이직 1)
 /// </summary>
 public static class LeagueTierNames

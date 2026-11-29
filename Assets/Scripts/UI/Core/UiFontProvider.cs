@@ -3,12 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// 본문(Pretendard) · 카드(이사만루) TMP 폰트 자산을 불러 캐시한다.
-/// 본문 자산이 없을 때만 OS 폰트에서 동적으로 뽑는다
+/// 두 자산 모두 게임에 들어 있다. 없으면 기본 폰트로 떨어진다
 /// </summary>
 public static class UiFontProvider
 {
     /// <summary>
-    /// 에디터에서 구워 둔 폰트 자산의 Resources 경로. 있으면 이것을 먼저 쓴다
+    /// 에디터에서 구워 둔 본문 폰트 자산의 Resources 경로
     /// </summary>
     public const string AssetResourcePath = "UI/Fonts/UiKoreanFont";
 
@@ -19,11 +19,6 @@ public static class UiFontProvider
 
     //리치 텍스트 <font> 태그에서 카드 폰트를 가리키는 이름
     private const string CardFontTagName = "CardFont";
-
-    private static readonly string[] CandidateFamilies =
-    {
-        "Pretendard", "Malgun Gothic", "맑은 고딕", "Gulim", "Batang", "Dotum"
-    };
 
     private static TMP_FontAsset _korean;
     private static bool _resolved;
@@ -36,7 +31,7 @@ public static class UiFontProvider
     }
 
     /// <summary>
-    /// 한글 본문용 폰트. 만들지 못하면 TMP 기본 폰트로 떨어진다(한글이 사각형으로 보인다)
+    /// 한글 본문용 폰트. 자산이 없으면 TMP 기본 폰트로 떨어진다(한글이 사각형으로 보인다)
     /// </summary>
     public static TMP_FontAsset Korean
     {
@@ -76,7 +71,7 @@ public static class UiFontProvider
     //카드 폰트 태그일 때만 응답하고 나머지는 TMP 기본 탐색에 맡긴다
     private static TMP_FontAsset ResolveFontTag(int hashCode, string fontName) => fontName == CardFontTagName ? Card : null;
 
-    //구워 둔 자산을 먼저 찾고, 없으면 OS 폰트 패밀리를 차례로 시도한다
+    //구워 둔 본문 자산을 불러온다. 게임에 들어 있어야 하는 자산이라 없으면 오류로 남긴다
     private static void Resolve()
     {
         _resolved = true;
@@ -85,21 +80,8 @@ public static class UiFontProvider
         if (_korean != null)
             return;
 
-        foreach (string family in CandidateFamilies)
-        {
-            TMP_FontAsset created = TMP_FontAsset.CreateFontAsset(family, "Regular", 48);
-
-            if (created == null)
-                continue;
-
-            _korean = created;
-
-            Debug.Log($"[UiFontProvider]: '{family}' 폰트로 UI 글자를 그립니다");
-            return;
-        }
-
         _korean = TMP_Settings.defaultFontAsset;
 
-        Debug.LogWarning("[UiFontProvider]: 한글 폰트를 찾지 못해 TMP 기본 폰트를 씁니다 (한글이 깨질 수 있습니다)");
+        Debug.LogError($"[UiFontProvider]: '{AssetResourcePath}' 폰트 자산이 없어 TMP 기본 폰트를 씁니다 (한글이 깨집니다)");
     }
 }

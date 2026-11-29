@@ -95,11 +95,13 @@ public class EnhanceCardTileView
     /// </summary>
     public void SetCard(CurrencyType enhanceCardType, int owned, int cardsPerLevel)
     {
-        Color rarityColor = GetRarityColor(enhanceCardType);
+        bool known = TryGetCardKind(enhanceCardType, out CardType cardType, out CardGrade cardGrade);
+        Color rarityColor = known ? CardStyle.GetRarityColor(cardType, cardGrade) : UiPalette.LineBorder;
+        string rarityLabel = known ? CardStyle.GetRarityLabel(cardType, cardGrade) : string.Empty;
 
-        _icon.sprite = UiSprites.Get(GetIconPath(enhanceCardType));
+        _icon.sprite = UiSprites.Get(CurrencyIcons.GetPath(enhanceCardType));
         _frame.color = UiPalette.WithAlpha(rarityColor, 0.9f);
-        _nameText.text = $"{GetGradeLabel(enhanceCardType)} 강화 카드";
+        _nameText.text = $"{rarityLabel} 강화 카드";
         _ownedText.text = $"보유 {owned}장";
         _ruleText.text = $"{cardsPerLevel}장 = +1";
     }
@@ -124,6 +126,7 @@ public class EnhanceCardTileView
         _sets = sets;
     }
 
+    //타일 폭 가운데 정렬 글자 한 줄. 누름은 타일이 받는다
     private TextMeshProUGUI CreateCenteredText(Transform parent, string name, float fontSize, Color color,
         float top, float height)
     {
@@ -155,52 +158,31 @@ public class EnhanceCardTileView
         return disc.gameObject;
     }
 
+    //타일을 누르면 한 묶음 더
     private void OnAddClicked()
     {
         _onAdd?.Invoke();
     }
 
+    //− 버튼
     private void OnRemoveClicked()
     {
         _onRemove?.Invoke();
     }
 
-    private static string GetIconPath(CurrencyType type)
+    //전용 카드가 강화하는 카드의 종류 · 등급. 전용 카드가 아니면 false
+    private static bool TryGetCardKind(CurrencyType type, out CardType cardType, out CardGrade cardGrade)
     {
-        return type switch
+        (cardType, cardGrade) = type switch
         {
-            CurrencyType.EnhanceCardStar3 => "Currency/currency_enhance_card_star3",
-            CurrencyType.EnhanceCardStar4 => "Currency/currency_enhance_card_star4",
-            CurrencyType.EnhanceCardStar5 => "Currency/currency_enhance_card_star5",
-            CurrencyType.EnhanceCardSignature => "Currency/currency_enhance_card_signature",
-            CurrencyType.EnhanceCardGoldenGlove => "Currency/currency_enhance_card_goldenglove",
-            _ => null
+            CurrencyType.EnhanceCardStar3 => (CardType.Normal, CardGrade.Star3),
+            CurrencyType.EnhanceCardStar4 => (CardType.Normal, CardGrade.Star4),
+            CurrencyType.EnhanceCardStar5 => (CardType.Normal, CardGrade.Star5),
+            CurrencyType.EnhanceCardSignature => (CardType.Signature, CardGrade.None),
+            CurrencyType.EnhanceCardGoldenGlove => (CardType.GoldenGlove, CardGrade.None),
+            _ => (CardType.None, CardGrade.None)
         };
-    }
 
-    private static string GetGradeLabel(CurrencyType type)
-    {
-        return type switch
-        {
-            CurrencyType.EnhanceCardStar3 => "3성",
-            CurrencyType.EnhanceCardStar4 => "4성",
-            CurrencyType.EnhanceCardStar5 => "5성",
-            CurrencyType.EnhanceCardSignature => "시그니쳐",
-            CurrencyType.EnhanceCardGoldenGlove => "골든글러브",
-            _ => string.Empty
-        };
-    }
-
-    private static Color GetRarityColor(CurrencyType type)
-    {
-        return type switch
-        {
-            CurrencyType.EnhanceCardStar3 => UiPalette.CardStar3,
-            CurrencyType.EnhanceCardStar4 => UiPalette.CardStar4,
-            CurrencyType.EnhanceCardStar5 => UiPalette.CardStar5,
-            CurrencyType.EnhanceCardSignature => UiPalette.CardSignature,
-            CurrencyType.EnhanceCardGoldenGlove => UiPalette.CardGoldenGlove,
-            _ => UiPalette.LineBorder
-        };
+        return cardType != CardType.None;
     }
 }

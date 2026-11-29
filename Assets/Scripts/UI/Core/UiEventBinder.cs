@@ -1,10 +1,10 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
 /// 프리팹 인스턴스의 버튼에 클릭 핸들러를 다시 거는 공용 도우미.
-/// 런타임 AddListener는 프리팹에 직렬화되지 않으므로 Awake에서 매번 걸어야 한다
+/// 런타임 AddListener는 프리팹에 직렬화되지 않으므로 인스턴스가 처음 켜질 때 걸어야 한다 (UiWidgetBehaviour)
 /// </summary>
 public static class UiEventBinder
 {

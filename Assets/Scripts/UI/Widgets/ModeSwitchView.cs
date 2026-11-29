@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
@@ -110,7 +111,7 @@ public class ModeSwitchView : UiWidgetBehaviour
     }
 
     //스위치 절반 칸. 누르는 자리이자 글자 자리
-    private Button CreateHalf(string name, string label, float anchorX, float fontSize, UnityEngine.Events.UnityAction onClick,
+    private Button CreateHalf(string name, string label, float anchorX, float fontSize, UnityAction onClick,
         out TextMeshProUGUI text)
     {
         Image hit = UiBuilder.CreateImage(Root, name, Color.clear);
@@ -135,12 +136,14 @@ public class ModeSwitchView : UiWidgetBehaviour
         return button;
     }
 
+    //수동 칸. 이미 수동이면 아무 일도 없다
     private void OnManualClicked()
     {
         if (!_isManual)
             _onToggleRequested?.Invoke();
     }
 
+    //자동 칸. 이미 자동이면 아무 일도 없다
     private void OnAutoClicked()
     {
         if (_isManual)

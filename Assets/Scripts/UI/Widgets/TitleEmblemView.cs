@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
@@ -102,7 +102,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         }
 
         if (_trail != null)
-            sequence.Insert(TrailAt, WipeTween(_trail.material, TrailDuration));
+            sequence.Insert(TrailAt, WipeReveal.Play(_trail.material, TrailDuration, Ease.OutCubic));
 
         for (int i = 0; i < _glyphs.Count; i++)
             InsertStamp(sequence, _glyphs[i], FirstGlyphAt + i * GlyphInterval, GlyphDrop, GlyphFlash);
@@ -171,6 +171,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         _burst = CreateFlipbook("Burst", BurstTexture, additive, impactCenter, new Vector2(_width * 1.35f, _width * 1.05f));
     }
 
+    //Resources/UI/Title 아래 그림. 없으면 오류를 남기고 null
     private static Texture2D LoadTexture(string name)
     {
         Texture2D texture = Resources.Load<Texture2D>(ArtRoot + name);
@@ -207,6 +208,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         return new Vector2((normalized.center.x - 0.5f) * _width, (0.5f - normalized.center.y) * _height);
     }
 
+    //배치 표의 자리에 그 층 그림을 깐다. 표나 그림이 없으면 null
     private RawImage CreateLayer(Dictionary<string, Rect> layout, string name, Material material)
     {
         if (!layout.TryGetValue(name, out Rect normalized))
@@ -250,6 +252,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         return new Stamp(image, flash, dropScale);
     }
 
+    //공 궤적이 날아가는 방향으로 드러나는 전용 머티리얼
     private Material CreateTrailWipe()
     {
         Material source = Resources.Load<Material>(WipeMaterialPath);
@@ -262,13 +265,14 @@ public class TitleEmblemView : UiWidgetBehaviour
 
         Material wipe = new Material(source);
 
-        wipe.SetVector("_Direction", TrailWipeDirection);
-        wipe.SetFloat("_Softness", TrailWipeSoftness);
+        wipe.SetVector(WipeReveal.DirectionId, TrailWipeDirection);
+        wipe.SetFloat(WipeReveal.SoftnessId, TrailWipeSoftness);
         _ownedMaterials.Add(wipe);
 
         return wipe;
     }
 
+    //충격 섬광 · 흙먼지 플립북 한 장 (매니저 글자 가운데 기준)
     private RawImage CreateFlipbook(string name, string textureName, Material material, Vector2 center, Vector2 size)
     {
         Texture2D texture = LoadTexture(textureName);
@@ -326,8 +330,8 @@ public class TitleEmblemView : UiWidgetBehaviour
             _base.rectTransform.localScale = Vector3.one * BaseStartScale;
         }
 
-        if (_trail != null && _trail.material != null)
-            _trail.material.SetFloat("_Progress", 0f);
+        if (_trail != null)
+            WipeReveal.SetProgress(_trail.material, 0f);
 
         foreach (Stamp glyph in _glyphs)
             glyph.Reset();
@@ -340,6 +344,7 @@ public class TitleEmblemView : UiWidgetBehaviour
             _sweep.anchoredPosition = new Vector2(-200f, 0f);
     }
 
+    //플립북을 첫 칸 · 투명으로
     private static void ResetFlipbook(RawImage flipbook)
     {
         if (flipbook == null)
@@ -363,6 +368,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         sequence.Insert(land + 0.02f, stamp.Flash.DOFade(0f, 0.22f).SetEase(Ease.OutQuad));
     }
 
+    //플립북을 at 에 켜서 끝 칸까지 넘긴다
     private static void InsertFlipbook(Sequence sequence, RawImage flipbook, float at, float duration, float peakAlpha)
     {
         if (flipbook == null)
@@ -372,15 +378,7 @@ public class TitleEmblemView : UiWidgetBehaviour
         sequence.Insert(at, UiFlipbook.Play(flipbook, FlipbookColumns, FlipbookRows, duration));
     }
 
-    private static Tween WipeTween(Material material, float duration)
-    {
-        if (material == null)
-            return DOTween.Sequence();
-
-        return DOTween.To(() => material.GetFloat("_Progress"), value => material.SetFloat("_Progress", value), 1f, duration)
-            .SetEase(Ease.OutCubic);
-    }
-
+    //빛줄기가 엠블럼 왼쪽 밖에서 오른쪽 밖까지 한 번 훑는다
     private Tween SweepTween()
     {
         float start = -200f;
@@ -389,6 +387,7 @@ public class TitleEmblemView : UiWidgetBehaviour
             .SetEase(Ease.InOutSine);
     }
 
+    //색은 그대로 두고 투명도만
     private static void SetAlpha(Graphic graphic, float alpha)
     {
         Color color = graphic.color;

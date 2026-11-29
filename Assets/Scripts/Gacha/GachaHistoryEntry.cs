@@ -9,15 +9,15 @@ public readonly struct GachaHistoryEntry
     public GachaType GachaType { get; }
     public long RolledAtUtcTicks { get; }
 
+    /// <summary>
+    /// 뽑은 시각 (기기 현지 시간)
+    /// </summary>
+    public DateTime RolledAtLocal => new DateTime(RolledAtUtcTicks, DateTimeKind.Utc).ToLocalTime();
+
     public GachaHistoryEntry(int cardId, GachaType gachaType, long rolledAtUtcTicks)
     {
         CardId = cardId;
         GachaType = gachaType;
         RolledAtUtcTicks = rolledAtUtcTicks;
     }
-
-    /// <summary>
-    /// 뽑은 시각 (기기 현지 시간)
-    /// </summary>
-    public DateTime RolledAtLocal => new DateTime(RolledAtUtcTicks, DateTimeKind.Utc).ToLocalTime();
 }

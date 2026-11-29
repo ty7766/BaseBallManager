@@ -26,9 +26,19 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     private const float ListBottomPadding = 10f;
     private const int PitcherOptionCount = SimulationContext.PitcherSlotCount - 1;
     private const int UpcomingBatterCount = 3;
+    //대기 투수 판이 목록 영역에서 차지하는 몫. 줄 높이를 대타 목록(9칸)과 맞추려고 6/9 로 둔다
+    private const float PitcherPanelRatio = (float)PitcherOptionCount / SimulationContext.LineupSize;
+    //목록 판에서 줄이 아닌 부분(제목 줄 + 아래 여백) 높이
+    private const float ListChromeHeight = ListHeaderHeight + ListBottomPadding;
+    //타순 · 벤치를 아무것도 고르지 않은 상태
+    private const int NoSelection = -1;
 
-    private Action _onApply;
-    private Action _onResume;
+    //주자 조합(1루 1 · 2루 2 · 3루 4)별 문구
+    private static readonly string[] RunnerTexts =
+    {
+        "주자 없음", "1루 주자", "2루 주자", "1루 2루 주자",
+        "3루 주자", "1루 3루 주자", "2루 3루 주자", "1루 2루 3루 주자"
+    };
 
     [SerializeField] private TextMeshProUGUI _titleText;
     [SerializeField] private TextMeshProUGUI _situationText;
@@ -41,12 +51,19 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     [SerializeField] private LineupRowView[] _upcomingRows;
     [SerializeField] private Button _applyButton;
 
+    private Action _onApply;
+    private Action _onResume;
     private LiveGameController _controller;
     private GameSession _session;
+    //정지 중에는 경기가 흐르지 않으므로 Open 때 내 팀 · 상대 명단을 한 번 잡아 둔다
+    private HitterSnapshot[] _lineup;
+    private HitterSnapshot[] _bench;
+    private PitcherSnapshot[] _pitchers;
+    private HitterSnapshot[] _opponentLineup;
     private bool _isPlayerHome;
     private bool _isPlayerAttacking;
-    private int _selectedBenchIndex = -1;
-    private int _selectedOrderIndex = -1;
+    private int _selectedBenchIndex = NoSelection;
+    private int _selectedOrderIndex = NoSelection;
     private int _selectedPitcherSlot = LiveGameController.NoPitcherSubstitution;
 
     /// <summary>
@@ -76,9 +93,10 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         GameState state = session.State;
 
         _isPlayerAttacking = state.IsTopInning != isPlayerHome;
+        CacheRosters(session.Context);
 
-        _selectedBenchIndex = -1;
-        _selectedOrderIndex = -1;
+        _selectedBenchIndex = NoSelection;
+        _selectedOrderIndex = NoSelection;
         _selectedPitcherSlot = LiveGameController.NoPitcherSubstitution;
 
         _titleText.text = _isPlayerAttacking ? "대타 교체" : "투수 교체";
@@ -216,31 +234,25 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     }
 
     //대기 투수 판. 위에서부터 타순 목록 6칸 몫의 높이만 차지한다
-    private RectTransform CreatePanelForPitchers(out RectTransform rowArea)
+    private void CreatePanelForPitchers(out RectTransform rowArea)
     {
         RectTransform panel = CreateListPanel(_pitcherGroup, "PitcherPanel", "대기 투수", out rowArea);
-        float shownRatio = (float)PitcherOptionCount / SimulationContext.LineupSize;
-        float fixedHeight = ListHeaderHeight + ListBottomPadding;
 
-        panel.anchorMin = new Vector2(0f, 1f - shownRatio);
+        panel.anchorMin = new Vector2(0f, 1f - PitcherPanelRatio);
         panel.anchorMax = new Vector2(1f, 1f);
-        panel.offsetMin = new Vector2(0f, -fixedHeight * (1f - shownRatio));
+        panel.offsetMin = new Vector2(0f, -ListChromeHeight * (1f - PitcherPanelRatio));
         panel.offsetMax = Vector2.zero;
-
-        return panel;
     }
 
     //상대 다음 타자 판. 대기 투수 판 아래 남은 자리를 채운다
     private void CreatePanelForUpcoming(out RectTransform rowArea)
     {
         RectTransform panel = CreateListPanel(_pitcherGroup, "UpcomingPanel", "상대 다음 타자", out rowArea);
-        float shownRatio = (float)PitcherOptionCount / SimulationContext.LineupSize;
-        float fixedHeight = ListHeaderHeight + ListBottomPadding;
 
         panel.anchorMin = new Vector2(0f, 0f);
-        panel.anchorMax = new Vector2(1f, 1f - shownRatio);
+        panel.anchorMax = new Vector2(1f, 1f - PitcherPanelRatio);
         panel.offsetMin = Vector2.zero;
-        panel.offsetMax = new Vector2(0f, -fixedHeight * (1f - shownRatio) - ColumnGap);
+        panel.offsetMax = new Vector2(0f, -ListChromeHeight * (1f - PitcherPanelRatio) - ColumnGap);
     }
 
     //제목 줄이 있는 목록 판. 줄은 rowArea 안에 깐다
@@ -270,29 +282,41 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         rect.offsetMax = new Vector2(right, ButtonBottom + ButtonHeight);
     }
 
+    //내 팀 타순 · 벤치 · 투수진과 상대 타순을 잡아 둔다
+    private void CacheRosters(SimulationContext context)
+    {
+        _lineup = _isPlayerHome ? context.HomeLineup : context.AwayLineup;
+        _bench = _isPlayerHome ? context.HomeBench : context.AwayBench;
+        _pitchers = _isPlayerHome ? context.HomePitchers : context.AwayPitchers;
+        _opponentLineup = _isPlayerHome ? context.AwayLineup : context.HomeLineup;
+    }
+
+    //지금 마운드에 있는 내 팀 투수
+    private PitcherState GetCurrentPitcher()
+    {
+        GameState state = _session.State;
+
+        return _isPlayerHome ? state.HomePitcherState : state.AwayPitcherState;
+    }
+
     //공수에 따라 좌우 목록을 다시 채운다
     private void RefreshLists()
     {
         GameState state = _session.State;
-        SimulationContext context = _session.Context;
 
         _hitterGroup.gameObject.SetActive(_isPlayerAttacking);
         _pitcherGroup.gameObject.SetActive(!_isPlayerAttacking);
 
-        HitterSnapshot[] lineup = _isPlayerHome ? context.HomeLineup : context.AwayLineup;
-        HitterSnapshot[] bench = _isPlayerHome ? context.HomeBench : context.AwayBench;
-        PitcherSnapshot[] pitchers = _isPlayerHome ? context.HomePitchers : context.AwayPitchers;
-
         for (int i = 0; i < _orderRows.Length; i++)
         {
-            bool shown = _isPlayerAttacking && i < lineup.Length;
+            bool shown = _isPlayerAttacking && i < _lineup.Length;
 
             _orderRows[i].SetVisible(shown);
 
             if (!shown)
                 continue;
 
-            _orderRows[i].SetHitter(i + 1, lineup[i], true);
+            _orderRows[i].SetHitter(i + 1, _lineup[i], true);
             _orderRows[i].SetState(i == _selectedOrderIndex ? UiRowState.Selected : UiRowState.Normal);
         }
 
@@ -303,13 +327,13 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
             if (!_isPlayerAttacking)
                 continue;
 
-            if (i >= bench.Length)
+            if (i >= _bench.Length)
             {
                 _benchRows[i].SetEmpty("빈 슬롯");
                 continue;
             }
 
-            _benchRows[i].SetHitter(0, bench[i], true);
+            _benchRows[i].SetHitter(0, _bench[i], true);
 
             if (state.IsBenchUsed(_isPlayerHome, i))
                 _benchRows[i].SetState(UiRowState.Used);
@@ -317,20 +341,20 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
                 _benchRows[i].SetState(i == _selectedBenchIndex ? UiRowState.Selected : UiRowState.Normal);
         }
 
-        PitcherState currentPitcher = _isPlayerHome ? state.HomePitcherState : state.AwayPitcherState;
+        PitcherState currentPitcher = GetCurrentPitcher();
         int currentSlot = currentPitcher == null ? -1 : currentPitcher.PitcherSlotIndex;
 
         for (int i = 0; i < _pitcherRows.Length; i++)
         {
             int slot = i + 1;
-            bool shown = !_isPlayerAttacking && slot < pitchers.Length;
+            bool shown = !_isPlayerAttacking && slot < _pitchers.Length;
 
             _pitcherRows[i].SetVisible(shown);
 
             if (!shown)
                 continue;
 
-            _pitcherRows[i].SetPitcher(pitchers[slot], true);
+            _pitcherRows[i].SetPitcher(_pitchers[slot], true);
 
             if (slot == currentSlot)
                 _pitcherRows[i].SetState(UiRowState.Pitching);
@@ -341,62 +365,61 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         }
 
         if (!_isPlayerAttacking)
-            FillUpcomingBatters(state, context);
+            FillUpcomingBatters(state);
     }
 
     //수비 중일 때 상대 타순에서 지금 타자부터 셋
-    private void FillUpcomingBatters(GameState state, SimulationContext context)
+    private void FillUpcomingBatters(GameState state)
     {
-        HitterSnapshot[] opponentLineup = _isPlayerHome ? context.AwayLineup : context.HomeLineup;
         int battingIndex = _isPlayerHome ? state.AwayBattingIndex : state.HomeBattingIndex;
 
         for (int i = 0; i < _upcomingRows.Length; i++)
         {
-            int order = (Mathf.Max(0, battingIndex) + i) % opponentLineup.Length;
+            int order = (Mathf.Max(0, battingIndex) + i) % _opponentLineup.Length;
 
-            _upcomingRows[i].SetHitter(order + 1, opponentLineup[order], false);
+            _upcomingRows[i].SetHitter(order + 1, _opponentLineup[order], false);
         }
     }
 
+    //벤치 줄. 이미 쓴 선수 · 빈 칸은 고를 수 없고 같은 줄을 다시 누르면 선택을 푼다
     private void OnBenchSelected(int benchIndex)
     {
         if (!_isPlayerAttacking)
             return;
 
-        HitterSnapshot[] bench = _isPlayerHome ? _session.Context.HomeBench : _session.Context.AwayBench;
-
-        if (benchIndex >= bench.Length || _session.State.IsBenchUsed(_isPlayerHome, benchIndex))
+        if (benchIndex >= _bench.Length || _session.State.IsBenchUsed(_isPlayerHome, benchIndex))
             return;
 
-        _selectedBenchIndex = _selectedBenchIndex == benchIndex ? -1 : benchIndex;
+        _selectedBenchIndex = _selectedBenchIndex == benchIndex ? NoSelection : benchIndex;
 
         RefreshLists();
         UpdateApplyState();
     }
 
+    //타순 줄. 같은 줄을 다시 누르면 선택을 푼다
     private void OnOrderSelected(int orderIndex)
     {
         if (!_isPlayerAttacking)
             return;
 
-        _selectedOrderIndex = _selectedOrderIndex == orderIndex ? -1 : orderIndex;
+        _selectedOrderIndex = _selectedOrderIndex == orderIndex ? NoSelection : orderIndex;
 
         RefreshLists();
         UpdateApplyState();
     }
 
+    //대기 투수 줄. 등판 중이거나 이미 던진 투수는 고를 수 없다
     private void OnPitcherSelected(int pitcherSlot)
     {
         if (_isPlayerAttacking)
             return;
 
-        GameState state = _session.State;
-        PitcherState currentPitcher = _isPlayerHome ? state.HomePitcherState : state.AwayPitcherState;
+        PitcherState currentPitcher = GetCurrentPitcher();
 
         if (currentPitcher != null && currentPitcher.PitcherSlotIndex == pitcherSlot)
             return;
 
-        if (state.IsPitcherUsed(_isPlayerHome, pitcherSlot))
+        if (_session.State.IsPitcherUsed(_isPlayerHome, pitcherSlot))
             return;
 
         _selectedPitcherSlot = _selectedPitcherSlot == pitcherSlot
@@ -410,27 +433,23 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     //교체 가능 여부와 나가는 선수 → 들어오는 선수 미리보기를 갱신한다
     private void UpdateApplyState()
     {
-        SimulationContext context = _session.Context;
-
         if (_isPlayerAttacking)
         {
-            _applyButton.interactable = _selectedBenchIndex >= 0 && _selectedOrderIndex >= 0;
-            ShowHitterPreview(context);
+            _applyButton.interactable = _selectedBenchIndex != NoSelection && _selectedOrderIndex != NoSelection;
+            ShowHitterPreview();
             return;
         }
 
         _applyButton.interactable = _selectedPitcherSlot != LiveGameController.NoPitcherSubstitution;
-        ShowPitcherPreview(context);
+        ShowPitcherPreview();
     }
 
-    private void ShowHitterPreview(SimulationContext context)
+    //대타 미리보기. 고른 타순 선수가 나가고 고른 벤치 선수가 들어온다
+    private void ShowHitterPreview()
     {
-        HitterSnapshot[] lineup = _isPlayerHome ? context.HomeLineup : context.AwayLineup;
-        HitterSnapshot[] bench = _isPlayerHome ? context.HomeBench : context.AwayBench;
-
-        if (_selectedOrderIndex >= 0)
+        if (_selectedOrderIndex != NoSelection)
         {
-            HitterSnapshot outgoing = lineup[_selectedOrderIndex];
+            HitterSnapshot outgoing = _lineup[_selectedOrderIndex];
 
             _preview.SetPlayer(true, outgoing.InstanceId, outgoing.Name, outgoing.Year,
                 $"{_selectedOrderIndex + 1}번 · {outgoing.Position} · OVR {outgoing.OVR}");
@@ -440,9 +459,9 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
             _preview.SetHint(true, "타순을 고르세요");
         }
 
-        if (_selectedBenchIndex >= 0)
+        if (_selectedBenchIndex != NoSelection)
         {
-            HitterSnapshot incoming = bench[_selectedBenchIndex];
+            HitterSnapshot incoming = _bench[_selectedBenchIndex];
 
             _preview.SetPlayer(false, incoming.InstanceId, incoming.Name, incoming.Year,
                 $"{incoming.Position} · OVR {incoming.OVR}");
@@ -452,12 +471,10 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _preview.SetHint(false, "벤치에서 고르세요");
     }
 
-    private void ShowPitcherPreview(SimulationContext context)
+    //투수 미리보기. 등판 중인 투수가 나가고 고른 대기 투수가 들어온다
+    private void ShowPitcherPreview()
     {
-        PitcherSnapshot[] pitchers = _isPlayerHome ? context.HomePitchers : context.AwayPitchers;
-        PitcherState currentPitcher = _isPlayerHome
-            ? _session.State.HomePitcherState
-            : _session.State.AwayPitcherState;
+        PitcherState currentPitcher = GetCurrentPitcher();
 
         if (currentPitcher != null)
         {
@@ -473,7 +490,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
 
         if (_selectedPitcherSlot != LiveGameController.NoPitcherSubstitution)
         {
-            PitcherSnapshot incoming = pitchers[_selectedPitcherSlot];
+            PitcherSnapshot incoming = _pitchers[_selectedPitcherSlot];
 
             _preview.SetPlayer(false, incoming.InstanceId, incoming.Name, incoming.Year,
                 $"{incoming.Position} · OVR {incoming.OVR}");
@@ -483,6 +500,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _preview.SetHint(false, "올릴 투수를 고르세요");
     }
 
+    //교체 적용. 예약이 받아들여졌을 때만 화면을 닫는다
     private void OnApplyClicked()
     {
         if (_isPlayerAttacking)
@@ -498,40 +516,28 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _onApply?.Invoke();
     }
 
+    //재개. 고르던 예약을 지우고 경기로 돌아간다
     private void OnResumeClicked()
     {
         _controller.ClearReservations();
         _onResume?.Invoke();
     }
 
+    //머리 판 상황 줄 (이닝 · 아웃 · 점수 · 주자)
     private static string BuildSituationText(GameState state)
     {
-        string runners = BuildRunnerText(state);
+        string inning = PlayLogTextProvider.GetInningChipText(state.Inning, state.IsTopInning);
 
-        return $"{PlayLogTextProvider.GetInningChipText(state.Inning, state.IsTopInning)}" +
-               $"  {state.OutCount}아웃  ·  {state.AwayScore} - {state.HomeScore}  ·  {runners}";
+        return $"{inning}  {state.OutCount}아웃  ·  {state.AwayScore} - {state.HomeScore}  ·  {GetRunnerText(state)}";
     }
 
-    private static string BuildRunnerText(GameState state)
+    //1 · 2 · 3루 점유를 비트로 묶어 문구 표에서 꺼낸다
+    private static string GetRunnerText(GameState state)
     {
-        bool first = state.FirstBase != GameState.NoRunner;
-        bool second = state.SecondBase != GameState.NoRunner;
-        bool third = state.ThirdBase != GameState.NoRunner;
+        int occupied = (state.FirstBase != GameState.NoRunner ? 1 : 0)
+                     | (state.SecondBase != GameState.NoRunner ? 2 : 0)
+                     | (state.ThirdBase != GameState.NoRunner ? 4 : 0);
 
-        if (!first && !second && !third)
-            return "주자 없음";
-
-        string text = string.Empty;
-
-        if (first)
-            text += "1루 ";
-
-        if (second)
-            text += "2루 ";
-
-        if (third)
-            text += "3루 ";
-
-        return text + "주자";
+        return RunnerTexts[occupied];
     }
 }

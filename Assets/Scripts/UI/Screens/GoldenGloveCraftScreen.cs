@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -11,7 +12,8 @@ using UnityEngine.UI;
 /// </summary>
 public class GoldenGloveCraftScreen : UiScreenBehaviour
 {
-    private static readonly string[] TeamNames = { "기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키움", "롯데" };
+    //팀 지정 칸 = 리그 구단 순서
+    private static readonly IReadOnlyList<string> TeamNames = LeagueTeams.Names;
 
     private const int TeamColumns = 5;
     private const int CostCount = 3;
@@ -48,8 +50,6 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const string BloomSprite = "Fx/card_bloom";
     private const string CardMaskSprite = "Fx/card_mask";
     private const string AdditiveMaterialPath = "UI/Materials/AdditiveLight";
-    //팀 로고는 공개 저장소에 없는 로컬 파일이라 프리팹이 참조하지 않게 실행 중에 넣는다
-    private const string TeamLogoPrefix = "Team/logo_";
     private const string StickerMaterialPath = "UI/Materials/StickerOutline";
 
     [SerializeField] private Image _bloom;
@@ -64,10 +64,10 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _teamTabLabel;
     [SerializeField] private RectTransform _randomContent;
     [SerializeField] private RectTransform _teamContent;
-    [SerializeField] private Button[] _teamTiles = new Button[TeamNames.Length];
-    [SerializeField] private Image[] _teamFrames = new Image[TeamNames.Length];
-    [SerializeField] private TextMeshProUGUI[] _teamLabels = new TextMeshProUGUI[TeamNames.Length];
-    [SerializeField] private Image[] _teamLogos = new Image[TeamNames.Length];
+    [SerializeField] private Button[] _teamTiles = new Button[TeamNames.Count];
+    [SerializeField] private Image[] _teamFrames = new Image[TeamNames.Count];
+    [SerializeField] private TextMeshProUGUI[] _teamLabels = new TextMeshProUGUI[TeamNames.Count];
+    [SerializeField] private Image[] _teamLogos = new Image[TeamNames.Count];
     [SerializeField] private Image[] _costIcons = new Image[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costAmounts = new TextMeshProUGUI[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costOwned = new TextMeshProUGUI[CostCount];
@@ -108,7 +108,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _randomContent.gameObject.SetActive(!teamMode);
         _teamContent.gameObject.SetActive(teamMode);
 
-        for (int i = 0; i < TeamNames.Length; i++)
+        for (int i = 0; i < TeamNames.Count; i++)
         {
             bool selected = TeamNames[i] == _selectedTeam;
 
@@ -237,6 +237,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _teamTab = CreateTab(row, "TeamTab", "팀 지정", half, half, SelectTeamMode, out _teamTabLabel);
     }
 
+    //알약 탭 하나. 고른 탭만 흰 알약이 깔린다
     private static Button CreateTab(RectTransform row, string name, string label, float left, float width,
         UnityAction onClick, out TextMeshProUGUI labelText)
     {
@@ -251,6 +252,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return tab;
     }
 
+    //랜덤 방식 안내 두 줄
     private void BuildRandomContent()
     {
         _randomContent = CreateBottomRow("RandomContent", ContentBottom, ContentHeight);
@@ -273,7 +275,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         float gridLeft = (RowWidth - gridWidth) * 0.5f;
         float gridTop = (ContentHeight - (TeamTileHeight * 2f + TeamTileGap)) * 0.5f;
 
-        for (int i = 0; i < TeamNames.Length; i++)
+        for (int i = 0; i < TeamNames.Count; i++)
         {
             int index = i;
             float left = gridLeft + i % TeamColumns * (TeamTileWidth + TeamTileGap);
@@ -298,6 +300,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     }
 
     //처음 보일 때 한 번만 로고를 불러 붙인다. 로고 파일이 없는 환경이면 이름만 보인다
+    //팀 로고는 공개 저장소에 없는 로컬 파일이라 프리팹이 참조하지 않게 실행 중에 넣는다
     private void LoadTeamLogos()
     {
         if (_teamLogosLoaded)
@@ -307,7 +310,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
 
         for (int i = 0; i < _teamLogos.Length; i++)
         {
-            Sprite logo = UiSprites.Get(TeamLogoPrefix + TeamNames[i]);
+            Sprite logo = UiSprites.GetTeamLogo(TeamNames[i]);
 
             _teamLogos[i].sprite = logo;
             _teamLogos[i].gameObject.SetActive(logo != null);
@@ -353,6 +356,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return row;
     }
 
+    //부모 가운데 기준 배치. offsetY 만큼 위로
     private static void PlaceCentered(RectTransform rect, float width, float height, float offsetY)
     {
         rect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -362,6 +366,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         rect.sizeDelta = new Vector2(width, height);
     }
 
+    //아래 가로 절반 버튼. 화면 끝 쪽은 여백, 가운데 쪽은 좁게 띄운다
     private void PlaceBottomButton(Button button, float anchorLeft, float anchorRight)
     {
         RectTransform rect = button.GetComponent<RectTransform>();
@@ -381,6 +386,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _resultCard.SetLongPressHandler(OnResultLongPressed);
     }
 
+    //고른 탭은 흰 알약 · 진한 글자, 아니면 투명 · 흐린 글자
     private static void SetTabSelected(Button tab, TextMeshProUGUI label, bool selected)
     {
         tab.targetGraphic.color = selected ? Color.white : UiPalette.WithAlpha(Color.white, 0f);
@@ -407,7 +413,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             int owned = CurrencyManager.Instance == null ? 0 : CurrencyManager.Instance.GetAmount(costs[i].Type);
             bool enough = owned >= costs[i].Amount;
 
-            _costIcons[i].sprite = UiSprites.Get(GetCurrencyIconPath(costs[i].Type));
+            _costIcons[i].sprite = UiSprites.Get(CurrencyIcons.GetPath(costs[i].Type));
             _costAmounts[i].text = costs[i].Amount.ToString("N0");
             _costAmounts[i].color = enough ? UiPalette.Text1 : UiPalette.StateOut;
             _costOwned[i].text = $"보유 {owned:N0}";
@@ -437,18 +443,21 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _resultLabel.color = UiPalette.Text3;
     }
 
+    //랜덤 탭
     private void SelectRandom()
     {
         _craftType = GoldenGloveCraftType.Random;
         Refresh();
     }
 
+    //팀 지정 탭
     private void SelectTeamMode()
     {
         _craftType = GoldenGloveCraftType.TeamSelect;
         Refresh();
     }
 
+    //팀 칸
     private void SelectTeam(int index)
     {
         _selectedTeam = TeamNames[index];
@@ -456,6 +465,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         UiEffects.Pop(_teamTiles[index].transform, 0.92f, 0.2f);
     }
 
+    //제작. 성공하면 빛이 차오르는 연출 뒤 결과 카드
     private void OnCraftClicked()
     {
         if (_craftRoutine != null || GoldenGloveCraftManager.Instance == null)
@@ -520,26 +530,16 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         Refresh();
     }
 
+    //결과 카드를 길게 누르면 상세 보기
     private void OnResultLongPressed()
     {
         if (_resultInstanceId != InventoryManager.InvalidInstanceId)
             _onShowCardDetail?.Invoke(_resultInstanceId);
     }
 
+    //로비로
     private void OnLobbyClicked()
     {
         _onBack?.Invoke();
-    }
-
-    private static string GetCurrencyIconPath(CurrencyType type)
-    {
-        return type switch
-        {
-            CurrencyType.GoldenGlovePoint => "Currency/currency_goldenglove_point",
-            CurrencyType.Point => "Currency/currency_point",
-            CurrencyType.TrainCard => "Currency/currency_train_card",
-            CurrencyType.Gold => "Currency/currency_gold",
-            _ => null
-        };
     }
 }

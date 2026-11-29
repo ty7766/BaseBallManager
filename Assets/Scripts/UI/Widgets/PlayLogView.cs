@@ -4,33 +4,44 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 타석·도루 결과가 한 줄씩 흐르는 중계 영역 (명세 1-5 · 6-4).
-/// 이닝이 바뀌면 구분 헤더를 스스로 끼워 넣는다
+/// 타석·도루 결과가 한 줄씩 흐르는 중계 영역 (명세 1-5 · 6-4). 이닝이 바뀌면 구분 헤더를 스스로 끼워 넣는다.
+/// 줄 내용은 목록으로 들고, 뷰포트에 걸친 줄만 줄 칸 몇 개를 돌려 그린다
 /// </summary>
 public class PlayLogView : UiWidgetBehaviour
 {
     private const float RowHeight = 68f;
     private const float HeaderHeight = 56f;
     private const float RowGap = 4f;
-    private const float SentenceSize = 38f;
-    //최신 따라가기 중에 보이는 줄 위로 더 켜 둘 줄 수. 위로 끌기 시작해 자동 스크롤이 풀리기 전까지 빈 줄이 비치지 않게 한다
-    private const int KeepBufferRows = 6;
+    //베이크 때 만들어 둘 줄 칸 수. 20:9 화면(뷰포트 약 1600)을 가장 낮은 줄로 채우고 위아래 여유까지 담는다
+    private const int BakedSlotCount = 32;
+    //뷰포트 위아래로 더 그려 둘 줄 수. 빠르게 끌어도 빈 칸이 비치지 않게 한다
+    private const int BufferRows = 2;
+    //맨 아래에서 이만큼(px, 줄 반 개) 넘게 올라가면 사용자가 위로 올린 것으로 보고 최신 따라가기를 푼다
+    private const float ScrolledUpDistance = 40f;
+    //줄 칸이 아무 항목도 그리지 않는 상태
+    private const int NoEntry = -1;
+    //등장 연출을 붙일 새 항목이 없을 때 넘기는 값 (스크롤로 다시 그릴 때)
+    private const int NoNewEntry = int.MaxValue;
 
     [SerializeField] private ScrollRect _scroll;
     [SerializeField] private RectTransform _content;
     [SerializeField] private Button _jumpToLatestButton;
-    private readonly List<LogRow> _rows = new List<LogRow>(128);
+    [SerializeField] private List<PlayLogRowView> _slots = new List<PlayLogRowView>(BakedSlotCount);
+
+    //한 경기의 중계 줄 내용. 줄 칸은 이 중 뷰포트에 걸친 것만 비춘다
+    private readonly List<PlayLogEntry> _entries = new List<PlayLogEntry>(128);
+    //줄 칸마다 지금 그리고 있는 항목 번호
+    private readonly List<int> _slotEntryIndices = new List<int>(BakedSlotCount);
 
     private string _awayTeamName = string.Empty;
     private string _homeTeamName = string.Empty;
-    private int _usedRowCount;
+    //지금 반 이닝의 이닝 칩 글자. 같은 반 이닝의 줄은 문자열 하나를 같이 쓴다
+    private string _inningChipText = string.Empty;
     private float _contentHeight;
     private int _lastInning;
     private bool _lastIsTopInning;
     private bool _hasLastInning;
     private bool _autoScroll = true;
-    //이 번호 앞의 줄은 꺼 두었다. 한 경기 100줄 가까이 쌓이면 RectMask2D 가 매 프레임 전부를 훑는다
-    private int _firstActiveRow;
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
@@ -39,42 +50,9 @@ public class PlayLogView : UiWidgetBehaviour
     {
         PlayLogView view = CreateNode<PlayLogView>(parent, "PlayLog");
 
-        view.BuildWidget(parent);
+        view.BuildWidget();
 
         return view;
-    }
-
-    protected override void BindEvents()
-    {
-        Bind(_jumpToLatestButton, JumpToLatest);
-        _scroll.onValueChanged.AddListener(OnScrolled);
-    }
-
-    //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent)
-    {
-        Image background = BroadcastPanel.Create(Root, "Background");
-        UiBuilder.Stretch(background.rectTransform, 0f, 0f, 0f, 0f);
-
-        TextMeshProUGUI header = UiBuilder.CreateText(Root, "Header", 30f, UiPalette.Text2);
-        UiBuilder.Place(header.rectTransform, 28f, 12f, 200f, 40f);
-        header.text = "중계";
-        header.fontStyle = FontStyles.Bold;
-
-        _scroll = UiBuilder.CreateVerticalScroll(Root, "LogScroll", out _content);
-        UiBuilder.Stretch(_scroll.GetComponent<RectTransform>(), 12f, 58f, 12f, 12f);
-
-        _jumpToLatestButton = UiBuilder.CreateButton(Root, "JumpToLatest", "최신으로", 28f, false, JumpToLatest);
-        BroadcastPanel.ApplyButtonStyle(_jumpToLatestButton, false);
-
-        RectTransform jumpRect = _jumpToLatestButton.GetComponent<RectTransform>();
-
-        jumpRect.anchorMin = new Vector2(1f, 0f);
-        jumpRect.anchorMax = new Vector2(1f, 0f);
-        jumpRect.pivot = new Vector2(1f, 0f);
-        jumpRect.anchoredPosition = new Vector2(-24f, 24f);
-        jumpRect.sizeDelta = new Vector2(200f, 64f);
-        _jumpToLatestButton.gameObject.SetActive(false);
     }
 
     /// <summary>
@@ -87,21 +65,25 @@ public class PlayLogView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 모든 행을 비운다 (다음 경기 재사용)
+    /// 모든 줄을 비운다 (다음 경기 재사용)
     /// </summary>
     public void Clear()
     {
-        foreach (LogRow row in _rows)
-            row.Root.gameObject.SetActive(false);
+        SyncSlotIndices();
 
-        _usedRowCount = 0;
+        for (int slot = 0; slot < _slots.Count; slot++)
+            HideSlot(slot);
+
+        _entries.Clear();
         _contentHeight = 0f;
+        _inningChipText = string.Empty;
         _hasLastInning = false;
         _autoScroll = true;
-        _firstActiveRow = 0;
 
         _jumpToLatestButton.gameObject.SetActive(false);
+        _scroll.StopMovement();
         _content.sizeDelta = new Vector2(0f, 0f);
+        _content.anchoredPosition = new Vector2(0f, 0f);
     }
 
     /// <summary>
@@ -112,12 +94,13 @@ public class PlayLogView : UiWidgetBehaviour
         if (log == null)
             return;
 
+        int firstNewEntry = _entries.Count;
+
         EnsureInningHeader(log.Inning, log.IsTopInning);
-
-        LogRow row = TakeRow(RowHeight);
-
-        row.SetBatterLog(log);
-        ScrollToLatest();
+        AddEntry(PlayLogEntryKind.Batter, PlayLogTextProvider.BuildBatterSentence(log),
+            PlayLogTextProvider.GetOutcomeColor(log.Outcome), log.RunsScored,
+            log.Outcome == BatterOutcome.HomeRun, RowHeight);
+        ShowNewEntries(firstNewEntry);
     }
 
     /// <summary>
@@ -128,15 +111,52 @@ public class PlayLogView : UiWidgetBehaviour
         if (log == null)
             return;
 
+        int firstNewEntry = _entries.Count;
+
         EnsureInningHeader(log.Inning, log.IsTopInning);
-
-        LogRow row = TakeRow(RowHeight);
-
-        row.SetStealLog(log);
-        ScrollToLatest();
+        AddEntry(PlayLogEntryKind.Steal, PlayLogTextProvider.BuildStealSentence(log),
+            PlayLogTextProvider.GetStealColor(log), 0, log.IsSuccess, RowHeight);
+        ShowNewEntries(firstNewEntry);
     }
 
-    //이닝·공수가 바뀌는 지점에 구분 헤더를 넣는다
+    protected override void BindEvents()
+    {
+        Bind(_jumpToLatestButton, JumpToLatest);
+        _scroll.onValueChanged.AddListener(OnScrolled);
+    }
+
+    //생성자 본문. 베이크에서 한 번만 돈다
+    private void BuildWidget()
+    {
+        Image background = BroadcastPanel.Create(Root, "Background");
+        UiBuilder.Stretch(background.rectTransform, 0f, 0f, 0f, 0f);
+
+        TextMeshProUGUI header = UiBuilder.CreateText(Root, "Header", 30f, UiPalette.Text2);
+        UiBuilder.Place(header.rectTransform, 28f, 12f, 200f, 40f);
+        header.text = "중계";
+        header.fontStyle = FontStyles.Bold;
+
+        _scroll = UiBuilder.CreateVerticalScroll(Root, "LogScroll", out _content);
+        UiBuilder.Stretch(_scroll.GetComponent<RectTransform>(), 12f, 58f, 12f, 12f);
+        _scroll.onValueChanged.AddListener(OnScrolled);
+
+        _jumpToLatestButton = UiBuilder.CreateButton(Root, "JumpToLatest", "최신으로", 28f, false, JumpToLatest);
+        BroadcastPanel.ApplyButtonStyle(_jumpToLatestButton, false);
+
+        RectTransform jumpRect = _jumpToLatestButton.GetComponent<RectTransform>();
+
+        jumpRect.anchorMin = new Vector2(1f, 0f);
+        jumpRect.anchorMax = new Vector2(1f, 0f);
+        jumpRect.pivot = new Vector2(1f, 0f);
+        jumpRect.anchoredPosition = new Vector2(-24f, 24f);
+        jumpRect.sizeDelta = new Vector2(200f, 64f);
+        _jumpToLatestButton.gameObject.SetActive(false);
+
+        for (int i = 0; i < BakedSlotCount; i++)
+            _slots.Add(PlayLogRowView.Bake(_content));
+    }
+
+    //이닝·공수가 바뀌는 지점에 구분 헤더를 넣는다. 이닝 칩 글자도 이때 한 번만 만든다
     private void EnsureInningHeader(int inning, bool isTopInning)
     {
         if (_hasLastInning && _lastInning == inning && _lastIsTopInning == isTopInning)
@@ -145,232 +165,145 @@ public class PlayLogView : UiWidgetBehaviour
         _lastInning = inning;
         _lastIsTopInning = isTopInning;
         _hasLastInning = true;
+        _inningChipText = PlayLogTextProvider.GetInningChipText(inning, isTopInning);
 
-        LogRow row = TakeRow(HeaderHeight);
         string attackTeam = isTopInning ? _awayTeamName : _homeTeamName;
 
-        row.SetInningHeader(PlayLogTextProvider.BuildInningHeader(inning, isTopInning, attackTeam));
+        AddEntry(PlayLogEntryKind.InningHeader,
+            PlayLogTextProvider.BuildInningHeader(inning, isTopInning, attackTeam),
+            UiPalette.Text2, 0, false, HeaderHeight);
     }
 
-    //풀에서 행을 꺼내거나 새로 만든다
-    private LogRow TakeRow(float height)
+    //항목 하나를 맨 아래에 쌓고 내용 높이를 늘린다
+    private void AddEntry(PlayLogEntryKind kind, string sentence, Color sentenceColor, int runsScored,
+        bool isHighlight, float height)
     {
-        if (_usedRowCount == _rows.Count)
-            _rows.Add(new LogRow(_content));
-
-        LogRow row = _rows[_usedRowCount];
-
-        _usedRowCount++;
-
-        row.Root.gameObject.SetActive(true);
-        UiBuilder.PlaceRow(row.Root, _contentHeight, height);
+        _entries.Add(new PlayLogEntry(kind, _inningChipText, sentence, sentenceColor, runsScored,
+            isHighlight, _contentHeight, height));
 
         _contentHeight += height + RowGap;
         _content.sizeDelta = new Vector2(0f, _contentHeight);
-
-        return row;
     }
 
-    private void ScrollToLatest()
+    //방금 쌓은 항목을 보여 준다. 최신을 따라가는 중이면 맨 아래로 내린다
+    private void ShowNewEntries(int firstNewEntry)
     {
-        if (!_autoScroll)
-            return;
+        if (_autoScroll)
+            _scroll.verticalNormalizedPosition = 0f;
 
-        _scroll.verticalNormalizedPosition = 0f;
-        HideOldRows();
+        RefreshVisibleRows(firstNewEntry);
     }
 
-    //사용자가 위로 올리면 자동 스크롤을 멈추고 꺼 둔 지난 줄을 다시 켠다
+    //사용자가 위로 올리면 최신 따라가기를 멈추고 "최신으로" 버튼을 띄운다
     private void OnScrolled(Vector2 position)
     {
-        if (_usedRowCount == 0)
+        if (_entries.Count == 0)
             return;
 
-        bool scrolledUp = position.y > 0.03f;
+        bool scrolledUp = GetDistanceFromBottom() > ScrolledUpDistance;
 
-        if (scrolledUp == !_autoScroll)
-            return;
+        if (scrolledUp == _autoScroll)
+        {
+            _autoScroll = !scrolledUp;
+            _jumpToLatestButton.gameObject.SetActive(scrolledUp);
+        }
 
-        _autoScroll = !scrolledUp;
-        _jumpToLatestButton.gameObject.SetActive(scrolledUp);
-
-        if (scrolledUp)
-            ShowOldRows();
-        else
-            HideOldRows();
+        RefreshVisibleRows(NoNewEntry);
     }
 
+    //맨 아래에서 올라간 거리. 정규화 위치는 내용이 뷰포트보다 짧으면 소수점 오차만으로 1(맨 위)이 돼서 거리로 판정한다
+    private float GetDistanceFromBottom()
+    {
+        float scrollRange = _contentHeight - _scroll.viewport.rect.height;
+
+        return scrollRange - _content.anchoredPosition.y;
+    }
+
+    //"최신으로" 버튼. 맨 아래로 내리고 따라가기를 다시 켠다
     private void JumpToLatest()
     {
         _autoScroll = true;
         _jumpToLatestButton.gameObject.SetActive(false);
         _scroll.verticalNormalizedPosition = 0f;
-        HideOldRows();
+        RefreshVisibleRows(NoNewEntry);
     }
 
-    //최신 줄부터 뷰포트를 채울 만큼 + KeepBufferRows 줄만 남기고 끈다. 자리는 그대로라 화면이 밀리지 않는다
-    private void HideOldRows()
+    //뷰포트에 걸친 항목만 줄 칸에 그린다. 항목 e 는 늘 (e % 칸 수) 번 칸이 맡아 이미 그린 칸은 건드리지 않는다
+    private void RefreshVisibleRows(int firstNewEntry)
     {
-        float viewHeight = _scroll.viewport != null ? _scroll.viewport.rect.height : 0f;
+        float viewHeight = _scroll.viewport.rect.height;
 
-        if (viewHeight <= 0f)
+        if (_entries.Count == 0 || viewHeight <= 0f)
             return;
 
-        int keepRows = Mathf.CeilToInt(viewHeight / (HeaderHeight + RowGap)) + KeepBufferRows;
-        int firstKept = Mathf.Max(0, _usedRowCount - keepRows);
+        float scrollTop = Mathf.Max(0f, _content.anchoredPosition.y);
+        int first = Mathf.Max(0, FindEntryAt(scrollTop) - BufferRows);
+        int last = Mathf.Min(_entries.Count - 1, FindEntryAt(scrollTop + viewHeight) + BufferRows);
 
-        for (int i = _firstActiveRow; i < firstKept; i++)
-            _rows[i].Root.gameObject.SetActive(false);
+        EnsureSlotCount(last - first + 1);
 
-        _firstActiveRow = Mathf.Max(_firstActiveRow, firstKept);
+        int slotCount = _slots.Count;
+
+        for (int slot = 0; slot < slotCount; slot++)
+        {
+            int entryIndex = first + (slot - first % slotCount + slotCount) % slotCount;
+
+            if (entryIndex > last)
+            {
+                HideSlot(slot);
+                continue;
+            }
+
+            if (_slotEntryIndices[slot] == entryIndex)
+                continue;
+
+            _slotEntryIndices[slot] = entryIndex;
+            _slots[slot].Show(_entries[entryIndex], entryIndex >= firstNewEntry);
+        }
     }
 
-    private void ShowOldRows()
+    //y 위치에 걸친 항목 번호. 항목은 위에서부터 차례로 쌓이므로 이진 탐색한다
+    private int FindEntryAt(float y)
     {
-        for (int i = 0; i < _firstActiveRow; i++)
-            _rows[i].Root.gameObject.SetActive(true);
+        int low = 0;
+        int high = _entries.Count - 1;
 
-        _firstActiveRow = 0;
+        while (low < high)
+        {
+            int mid = (low + high + 1) / 2;
+
+            if (_entries[mid].Top <= y)
+                low = mid;
+            else
+                high = mid - 1;
+        }
+
+        return low;
     }
 
-    //중계 행 하나. 헤더 · 타석 · 도루 세 모양을 부분 토글로 공유한다
-    private class LogRow
+    //필요한 줄 칸 수를 맞춘다. 베이크한 칸보다 화면이 길면 그때 더 만든다
+    private void EnsureSlotCount(int needed)
     {
-        private readonly CanvasGroup _group;
-        private readonly Image _background;
-        private readonly Image _inningChip;
-        private readonly TextMeshProUGUI _inningText;
-        private readonly TextMeshProUGUI _sentenceText;
-        private readonly Image _scoreBadge;
-        private readonly TextMeshProUGUI _scoreText;
+        while (_slots.Count < needed)
+            _slots.Add(PlayLogRowView.Bake(_content));
 
-        public LogRow(RectTransform parent)
-        {
-            Root = UiBuilder.CreateRect(parent, "LogRow");
-            _group = Root.gameObject.AddComponent<CanvasGroup>();
+        SyncSlotIndices();
+    }
 
-            _background = UiBuilder.CreateImage(Root, "Background", UiPalette.BgRow,
-                UiSprites.RowNormal, Image.Type.Sliced);
-            UiBuilder.Stretch(_background.rectTransform, 0f, 0f, 0f, 0f);
+    //줄 칸 번호표를 줄 칸 수에 맞춘다. 새 칸은 아무것도 그리지 않은 상태다
+    private void SyncSlotIndices()
+    {
+        while (_slotEntryIndices.Count < _slots.Count)
+            _slotEntryIndices.Add(NoEntry);
+    }
 
-            _inningChip = UiBuilder.CreateImage(Root, "InningChip", UiPalette.LineBorder,
-                UiSprites.LogInningChip, Image.Type.Sliced);
-            UiBuilder.Place(_inningChip.rectTransform, 10f, 14f, 88f, 40f);
+    //줄 칸 하나를 비운다
+    private void HideSlot(int slot)
+    {
+        if (_slotEntryIndices[slot] == NoEntry)
+            return;
 
-            _inningText = UiBuilder.CreateText(_inningChip.transform, "InningText", 26f,
-                UiPalette.Text1, TextAlignmentOptions.Center);
-            UiBuilder.Stretch(_inningText.rectTransform, 0f, 0f, 0f, 0f);
-
-            _sentenceText = UiBuilder.CreateText(Root, "Sentence", SentenceSize, UiPalette.LogNormal);
-            UiBuilder.PlaceRow(_sentenceText.rectTransform, 12f, 44f, 0f);
-            _sentenceText.rectTransform.offsetMin = new Vector2(112f, _sentenceText.rectTransform.offsetMin.y);
-            _sentenceText.rectTransform.offsetMax = new Vector2(-160f, _sentenceText.rectTransform.offsetMax.y);
-
-            _scoreBadge = UiBuilder.CreateImage(Root, "ScoreBadge", UiPalette.AccentGold,
-                UiSprites.BadgeScore, Image.Type.Sliced);
-            UiBuilder.PlaceRight(_scoreBadge.rectTransform, 12f, 14f, 136f, 40f);
-
-            _scoreText = UiBuilder.CreateText(_scoreBadge.transform, "ScoreText", 28f,
-                UiPalette.BgApp, TextAlignmentOptions.Center);
-            UiBuilder.Stretch(_scoreText.rectTransform, 0f, 0f, 0f, 0f);
-        }
-
-        public RectTransform Root { get; }
-
-        /// <summary>
-        /// 이닝 구분 헤더 모양
-        /// </summary>
-        public void SetInningHeader(string text)
-        {
-            _inningChip.gameObject.SetActive(false);
-            _scoreBadge.gameObject.SetActive(false);
-
-            _background.sprite = UiSprites.Get(UiSprites.LogInningHeader);
-            _background.color = UiPalette.WithAlpha(UiPalette.LineHair, 0.9f);
-
-            _sentenceText.text = text;
-            _sentenceText.fontSize = 30f;
-            _sentenceText.color = UiPalette.Text2;
-            _sentenceText.fontStyle = FontStyles.Normal;
-
-            UiEffects.SlideUp(Root, _group, 20f, 0.18f);
-        }
-
-        /// <summary>
-        /// 타석 결과 모양. 득점이 있으면 금색 배지가 붙는다
-        /// </summary>
-        public void SetBatterLog(SimulationBatterLog log)
-        {
-            SetCommon(log.Inning, log.IsTopInning);
-
-            _sentenceText.text = PlayLogTextProvider.BuildBatterSentence(log);
-            _sentenceText.color = PlayLogTextProvider.GetOutcomeColor(log.Outcome);
-            _sentenceText.fontStyle = FontStyles.Normal;
-
-            bool isHomeRun = log.Outcome == BatterOutcome.HomeRun;
-
-            _background.sprite = UiSprites.Get(GetBackgroundSprite(log.RunsScored, isHomeRun));
-            _background.color = GetBackgroundColor(log.RunsScored, isHomeRun);
-
-            _scoreBadge.gameObject.SetActive(log.RunsScored > 0);
-            _scoreText.text = $"+{log.RunsScored}점";
-
-            UiEffects.SlideUp(Root, _group, 26f, 0.22f);
-
-            if (isHomeRun)
-                UiEffects.Burst(Root, UiEffectKind.HomeRun);
-
-            if (log.RunsScored > 0)
-                UiEffects.Pop(_scoreBadge.transform, 0.75f, 0.24f);
-        }
-
-        /// <summary>
-        /// 도루 결과 모양
-        /// </summary>
-        public void SetStealLog(SimulationStealLog log)
-        {
-            SetCommon(log.Inning, log.IsTopInning);
-
-            _sentenceText.text = PlayLogTextProvider.BuildStealSentence(log);
-            _sentenceText.color = PlayLogTextProvider.GetStealColor(log);
-            _sentenceText.fontStyle = FontStyles.Normal;
-
-            _background.sprite = UiSprites.Get(UiSprites.RowNormal);
-            _background.color = UiPalette.WithAlpha(UiPalette.BgRow, 0.6f);
-
-            _scoreBadge.gameObject.SetActive(false);
-
-            UiEffects.SlideUp(Root, _group, 22f, 0.2f);
-
-            if (log.IsSuccess)
-                UiEffects.Burst(Root, UiEffectKind.Steal);
-        }
-
-        //이닝 칩은 공격 팀과 상관없이 같은 회색이다
-        private void SetCommon(int inning, bool isTopInning)
-        {
-            _inningChip.gameObject.SetActive(true);
-            _inningChip.color = UiPalette.LineBorder;
-            _inningText.text = PlayLogTextProvider.GetInningChipText(inning, isTopInning);
-            _sentenceText.fontSize = SentenceSize;
-        }
-
-        private static string GetBackgroundSprite(int runsScored, bool isHomeRun)
-        {
-            if (isHomeRun)
-                return UiSprites.LogRowHomeRun;
-
-            return runsScored > 0 ? UiSprites.LogRowScore : UiSprites.LogRowOffense;
-        }
-
-        private static Color GetBackgroundColor(int runsScored, bool isHomeRun)
-        {
-            if (isHomeRun)
-                return UiPalette.WithAlpha(UiPalette.AccentGold, 0.22f);
-
-            return runsScored > 0
-                ? UiPalette.WithAlpha(UiPalette.AccentGold, 0.12f)
-                : UiPalette.WithAlpha(UiPalette.BgRow, 0.75f);
-        }
+        _slotEntryIndices[slot] = NoEntry;
+        _slots[slot].Hide();
     }
 }

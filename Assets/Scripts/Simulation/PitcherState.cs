@@ -66,18 +66,16 @@ public class PitcherState
     public PitcherSnapshot GetFatiguedSnapshot()
     {
         float staminaRatio = GetFatigueRatio();
-        float fatigue = 1.0f;
 
-        if (staminaRatio <= FatigueStartRatio)
-        {
-            float t = (FatigueStartRatio - staminaRatio) * 2.0f;
-            fatigue = Mathf.Lerp(1.0f, MaxFatiguePenalty, t);
-        }
+        if (staminaRatio > FatigueStartRatio)
+            return Snapshot;
 
-        return new PitcherSnapshot(Snapshot.InstanceId, Snapshot.Name, Snapshot.Year, Snapshot.Position,
+        float t = (FatigueStartRatio - staminaRatio) * 2.0f;
+        float fatigue = Mathf.Lerp(1.0f, MaxFatiguePenalty, t);
+
+        return Snapshot.WithPitchStats(
             (int)(Snapshot.Velo * fatigue),
             (int)(Snapshot.Stuff * fatigue),
-            (int)(Snapshot.Control * fatigue),
-            Snapshot.Stamina);
+            (int)(Snapshot.Control * fatigue));
     }
 }

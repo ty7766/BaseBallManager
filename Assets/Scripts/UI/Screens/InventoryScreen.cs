@@ -15,17 +15,17 @@ public class InventoryScreen : UiScreenBehaviour
     private const float GridTop = FilterRowTop + CardFilterButtonView.ButtonHeight + 36f;
     private const float GridBottom = 224f;
 
-    private Action _onBack;
-    private Action<int> _onCardSelected;
-    private Action<string, bool> _onNotify;
-
     [SerializeField] private TextMeshProUGUI _capacityText;
     [SerializeField] private CardFilterButtonView _filterButton;
     [SerializeField] private CardGridView _grid;
     [SerializeField] private Button _expandButton;
     [SerializeField] private TextMeshProUGUI _expandLabel;
 
-    private List<int> _visibleInstanceIds = new List<int>(64);
+    private readonly List<int> _visibleInstanceIds = new List<int>(64);
+
+    private Action _onBack;
+    private Action<int> _onCardSelected;
+    private Action<string, bool> _onNotify;
     //칸 확장 확인 창. 처음 누를 때 런타임에 만든다
     private ConfirmPopupView _expandConfirm;
 
@@ -62,9 +62,23 @@ public class InventoryScreen : UiScreenBehaviour
         _capacityText.text = $"{count} / {capacity}";
         _capacityText.color = count >= capacity ? UiPalette.StateOut : UiPalette.Text2;
 
-        _expandLabel.text = $"칸 확장  +{InventoryManager.Instance.ExpandUnit}\n골드 {InventoryManager.Instance.ExpandGoldCost}";
+        _expandLabel.text = $"칸 확장  +{InventoryManager.Instance.ExpandUnit}\n골드 {InventoryManager.Instance.ExpandGoldCost:N0}";
         _expandButton.interactable = CurrencyManager.Instance != null
             && CurrencyManager.Instance.CanAfford(CurrencyType.Gold, InventoryManager.Instance.ExpandGoldCost);
+    }
+
+    /// <summary>
+    /// 확장 확인 창 → 필터 창 순으로 열려 있는 것부터 닫는다
+    /// </summary>
+    public override bool HandleBack()
+    {
+        if (_expandConfirm != null && _expandConfirm.IsOpen)
+        {
+            _expandConfirm.Close();
+            return true;
+        }
+
+        return _filterButton.ClosePanel();
     }
 
     protected override void BindEvents()
@@ -119,20 +133,6 @@ public class InventoryScreen : UiScreenBehaviour
         Refresh();
     }
 
-    /// <summary>
-    /// 확장 확인 창 → 필터 창 순으로 열려 있는 것부터 닫는다
-    /// </summary>
-    public override bool HandleBack()
-    {
-        if (_expandConfirm != null && _expandConfirm.IsOpen)
-        {
-            _expandConfirm.Close();
-            return true;
-        }
-
-        return _filterButton.ClosePanel();
-    }
-
     //다시 들어오면 필터 없이 맨 위부터. 열려 있던 확장 확인 창도 닫는다
     protected override void OnHidden()
     {
@@ -143,6 +143,7 @@ public class InventoryScreen : UiScreenBehaviour
         _grid.ScrollToTop();
     }
 
+    //카드를 누르면 상세 보기
     private void OnCardClicked(int instanceId)
     {
         _onCardSelected?.Invoke(instanceId);
@@ -181,6 +182,7 @@ public class InventoryScreen : UiScreenBehaviour
         Refresh();
     }
 
+    //로비로
     private void OnBackClicked()
     {
         _onBack?.Invoke();

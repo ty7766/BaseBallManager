@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,11 +24,10 @@ public class UiEffectLayer
     private static readonly Color CombineTint = new Color(0.45f, 0.75f, 1f, 0.65f);
     private static readonly Color CombineGradeUpTint = new Color(1f, 0.72f, 0.25f, 0.7f);
 
-    public RectTransform Root => _root;
-
     private readonly RectTransform _root;
     private readonly List<Image> _pool = new List<Image>(PoolCapacity);
-    private readonly List<UiTween> _running = new List<UiTween>(PoolCapacity);
+    //조각마다 돌고 있는 트윈. 조각을 다시 쓸 때 앞 트윈을 끊어야 두 트윈이 한 조각을 움직이지 않는다
+    private readonly UiTween[] _particleTweens = new UiTween[PoolCapacity];
     private readonly List<RawImage> _flipbooks = new List<RawImage>(FlipbookPoolCapacity);
     private readonly UiTween[] _flipbookTweens = new UiTween[FlipbookPoolCapacity];
     private readonly Dictionary<string, Texture2D> _flipbookTextures = new Dictionary<string, Texture2D>(3);
@@ -79,13 +78,12 @@ public class UiEffectLayer
     /// </summary>
     public void Clear()
     {
-        foreach (UiTween tween in _running)
-            UiAnimator.Cancel(tween);
-
-        _running.Clear();
-
-        foreach (Image particle in _pool)
-            particle.gameObject.SetActive(false);
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            UiAnimator.Cancel(_particleTweens[i]);
+            _particleTweens[i] = null;
+            _pool[i].gameObject.SetActive(false);
+        }
 
         for (int i = 0; i < _flipbooks.Count; i++)
         {
@@ -98,7 +96,7 @@ public class UiEffectLayer
     //파티클 1개를 던진다. 위로 솟았다 중력에 떨어지는 포물선
     private void EmitOne(Vector2 origin, UiParticleSettings settings, float colorAmount)
     {
-        Image particle = TakeParticle(settings.SpritePath);
+        Image particle = TakeParticle(settings.SpritePath, out int poolIndex);
         float size = Random.Range(settings.MinSize, settings.MaxSize);
 
         particle.color = settings.PickColor(colorAmount);
@@ -118,7 +116,8 @@ public class UiEffectLayer
         float spin = settings.Spin ? Random.Range(-540f, 540f) : 0f;
         float lifetime = settings.Lifetime;
 
-        UiTween tween = UiAnimator.Play(lifetime, t =>
+        UiAnimator.Cancel(_particleTweens[poolIndex]);
+        _particleTweens[poolIndex] = UiAnimator.Play(lifetime, t =>
         {
             float time = t * lifetime;
 
@@ -133,11 +132,6 @@ public class UiEffectLayer
 
             particle.color = new Color(color.r, color.g, color.b, 1f - t * t);
         }, () => particle.gameObject.SetActive(false), UiEase.Linear);
-
-        _running.Add(tween);
-
-        if (_running.Count > PoolCapacity)
-            _running.RemoveRange(0, _running.Count - PoolCapacity);
     }
 
     //플립북 한 번. 칸을 처음부터 끝까지 넘기고 마지막(빈) 칸에서 숨는다
@@ -189,6 +183,7 @@ public class UiEffectLayer
         return slot;
     }
 
+    //플립북 텍스처. 이름마다 한 번만 읽는다
     private Texture2D GetFlipbookTexture(string textureName)
     {
         if (_flipbookTextures.TryGetValue(textureName, out Texture2D texture))
@@ -222,7 +217,7 @@ public class UiEffectLayer
     }
 
     //조각을 돌려쓴다. 한 바퀴 돌면 가장 오래된 것을 다시 쓴다
-    private Image TakeParticle(string spritePath)
+    private Image TakeParticle(string spritePath, out int poolIndex)
     {
         if (_pool.Count < PoolCapacity)
         {
@@ -233,11 +228,14 @@ public class UiEffectLayer
             created.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             created.gameObject.SetActive(false);
             _pool.Add(created);
+            poolIndex = _pool.Count - 1;
 
             return created;
         }
 
-        Image reused = _pool[_nextIndex];
+        poolIndex = _nextIndex;
+
+        Image reused = _pool[poolIndex];
 
         _nextIndex = (_nextIndex + 1) % _pool.Count;
 

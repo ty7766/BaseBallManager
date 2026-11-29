@@ -1,12 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using TMPro;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리·뽑기 결과·카드 선택 모달이 공유한다.
-/// 보이는 줄(+위아래 한 줄)만큼의 칸만 만들어 스크롤할 때 돌려 쓴다. 카드 수만큼 칸을 켜 두면 RectMask2D 가 매 프레임 전부를 훑는다
+/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택이 공유한다.
+/// 보이는 줄(+위아래 한 줄)만큼의 칸만 공용 풀(CardCellPool)에서 빌려 스크롤할 때 돌려 쓰고, 화면을 떠나면 돌려준다
 /// </summary>
 public class CardGridView : UiWidgetBehaviour
 {
@@ -27,6 +28,14 @@ public class CardGridView : UiWidgetBehaviour
     private const float EdgeLineGap = 14f;
     private const float EdgeLineThickness = 4f;
     private const float EdgeLineAlpha = 0.85f;
+    //칸이 아무 자리도 맡지 않은 상태
+    private const int NoSlot = -1;
+
+    //프로파일러 계측 이름 (목록 교체 전체 · 표시 정보 만들기 · 칸 만들기 · 칸 채우기)
+    private static readonly ProfilerMarker SetCardsMarker = new ProfilerMarker("BBM.Grid.SetCards");
+    private static readonly ProfilerMarker MakeInfosMarker = new ProfilerMarker("BBM.Grid.MakeInfos");
+    private static readonly ProfilerMarker CreateCellsMarker = new ProfilerMarker("BBM.Grid.CreateCells");
+    private static readonly ProfilerMarker BindCellMarker = new ProfilerMarker("BBM.Grid.BindCell");
 
     /// <summary>
     /// 현재 깔려 있는 카드 수
@@ -35,44 +44,45 @@ public class CardGridView : UiWidgetBehaviour
 
     [SerializeField] private RectTransform _content;
     [SerializeField] private TextMeshProUGUI _emptyText;
-    private readonly List<CardCellView> _cells = new List<CardCellView>(32);
-    private readonly HashSet<int> _selected = new HashSet<int>();
     [SerializeField] private int _columns;
     [SerializeField] private float _cellWidth = DefaultCellWidth;
     //0보다 크면 이 높이 안에서 세로 가운데로 모은다 (뽑기 결과)
     [SerializeField] private float _centerInHeight;
 
+    private readonly List<CardCellView> _cells = new List<CardCellView>(32);
+    private readonly HashSet<int> _selected = new HashSet<int>();
+    private readonly List<RectTransform> _leadingTiles = new List<RectTransform>(2);
+    //깔 카드 전체. 칸은 이 중 보이는 몇 장에만 붙는다
+    private readonly List<CardDisplayInfo> _items = new List<CardDisplayInfo>(64);
+    //칸마다 지금 맡은 자리 번호(앞 타일 포함). NoSlot 이면 비어 있다
+    private readonly List<int> _cellSlots = new List<int>(32);
+    private readonly List<int> _wantedSlots = new List<int>(32);
+
     private Action<int> _onCardClicked;
+    //칸에 넘길 누름 동작. 칸을 빌릴 때마다 대리자를 새로 만들지 않도록 한 번만 만든다
+    private Action<int> _cellClickAction;
     private Func<CardDisplayInfo, string> _blockedReason;
     private Action<int> _onCardLongPressed;
     private Scrollbar _scrollbar;
     private ScrollRect _scroll;
-    private readonly List<RectTransform> _leadingTiles = new List<RectTransform>(2);
     private bool _checkSelection;
     private bool _edgeLinesBuilt;
-    //깔 카드 전체. 칸은 이 중 보이는 몇 장에만 붙는다
-    private readonly List<CardDisplayInfo> _items = new List<CardDisplayInfo>(64);
-    //칸마다 지금 맡은 자리 번호(앞 타일 포함). -1 이면 비어 있다
-    private readonly List<int> _cellSlots = new List<int>(32);
-    private readonly List<int> _wantedSlots = new List<int>(32);
     private float _layoutCellWidth;
     private float _rowPitch;
     private float _offsetX;
     private float _offsetY;
+
+    //화면을 떠나면 빌린 칸을 공용 풀에 돌려준다. 다음에 보이는 카드 목록이 빌려 쓴다
+    private void OnDisable()
+    {
+        ReturnCells();
+    }
 
     //화면 높이가 바뀌면(세로가 긴 기기) 보이는 줄 수도 바뀐다
     private void OnRectTransformDimensionsChange()
     {
         if (_items.Count > 0)
             RefreshVisibleCells();
-    }
-
-    protected override void BindEvents()
-    {
-        ScrollRect scroll = GetScroll();
-
-        if (scroll != null)
-            scroll.onValueChanged.AddListener(OnScrolled);
     }
 
     /// <summary>
@@ -82,22 +92,9 @@ public class CardGridView : UiWidgetBehaviour
     {
         CardGridView view = CreateNode<CardGridView>(parent, "CardGrid");
 
-        view.BuildWidget(parent, columns);
+        view.BuildWidget(columns);
 
         return view;
-    }
-
-    //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent, int columns = DefaultColumns)
-    {
-        _columns = Mathf.Max(1, columns);
-
-        ScrollRect scroll = UiBuilder.CreateVerticalScroll(Root, "GridScroll", out _content);
-        UiBuilder.Stretch(scroll.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
-
-        _emptyText = UiBuilder.CreateText(Root, "Empty", 34f, UiPalette.Text3, TextAlignmentOptions.Center);
-        UiBuilder.Stretch(_emptyText.rectTransform, 0f, 0f, 0f, 0f);
-        _emptyText.text = "카드가 없습니다";
     }
 
     /// <summary>
@@ -111,7 +108,7 @@ public class CardGridView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 카드를 2초 길게 누르면 instanceId를 넘긴다 (상세 보기)
+    /// 카드를 길게 누르면 instanceId를 넘긴다 (상세 보기)
     /// </summary>
     public void SetLongPressHandler(Action<int> onCardLongPressed)
     {
@@ -137,7 +134,7 @@ public class CardGridView : UiWidgetBehaviour
         _onCardClicked = onCardClicked;
 
         foreach (CardCellView cell in _cells)
-            cell.SetClickHandler(onCardClicked == null ? null : OnCellClicked);
+            cell.SetClickHandler(GetCellClickAction());
     }
 
     /// <summary>
@@ -145,55 +142,8 @@ public class CardGridView : UiWidgetBehaviour
     /// </summary>
     public void SetCards(IReadOnlyList<int> instanceIds)
     {
-        EnsureScrollbar();
-        EnsureEdgeLines();
-
-        _items.Clear();
-
-        if (instanceIds != null)
-        {
-            for (int i = 0; i < instanceIds.Count; i++)
-            {
-                if (CardDisplayInfo.TryCreate(instanceIds[i], out CardDisplayInfo info))
-                    _items.Add(info);
-            }
-        }
-
-        int leading = _leadingTiles.Count;
-        float cellWidth = _cellWidth > 0f ? _cellWidth : DefaultCellWidth;
-        float cellHeight = cellWidth * CardView.BaseHeight / CardView.BaseWidth;
-        float rowWidth = _columns * (cellWidth + ColumnGap) - ColumnGap;
-
-        _layoutCellWidth = cellWidth;
-        _rowPitch = cellHeight + RowGap;
-        _offsetX = Mathf.Max(0f, (GridWidth - rowWidth) * 0.5f);
-        _offsetY = 0f;
-
-        if (_centerInHeight > 0f && _items.Count > 0)
-        {
-            int plannedRows = (_items.Count + leading + _columns - 1) / _columns;
-            float blockHeight = plannedRows * _rowPitch - RowGap;
-
-            _offsetY = Mathf.Max(0f, (_centerInHeight - blockHeight) * 0.5f - CenterNudgeUp);
-        }
-
-        for (int i = 0; i < leading; i++)
-        {
-            CardCellView.PlaceInGrid(_leadingTiles[i], i % _columns, i / _columns, ColumnGap, RowGap,
-                cellWidth, _offsetX, _offsetY);
-        }
-
-        Count = _items.Count;
-
-        int rows = (leading + Count + _columns - 1) / _columns;
-
-        _content.sizeDelta = new Vector2(0f, _offsetY + rows * _rowPitch);
-        _emptyText.gameObject.SetActive(leading + Count == 0);
-
-        for (int i = 0; i < _cellSlots.Count; i++)
-            _cellSlots[i] = -1;
-
-        RefreshVisibleCells();
+        using (SetCardsMarker.Auto())
+            ReplaceCards(instanceIds);
     }
 
     /// <summary>
@@ -212,8 +162,10 @@ public class CardGridView : UiWidgetBehaviour
         if (tiles == null)
             return;
 
-        foreach (RectTransform tile in tiles)
+        for (int i = 0; i < tiles.Count; i++)
         {
+            RectTransform tile = tiles[i];
+
             if (tile == null)
                 continue;
 
@@ -240,16 +192,16 @@ public class CardGridView : UiWidgetBehaviour
     /// </summary>
     public void RefreshBlocked()
     {
+        int leading = _leadingTiles.Count;
+
         for (int i = 0; i < _cells.Count; i++)
         {
-            if (_cellSlots[i] < 0)
+            int slot = _cellSlots[i];
+
+            if (slot == NoSlot)
                 continue;
 
-            string reason = _blockedReason != null && CardDisplayInfo.TryCreate(_cells[i].InstanceId, out CardDisplayInfo info)
-                ? _blockedReason(info)
-                : null;
-
-            _cells[i].SetBlocked(reason);
+            _cells[i].SetBlocked(_blockedReason == null ? null : _blockedReason(_items[slot - leading]));
         }
     }
 
@@ -268,7 +220,7 @@ public class CardGridView : UiWidgetBehaviour
 
         for (int i = 0; i < _cells.Count; i++)
         {
-            if (_cellSlots[i] >= 0)
+            if (_cellSlots[i] != NoSlot)
                 _cells[i].SetSelected(_selected.Contains(_cells[i].InstanceId), true);
         }
     }
@@ -309,6 +261,82 @@ public class CardGridView : UiWidgetBehaviour
     public void SetEmptyMessage(string message)
     {
         _emptyText.text = message;
+    }
+
+    protected override void BindEvents()
+    {
+        ScrollRect scroll = GetScroll();
+
+        if (scroll != null)
+            scroll.onValueChanged.AddListener(OnScrolled);
+    }
+
+    //생성자 본문. 베이크에서 한 번만 돈다
+    private void BuildWidget(int columns)
+    {
+        _columns = Mathf.Max(1, columns);
+
+        ScrollRect scroll = UiBuilder.CreateVerticalScroll(Root, "GridScroll", out _content);
+        UiBuilder.Stretch(scroll.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+
+        _emptyText = UiBuilder.CreateText(Root, "Empty", 34f, UiPalette.Text3, TextAlignmentOptions.Center);
+        UiBuilder.Stretch(_emptyText.rectTransform, 0f, 0f, 0f, 0f);
+        _emptyText.text = "카드가 없습니다";
+    }
+
+    //목록을 교체하고 보이는 칸만 다시 채운다
+    private void ReplaceCards(IReadOnlyList<int> instanceIds)
+    {
+        EnsureScrollbar();
+        EnsureEdgeLines();
+
+        _items.Clear();
+
+        if (instanceIds != null)
+        {
+            using (MakeInfosMarker.Auto())
+            {
+                for (int i = 0; i < instanceIds.Count; i++)
+                {
+                    if (CardDisplayInfo.TryCreate(instanceIds[i], out CardDisplayInfo info))
+                        _items.Add(info);
+                }
+            }
+        }
+
+        int leading = _leadingTiles.Count;
+        float cellWidth = _cellWidth > 0f ? _cellWidth : DefaultCellWidth;
+        float cellHeight = cellWidth * CardView.BaseHeight / CardView.BaseWidth;
+        float rowWidth = _columns * (cellWidth + ColumnGap) - ColumnGap;
+
+        _layoutCellWidth = cellWidth;
+        _rowPitch = cellHeight + RowGap;
+        _offsetX = Mathf.Max(0f, (GridWidth - rowWidth) * 0.5f);
+        _offsetY = 0f;
+
+        if (_centerInHeight > 0f && _items.Count > 0)
+        {
+            int plannedRows = (_items.Count + leading + _columns - 1) / _columns;
+            float blockHeight = plannedRows * _rowPitch - RowGap;
+
+            _offsetY = Mathf.Max(0f, (_centerInHeight - blockHeight) * 0.5f - CenterNudgeUp);
+        }
+
+        for (int i = 0; i < leading; i++)
+        {
+            CardCellView.PlaceInGrid(_leadingTiles[i], i % _columns, i / _columns, ColumnGap, RowGap,
+                cellWidth, _offsetX, _offsetY);
+        }
+
+        Count = _items.Count;
+
+        int rows = (leading + Count + _columns - 1) / _columns;
+
+        _content.sizeDelta = new Vector2(0f, _offsetY + rows * _rowPitch);
+        _emptyText.gameObject.SetActive(leading + Count == 0);
+
+        ClearCellSlots();
+        RefreshVisibleCells();
     }
 
     //오른쪽 맨 끝 열에서도 어디까지 내렸는지 보이게 한다. 이미 구운 화면 프리팹도 다시 굽지 않게 처음 깔 때 만든다
@@ -372,7 +400,7 @@ public class CardGridView : UiWidgetBehaviour
         _wantedSlots.Clear();
 
         for (int i = 0; i < pool; i++)
-            _wantedSlots.Add(-1);
+            _wantedSlots.Add(NoSlot);
 
         for (int slot = Mathf.Max(firstSlot, leading); slot < endSlot; slot++)
             _wantedSlots[slot % pool] = slot;
@@ -381,10 +409,10 @@ public class CardGridView : UiWidgetBehaviour
         {
             int wanted = _wantedSlots[i];
 
-            if (wanted < 0)
+            if (wanted == NoSlot)
             {
                 _cells[i].SetVisible(false);
-                _cellSlots[i] = -1;
+                _cellSlots[i] = NoSlot;
                 continue;
             }
 
@@ -417,6 +445,13 @@ public class CardGridView : UiWidgetBehaviour
     //칸 하나에 자리 하나의 카드를 붙인다
     private void BindCell(int cellIndex, int slot)
     {
+        using (BindCellMarker.Auto())
+            FillCell(cellIndex, slot);
+    }
+
+    //칸을 켜고 카드 · 위치 · 선택 · 막힘 표시를 채운다
+    private void FillCell(int cellIndex, int slot)
+    {
         CardCellView cell = _cells[cellIndex];
         CardDisplayInfo info = _items[slot - _leadingTiles.Count];
 
@@ -429,28 +464,57 @@ public class CardGridView : UiWidgetBehaviour
         _cellSlots[cellIndex] = slot;
     }
 
-    //칸은 보이는 자리 수만큼만 만든다. 칸 수가 늘면 나머지 짝이 바뀌므로 전부 다시 붙인다
+    //칸은 보이는 자리 수만큼만 공용 풀에서 빌린다. 다른 목록이 쓰던 칸일 수 있어 누름 · 체크 방식을 이 목록 것으로 맞춘다.
+    //칸 수가 늘면 나머지 짝이 바뀌므로 전부 다시 붙인다
     private void EnsureCellCount(int count)
     {
         if (_cells.Count >= count)
             return;
 
-        while (_cells.Count < count)
+        using (CreateCellsMarker.Auto())
         {
-            CardCellView created = new CardCellView(_content);
+            while (_cells.Count < count)
+            {
+                CardCellView cell = CardCellPool.Rent(_content);
 
-            created.SetClickHandler(_onCardClicked == null ? null : OnCellClicked);
-            created.SetLongPressHandler(_onCardLongPressed);
-            created.SetCheckStyle(_checkSelection);
-            created.SetVisible(false);
-            _cells.Add(created);
-            _cellSlots.Add(-1);
+                cell.SetClickHandler(GetCellClickAction());
+                cell.SetLongPressHandler(_onCardLongPressed);
+                cell.SetCheckStyle(_checkSelection);
+                _cells.Add(cell);
+                _cellSlots.Add(NoSlot);
+            }
         }
 
-        for (int i = 0; i < _cells.Count; i++)
-            _cellSlots[i] = -1;
+        ClearCellSlots();
     }
 
+    //빌린 칸을 모두 풀에 돌려준다. 다시 보일 때 SetCards 가 필요한 만큼 빌린다
+    private void ReturnCells()
+    {
+        for (int i = 0; i < _cells.Count; i++)
+            CardCellPool.Return(_cells[i]);
+
+        _cells.Clear();
+        _cellSlots.Clear();
+    }
+
+    //칸에 넘길 누름 동작. 바깥 핸들러가 없으면 null (칸을 누를 수 없다)
+    private Action<int> GetCellClickAction()
+    {
+        if (_onCardClicked == null)
+            return null;
+
+        return _cellClickAction ??= OnCellClicked;
+    }
+
+    //모든 칸을 빈 칸으로 표시해 다음 갱신에서 다시 붙게 한다
+    private void ClearCellSlots()
+    {
+        for (int i = 0; i < _cellSlots.Count; i++)
+            _cellSlots[i] = NoSlot;
+    }
+
+    //목록에서 카드 번호의 위치. 없으면 -1
     private int IndexOfItem(int instanceId)
     {
         for (int i = 0; i < _items.Count; i++)
@@ -462,11 +526,13 @@ public class CardGridView : UiWidgetBehaviour
         return -1;
     }
 
+    //스크롤할 때마다 보이는 칸을 다시 맞춘다
     private void OnScrolled(Vector2 position)
     {
         RefreshVisibleCells();
     }
 
+    //칸이 넘긴 카드 번호를 바깥으로 전한다
     private void OnCellClicked(int instanceId)
     {
         _onCardClicked?.Invoke(instanceId);

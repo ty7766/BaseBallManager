@@ -216,12 +216,14 @@ public class LineupRowView : UiWidgetBehaviour
         }
     }
 
+    //별을 모두 숨긴다. AI 카드와 빈 칸은 별이 없다
     private void HideStars()
     {
         for (int i = 0; i < MaxStars; i++)
             _stars[i].gameObject.SetActive(false);
     }
 
+    //행 버튼 클릭을 바깥 핸들러로 넘긴다
     private void OnClicked()
     {
         _onClick?.Invoke();

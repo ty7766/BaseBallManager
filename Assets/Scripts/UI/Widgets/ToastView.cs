@@ -8,14 +8,16 @@ using UnityEngine.UI;
 public class ToastView
 {
     private const float ShowSeconds = 2.2f;
-
-    public RectTransform Root => _root;
+    //화면 아래에서 띄워 두는 높이
+    private const float RestBottom = 300f;
 
     private readonly RectTransform _root;
     private readonly CanvasGroup _group;
     private readonly Image _background;
     private readonly TextMeshProUGUI _messageText;
 
+    //진행 중인 등장 · 퇴장 연출. 새 안내가 오면 끊어야 사라지는 연출이 새 안내까지 끄지 않는다
+    private UiTween _tween;
     private float _remainingSeconds;
     private bool _hiding;
 
@@ -26,7 +28,7 @@ public class ToastView
         _root.anchorMin = new Vector2(0.5f, 0f);
         _root.anchorMax = new Vector2(0.5f, 0f);
         _root.pivot = new Vector2(0.5f, 0f);
-        _root.anchoredPosition = new Vector2(0f, 300f);
+        _root.anchoredPosition = new Vector2(0f, RestBottom);
         _root.sizeDelta = new Vector2(900f, 96f);
 
         _group = _root.gameObject.AddComponent<CanvasGroup>();
@@ -58,7 +60,9 @@ public class ToastView
         _root.gameObject.SetActive(true);
         _root.SetAsLastSibling();
 
-        UiEffects.SlideUp(_root, _group, 40f, 0.24f);
+        UiAnimator.Cancel(_tween);
+        _root.anchoredPosition = new Vector2(0f, RestBottom);
+        _tween = UiEffects.SlideUp(_root, _group, 40f, 0.24f);
     }
 
     /// <summary>
@@ -75,6 +79,6 @@ public class ToastView
             return;
 
         _hiding = true;
-        UiEffects.FadeOutAndHide(_group);
+        _tween = UiEffects.FadeOutAndHide(_group);
     }
 }

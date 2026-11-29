@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 /// <summary>
@@ -17,8 +16,15 @@ public static class UiPrefabBaker
     private const string SelectedMenu = "Tools/BaseBallManager/선택한 UI 프리팹만 굽기";
     private const string SelectedContextMenu = "Assets/BaseBallManager/이 화면 프리팹만 다시 굽기";
 
+    //화면 이름 등록 순서 (첫 화면 = 타이틀). 아래 Bakers 를 만들며 채우므로 먼저 선언한다
+    private static readonly List<string> OrderedScreenNames = new List<string>(20);
     //화면 이름(= 클래스 이름 = 프리팹 파일명) → 조립해 굽는 함수. 모두 굽기와 골라 굽기가 같은 목록을 쓴다
     private static readonly Dictionary<string, Func<RectTransform, int>> Bakers = CreateBakers();
+
+    /// <summary>
+    /// 굽는 화면 이름 (등록 순서, 첫 화면이 타이틀). 씬에 UI 를 까는 도구가 같은 목록을 쓴다
+    /// </summary>
+    public static IReadOnlyList<string> ScreenNames => OrderedScreenNames;
 
     [MenuItem("Tools/BaseBallManager/UI 프리팹 모두 굽기", false, 11)]
     public static void BakeAll()
@@ -98,6 +104,7 @@ public static class UiPrefabBaker
         string screenName = typeof(T).Name;
 
         bakers[screenName] = parent => Bake<T>(parent, screenName);
+        OrderedScreenNames.Add(screenName);
     }
 
     //Project 창에서 고른 것 중 목록에 있는 화면 프리팹만 추린다
@@ -156,23 +163,12 @@ public static class UiPrefabBaker
         Debug.Log($"[UiPrefabBaker]: 화면 {baked}장을 '{PrefabFolder}' 에 구웠습니다");
     }
 
-    //GameUiBootstrap 과 같은 캔버스 설정. 씬에 저장되지 않는다
+    //런타임과 같은 캔버스(GameUiBootstrap.CreateCanvas). 씬에 저장되지 않는다
     private static GameObject CreateBakeRoot()
     {
-        GameObject bakeRoot = new GameObject(BakeRootName, typeof(RectTransform));
+        GameObject bakeRoot = GameUiBootstrap.CreateCanvas(BakeRootName).gameObject;
 
         bakeRoot.hideFlags = HideFlags.DontSave;
-
-        Canvas canvas = bakeRoot.AddComponent<Canvas>();
-
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-
-        CanvasScaler scaler = bakeRoot.AddComponent<CanvasScaler>();
-
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = UiBuilder.DesignSize;
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0f;
 
         return bakeRoot;
     }

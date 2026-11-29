@@ -1,3 +1,4 @@
+﻿using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -65,16 +66,16 @@ public class StandingsRowView : UiWidgetBehaviour
     {
         TeamRecord record = standing.Record;
 
-        _rankText.text = standing.Rank.ToString();
+        _rankText.text = NumberTexts.Get(standing.Rank);
         _teamText.text = record.TeamName;
         _teamText.color = isPlayerTeam ? UiPalette.AccentGold : UiPalette.Text1;
         _logo.SetTeam(record.TeamName);
         _highlight.enabled = isPlayerTeam;
-        _numberTexts[0].text = record.Wins.ToString();
-        _numberTexts[1].text = record.Losses.ToString();
-        _numberTexts[2].text = record.Draws.ToString();
-        _numberTexts[3].text = record.WinRate.ToString("0.000");
-        _numberTexts[4].text = standing.GamesBehind.ToString("0.0");
+        _numberTexts[0].text = NumberTexts.Get(record.Wins);
+        _numberTexts[1].text = NumberTexts.Get(record.Losses);
+        _numberTexts[2].text = NumberTexts.Get(record.Draws);
+        _numberTexts[3].text = record.WinRate.ToString("0.000", CultureInfo.InvariantCulture);
+        _numberTexts[4].text = standing.GamesBehind.ToString("0.0", CultureInfo.InvariantCulture);
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
@@ -115,6 +116,7 @@ public class StandingsRowView : UiWidgetBehaviour
         }
     }
 
+    //머리줄 글자 한 칸 (순위 · 팀)
     private static void CreateHeaderText(RectTransform header, string label, float x, float width, TextAlignmentOptions alignment)
     {
         TextMeshProUGUI text = UiBuilder.CreateText(header, "Header", 26f, UiPalette.Text3, alignment);

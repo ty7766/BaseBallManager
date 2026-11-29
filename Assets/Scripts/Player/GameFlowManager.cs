@@ -9,7 +9,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     /// <summary>
     /// 선택 가능한 10팀
     /// </summary>
-    public IReadOnlyList<string> SelectableTeamNames => TeamNames;
+    public IReadOnlyList<string> SelectableTeamNames => LeagueTeams.Names;
 
     [Header("게임 시작 지급")]
     [SerializeField, Tooltip("튜토리얼 완료 보상 일반 뽑기권")]
@@ -23,11 +23,6 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
 
     [SerializeField, Tooltip("팀별 시작 지급 시그니쳐 카드 표. 비워두면 시작 카드를 지급하지 않는다")]
     private StartingSignatureTable _startingSignatureTable;
-
-    private static readonly string[] TeamNames =
-    {
-        "기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키움", "롯데"
-    };
 
     private PlayerSaveService _saveService;
     //새 게임을 시작했거나 불러온 뒤에만 자동 저장한다 (빈 상태로 세이브를 덮어쓰지 않게)
@@ -171,7 +166,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         if (string.IsNullOrEmpty(teamName))
             return false;
 
-        foreach (string name in TeamNames)
+        foreach (string name in LeagueTeams.Names)
         {
             if (name == teamName)
                 return true;

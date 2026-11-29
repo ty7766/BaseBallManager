@@ -57,6 +57,18 @@ public class CurrencyBarView : UiWidgetBehaviour
         return view;
     }
 
+    /// <summary>
+    /// 보유량을 다시 읽는다. 재화가 바뀔 수 있는 행동 뒤에 호출한다
+    /// </summary>
+    public void Refresh()
+    {
+        if (CurrencyManager.Instance == null)
+            return;
+
+        for (int i = 0; i < _shownTypes.Length; i++)
+            _amountTexts[i].text = FormatAmount(CurrencyManager.Instance.GetAmount(_shownTypes[i]));
+    }
+
     //생성자 본문. 베이크에서 한 번만 돈다
     private void BuildWidget(CurrencyType[] shownTypes)
     {
@@ -84,29 +96,11 @@ public class CurrencyBarView : UiWidgetBehaviour
         }
     }
 
-    /// <summary>
-    /// 보유량을 다시 읽는다. 재화가 바뀔 수 있는 행동 뒤에 호출한다
-    /// </summary>
-    public void Refresh()
+    //재화 아이콘 스프라이트 경로. 아이콘 없는 재화를 줄에 넣으면 베이크 때 알린다
+    private static string GetIconPath(CurrencyType type)
     {
-        if (CurrencyManager.Instance == null)
-            return;
-
-        for (int i = 0; i < _shownTypes.Length; i++)
-            _amountTexts[i].text = FormatAmount(CurrencyManager.Instance.GetAmount(_shownTypes[i]));
+        return CurrencyIcons.GetPath(type) ?? throw new System.ArgumentException($"아이콘이 없는 재화: {type}");
     }
-
-    //재화 아이콘 스프라이트 경로
-    private static string GetIconPath(CurrencyType type) => type switch
-    {
-        CurrencyType.Gold => "Currency/currency_gold",
-        CurrencyType.Point => "Currency/currency_point",
-        CurrencyType.GoldenGlovePoint => "Currency/currency_goldenglove_point",
-        CurrencyType.NormalTicket => "Currency/currency_normal_ticket",
-        CurrencyType.SignatureTicket => "Currency/currency_signature_ticket",
-        CurrencyType.TrainCard => "Currency/currency_train_card",
-        _ => throw new System.ArgumentException($"아이콘이 없는 재화: {type}")
-    };
 
     //네 자리가 넘어가면 천 단위로 줄여 표기한다 (칸이 좁다)
     private static string FormatAmount(int amount)

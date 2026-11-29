@@ -19,7 +19,9 @@
 | **UI 프리팹 전환** | ✅ **완료** (세션 56) — 화면 19장을 `Resources/UI/Screens` 에 구웠다. 2-0-C 참고 |
 | **11 튜토리얼** | ⏭️ 미착수 (최종 작업). 새 게임 → 뽑기권 지급 → 안내 토스트까지는 흐름에 들어가 있다 |
 
-**현재 트랙: 전체 코드 검수·리팩토링** (세션 41 착수, 브랜치 `refactoring/Code-Structure-Refactoring`)
+**현재 트랙: 2차 리팩토링 · 최적화** (세션 70 착수, 브랜치 `feature/optimization`) — 계획은 2-0, 파일 목록은 1-1, 기준선은 1-2
+
+**1차 트랙 (완료): 전체 코드 검수·리팩토링** (세션 41~48, 브랜치 `refactoring/Code-Structure-Refactoring`, PR #19 · `bff7059` 머지)
 
 작성 순서(git 커밋 기준)대로 `.cs` 한 개씩 검수한다.
 **세션 46부터 Claude가 검수 → 수정 적용 → 커밋까지 직접 수행한다.** (세션 45까지는 diff 제시만 하고 작성자가 반영)
@@ -48,9 +50,470 @@
 **세션 48: 3회차 전수 검수 — 결함 9종을 하니스로 실측 확인한 뒤 전부 수정.** 검증 50건 전건 통과.
 남은 미해결은 아래 2-1의 🔴 `StatBaseline` 드리프트 하나뿐이다 (코드가 아니라 데이터 문제).
 
+### 1-1. 2차 리팩토링 · 최적화 대상 (세션 70, 11-18)
+
+- 대상: 1차 머지(`bff7059`, 09-27) 이후 추가 · 수정된 `.cs` — 런타임 135개(약 26,000줄) + 에디터 도구 12개. `Plugins/Demigiant/DOTween` 모듈 9개는 외부 코드라 제외
+- 방식: #1~#42 는 Claude 가 수정안을 완성 코드로 제시 → **작성자가 직접 입력** → Claude 가 Read 로 확인 · 컴파일 검증 (#37 만 Claude 작성). **#43 부터는 작성자 요청(11-22)으로 Claude 가 직접 수정 · 컴파일 · 프리팹 굽기 · 플레이 확인까지 한다**
+- 순서: 1차와 같이 커밋 순. 같은 커밋 안에서는 로직 → `UI/Core` → `Widgets` → `Screens` → `Flow` (의존 받는 쪽 먼저)
+- `미미` = 1차 때 전문을 본 파일에 시그니처 전파 · 주석 삭제만 있었던 것 → 바뀐 줄만 확인
+- 기준선 먼저: 현재 코드로 개발 빌드를 폰에 깔고 화면별 프로파일러 수치를 기록한다. 기기에서 병목으로 드러난 파일은 순서와 무관하게 앞당긴다
+
+| # | 파일 | 구분 | 줄 | 상태 |
+|---|---|---|---|---|
+| 1 | `Player/SubstitutionMode.cs` | 신규 | 8 | ✅ |
+| 2 | `Simulation/HitterSnapshot.cs` | 수정 +16 −1 | 37 | ✅ |
+| 3 | `Simulation/PitcherSnapshot.cs` | 수정 +16 −1 | 37 | ✅ |
+| 4 | `Simulation/PitcherState.cs` | 수정 +1 −1 · 미미 | 83 | ✅ |
+| 5 | `Builders/SimulationContextBuilder.cs` | 수정 +2 −2 · 미미 | 181 | ✅ |
+| 6 | `Builders/AiRosterBuilder.cs` | 수정 +2 −2 · 미미 | 146 | ✅ |
+| 7 | `Simulation/GamePlaybackDriver.cs` | 신규 | 173 | ✅ |
+| 8 | `Player/PlayerSaveData.cs` | 수정 +21 −0 | 90 | ✅ |
+| 9 | `Player/PlayerDataManager.cs` | 수정 +35 −1 | 114 | ✅ |
+| 10 | `Player/PlayerSaveService.cs` | 수정 +60 −2 | 435 | ✅ |
+| 11 | `League/LeagueManager.cs` | 수정 +57 −0 | 461 | ✅ |
+| 12 | `Cards/CardMasterData.cs` | 수정 +24 −1 | 55 | ✅ |
+| 13 | `Cards/HitterMasterData.cs` | 수정 +2 −2 · 미미 | 21 | ✅ |
+| 14 | `Cards/PitcherMasterData.cs` | 수정 +2 −2 · 미미 | 21 | ✅ |
+| 15 | `CSVParse/CardCSVLoader.cs` | 수정 +41 −4 | 219 | ✅ |
+| 16 | `Simulation/GameSession.cs` | 수정 +5 −0 · 미미 | 102 | ✅ |
+| 17 | `Simulation/LiveGameController.cs` | 수정 +32 −0 | 122 | ✅ |
+| 18 | `League/LeagueRunner.cs` | 수정 +75 −0 | 159 | ✅ |
+| 19 | `UI/Core/LeagueTierNames.cs` | 신규 | 26 | ✅ |
+| 20 | `UI/Core/PlayerLabelFormat.cs` | 신규 | 34 | ✅ |
+| 21 | `UI/Core/UiPalette.cs` | 신규 | 186 | ✅ |
+| 22 | `UI/Core/UiSprites.cs` | 신규 | 81 | ✅ |
+| 23 | `UI/Core/UiFontProvider.cs` | 신규 | 105 | ✅ |
+| 24 | `UI/Core/PlayLogTextProvider.cs` | 신규 | 103 | ✅ |
+| 25 | `UI/Core/UiBuilder.cs` | 신규 | 349 | ✅ |
+| 26 | `UI/Core/UiRouter.cs` | 신규 | 88 | ✅ |
+| 27 | `UI/Widgets/UiRowState.cs` | 신규 | 11 | ✅ |
+| 28 | `UI/Widgets/CardVisualLookup.cs` | 신규 | 49 | ✅ |
+| 29 | `UI/Widgets/StaminaBarView.cs` | 신규 | 76 | ✅ |
+| 30 | `UI/Widgets/TeamEmblemView.cs` | 신규 | 85 | ✅ |
+| 31 | `UI/Widgets/PlayerChipView.cs` | 신규 | 112 | ✅ |
+| 32 | `UI/Widgets/BaseDiamondView.cs` | 신규 | 126 | ✅ |
+| 33 | `UI/Widgets/StatTableView.cs` | 신규 | 156 | ✅ |
+| 34 | `UI/Widgets/LineScoreView.cs` | 신규 | 180 | ✅ |
+| 35 | `UI/Widgets/ScoreboardView.cs` | 신규 | 218 | ✅ |
+| 36 | `UI/Widgets/LineupRowView.cs` | 신규 | 229 | ✅ |
+| 37 | `UI/Widgets/PlayLogView.cs` | 신규 | 376 | ✅ Claude 작성(작성자 요청) · 줄 칸 32개를 돌려 쓰는 구조 + `PlayLogRowView` · `PlayLogEntry` · `PlayLogEntryKind` 신규. 중계 GameObject 경기당 약 700 → 224 · 첫 경기 TMP 생성 약 300 → 0. `LiveGameScreen` 프리팹 다시 구움. 플레이 확인 중 기존 버그 수정: 경기 초반(내용 < 뷰포트) 정규화 위치가 소수점 오차로 1 이 돼 최신 따라가기가 저절로 풀림 → 맨 아래에서 올라간 거리(40px)로 판정 |
+| 38 | `UI/Screens/TitleScreen.cs` | 신규 | 231 | ✅ private 주석 3개 |
+| 39 | `UI/Screens/TeamSelectScreen.cs` | 신규 | 154 | ✅ `EnsureButton` 반복마다 같은 격자 폭·왼쪽 계산을 반복문 밖으로 · 주석 3개 |
+| 40 | `UI/Screens/LeagueScreen.cs` | 신규 | 278 | ✅ 리그 없음 갈래가 지난 리그의 티어·진행 글자·순위표를 남기던 문제 → 글자 비우기 + `_standings.Fill` 맨 위로 · 콜백 필드 순서 · 주석 8개 |
+| 41 | `UI/Screens/PreGameScreen.cs` | 신규 | 291 | ✅ 콜백 필드 순서 · 주석 3개 |
+| 42 | `UI/Screens/LiveGameScreen.cs` | 신규 | 247 | ✅ 다음 타자 글자를 타석마다 `NameWithYear` 로 새로 만들던 것 → 캐시된 `DisplayName` (타석당 할당 2 → 0) · 필드 순서 |
+| 43 | `UI/Screens/PauseSubstitutionScreen.cs` | 신규 | 537 | ✅ 내 팀/상대 명단 삼항 8곳 + 현재 투수 삼항 3곳 → `Open` 때 `CacheRosters` · `GetCurrentPitcher` · 선택 없음 `-1` 10곳 → `NoSelection` · 주자 문구 `+=` 조립 → 8칸 표(할당 0) · 패널 비율 상수화. 프리팹 다시 구워 ID 제외 4만 3,697줄 동일 확인 |
+| 44 | `UI/Screens/PostGameScreen.cs` | 신규 | 289 | ✅ 다음 경기에도 지난 투수 탭 · 가로 스크롤이 남던 문제 → `OnHidden` 초기화(+ `StatTableView.ResetScroll`) · 타율 `.000` 형식 + 고정 문화권(쉼표 소수점 기기 대비, `StandingsRowView` 승률도) · 열거자 박싱 제거 |
+| 45 | `UI/Flow/RosterBootstrapper.cs` | 신규 | 70 | ✅ 빠른 시작마다 이미 받은 튜토리얼 보상을 다시 요청해 경고를 찍던 호출 제거 · 뽑기권 부족은 `LogWarning` · 낡은 요약 갱신 |
+| 46 | `UI/Flow/AppFlowController.cs` | 신규 | 546 | ✅ `_currentGame` + `_hasCurrentGame` → `LeagueGame?` (경기 끝나면 비움) · 껍데기 메서드 2개 제거 · `EnterLeague` 저장을 null 검사 헬퍼로 · 생명주기 순서 · 주석 22개 |
+| 47 | `UI/GameUiBootstrap.cs` | 신규 | 97 | ✅ public `CreateCanvas` 위치 · `GetComponent` → 캐스팅 · 주석 |
+| 48 | `Gacha/GachaResult.cs` | 수정 +16 −0 | 33 | ✅ `NoInstanceId` 를 `InventoryManager.InvalidInstanceId` 로 묶음 (같은 뜻의 -1 이 두 곳에 따로 있던 것) |
+| 49 | `Gacha/GachaManager.cs` | 수정 +42 −10 | 401 | ✅ 바뀐 줄(기록 · instanceId 담기) 문제 없음. 인벤토리 공간은 `CanRoll` 이 먼저 확인해 `AddCard` 실패 경로 없음 |
+| 50 | `UI/Core/CardDisplayInfo.cs` | 신규 | 213 | ✅ AI 카드 표시 정보마다 `new CardInstance` (+ 훈련 배열) → 정적 빈 카드 1개 재사용. 중계 칩이 AI 타자마다 부르던 할당 제거 (플레이 실측 2만 회 0B, 예전 회당 약 48B · 값 6장 동일) · 멤버 순서 |
+| 51 | `UI/Core/PlayerPhotoProvider.cs` | 신규 | 124 | ✅ 변경 없음 (원본 12장 LRU 는 List 로 충분 · 대기 콜백 묶기 · 주석 규칙 충족) |
+| 52 | `UI/Widgets/ToastView.cs` | 신규 | 80 | ✅ 안내 2개가 같은 프레임에 뜨면 올라오던 중간 위치를 목표로 읽어 토스트가 40px 아래에 굳던 문제 · 사라지는 중에 온 새 안내가 같이 꺼지던 문제 → 연출을 들고 있다 끊고 제자리에서 시작 (플레이 확인) · 안 쓰는 `Root` 제거. 함께: `AppFlowController.OnClaimSeasonRewards` 가 순위 보상 안내를 곧바로 "다음 리그" 안내로 덮어쓰던 것 수정 |
+| 53 | `UI/Widgets/CurrencyBarView.cs` | 신규 | 119 | ✅ public `Refresh` 를 `BuildWidget` 위로 |
+| 54 | `UI/Widgets/CardView.cs` | 신규 | 824 | ✅ 그리드 스크롤마다 칸을 다시 그릴 때 만들던 문자열 4개(OVR · 로고 경로 · 이름+연도 · 강화) → 공용 `NumberTexts`(신규, 0~999) · 카드별 이름 / 팀별 경로 / 단계별 강화 글자 캐시 · 두 자리 OVR 최대 폭 글자를 카드마다 10번 재던 것 → 전체 1번 · `SetCard` `in` 전달 · 뒷면 막대 좌표 상수화 · 안 쓰는 `parent` 매개변수 · 멤버 순서 · 주석. 프리팹 다시 구워 ID 제외 동일 확인 · 플레이에서 칸 글자 확인. 메모: 라인업 카드는 뒷면을 만들고 뒤집지 않음 → #62 에서 |
+| 55 | `UI/Widgets/CardCellView.cs` | 신규 | 226 | ✅ 칸을 붙일 때마다 `OnClicked` · `OnLongPressed` 대리자를 4개씩 새로 만들던 것 → 생성자에서 한 번 · 중복 클릭 설정 제거 · public 멤버 위치 · "2초" 낡은 주석 · 주석 |
+| 56 | `UI/Widgets/CardGridView.cs` | 신규 | 474 | ✅ `RefreshBlocked` 가 칸마다 인벤토리 · 마스터를 다시 조회하던 것 → 이미 든 `_items` 사용 · `-1` → `NoSlot` · 직렬화 필드 순서 · 안 쓰는 `parent` · 기본값 매개변수 제거 · 열거자 박싱 1곳 · 주석. 프리팹 3개 다시 구워 ID 제외 동일 |
+| 57 | `UI/Screens/CardPickerScreen.cs` | 신규 | 192 | ✅ 필드 순서 · 목록 `readonly` · 요약 정정(고를 수 없는 카드는 흐리게가 아니라 목록에서 뺀다) · 주석 |
+| 58 | `UI/Screens/CardDetailScreen.cs` | 신규 | 114 | ✅ 뒤집은 채로 닫고 다른 카드를 열면 앞면인데 "다시 누르면 앞면으로" 안내가 남던 문제 → 열 때 앞면 안내로 (플레이 확인) · 필드 순서 · 주석 |
+| 59 | `UI/Screens/LobbyScreen.cs` | 신규 | 201 | ✅ 주석 1개. 엠블럼 `SetTeam` 은 같은 팀이면 건너뛰어 매번 불러도 됨 |
+| 60 | `UI/Screens/InventoryScreen.cs` | 신규 | 188 | ✅ 확장 버튼 비용 "골드 1000" → "골드 1,000" (확인 창과 같은 표기) · 필드 순서 · `HandleBack` 위치 · 주석 |
+| 61 | `UI/Screens/GachaScreen.cs` | 신규 | 453 | ✅ 뽑기 · 배너 넘김마다 카드 마스터 325장을 훑고 정렬하던 대표 카드 모으기 → 배너 종류 · 내 팀이 바뀔 때만 (플레이: 배너 왕복 · 뽑기 뒤에도 같은 3장) · 컴포넌트 `?.` → null 검사 · 이전/다음 배너 · 실패 안내 중복 묶기 · 미리 읽기 코루틴 중첩 정리 · 점 줄 1080 → 설계 폭 · 주석 |
+| 62 | `UI/Screens/LineUpScreen.cs` | 신규 | 647 | ✅ 칸 카드 25장이 한 번도 안 뒤집는 뒷면(장당 28개)까지 만들던 것 → 앞면만 (화면 Transform 약 1,539 → 839, 플레이 실측) · `Refresh` 마다 칸 동작 람다 약 60개를 새로 넘기던 것 → 칸을 만들 때 한 번 · 중복 타순 조회 2번 → 1번 · 칸 수를 `LineUpManager` 상수로 · 안 쓰는 상수 2개 · 자동 편성 분기 묶기 · 멤버 순서 · 주석. 플레이: 칸 누르기 → 선택 모달 · 타순 ◀▶ 중복 표시 · 길게 누르기 → 상세 · X · 자동 편성 정상 |
+| 63 | `UI/Screens/EnhanceScreen.cs` | 신규 | 568 | ✅ 메달 글자 태그가 `CardView` 와 따로 정의돼 있던 것 → `EnhanceBadgeStyle.GetLevelText`(단계별 캐시) 하나로 · `CreatePreviewText` 를 훈련 화면과 함께 부모 `TargetWorkScreen` 으로 · 최대 단계 안내 중복 묶기 · 주석. 플레이: 같은 카드 재료로 +0 → +1 · 재료 소모 · 메달 갱신 |
+| 64 | `UI/Screens/TrainScreen.cs` | 신규 | 390 | ✅ `CreatePreviewText` 부모로 · 스탯 값 `NumberTexts` · "최대 훈련" 글자 / 비용 칩 수 상수 재사용 · `CancelTween` 의 중복 null 검사 · 중첩 enum 위치 · 주석. 플레이: Lv.1 → 2 · 오른 스탯 +2 표시. 강화 · 훈련 · 라인업 프리팹 다시 구워 ID 제외 동일 |
+| 65 | `UI/Screens/CombineScreen.cs` | 신규 | 578 | ✅ 재료가 바뀔 때마다 배선 자식을 `foreach`(박싱) + `GetComponent` 로 훑던 것 → 관 조각 배열 캐시 · 확률 배열 매번 할당 → 필드 · 등급 글자 · 색을 `CardStyle` 공용으로(`CardView` 와 중복) · 잠금/라인업 판정과 작아지며 사라지는 연출을 분해 화면과 함께 `CardWorkScreen.GetUnusableReason` · `UiEffects.ShrinkAndHide` 로 · 스프라이트 `?.` → null 검사 · 주석. 플레이: 3장 → 1장 · 확률 50/45/5% |
+| 66 | `UI/Screens/DismantleScreen.cs` | 신규 | 365 | ✅ 공통 판정 · 연출 사용 · 컴포넌트 `?.` → null 검사 · 재화 아이콘 경로를 `CurrencyIcons`(신규)로 · 주석. 플레이: 1장 분해 포인트 +300 |
+| 67 | `UI/Screens/GoldenGloveCraftScreen.cs` | 신규 | 545 | ✅ 재화 아이콘 · 팀 로고 경로를 공용으로 — 아이콘 경로가 재화 줄 · 훈련 · 분해 · 골글 · 강화 전용 카드 칸 6곳, 로고 앞부분이 5곳에 따로 있던 것 → `CurrencyIcons.GetPath` · `UiSprites.GetTeamLogo`(카드 그리드의 팀별 경로 캐시도 이리로) · 주석. 플레이: 비용 아이콘 · 로고 10개 정상 |
+| 68 | `UI/Screens/PostSeasonScreen.cs` | 신규 | 253 | ✅ 우승 연출이 앱을 켠 뒤 첫 포스트시즌에만 터지던 문제(플래그가 다시 안 꺼짐) → 연출한 포스트시즌 객체를 기억해 새 시즌엔 다시 · 필드 순서 · 시리즈 줄 문자열 3조각 → 1개 · 주석. 7개 화면 다시 구워 ID 제외 동일 |
+| 69 | `UI/Core/UiEase.cs` | 신규 | 52 | ✅ 변경 없음 |
+| 70 | `UI/Core/UiTween.cs` | 신규 | 64 | ✅ 이징을 안 넘긴 트윈마다 기본 이징 대리자를 새로 만들던 것 → 정적 1개 · `IsDone` 위치 |
+| 71 | `UI/Core/UiAnimator.cs` | 신규 | 79 | ✅ 끝난 트윈을 뒤에서부터 `RemoveAt`(같은 프레임에 여럿 끝나면 O(n²)) → 순서를 지키는 `RemoveAll` 1번(O(n), 조건 대리자 정적) · 메서드 안 주석 → 필드 주석 |
+| 72 | `UI/Core/UiEffectKind.cs` | 신규 | 16 | ✅ 변경 없음 |
+| 73 | `UI/Core/UiParticleSettings.cs` | 신규 | 88 | ✅ 터질 때마다 `"Fx/" + "star"` 를 이어 붙이던 것 → 상수 결합(컴파일 때 끝) |
+| 74 | `UI/Core/UiEffects.cs` | 신규 | 241 | ✅ 호출 없는 `Spin` · `RotateZ` 제거 · 스피너 프레임 8장을 부를 때마다 경로를 만들어 찾던 것 → 경로별 1회 캐시 · `CountUp` 이 매 프레임 문자열을 만들던 것 → 숫자가 바뀐 프레임만 · `Flash` 수동 보간 → `Color.LerpUnclamped` · `ShrinkAndHide` 추가(#65) |
+| 75 | `UI/Widgets/UiEffectLayer.cs` | 신규 | 278 | ✅ 조각 160개를 돌려 쓸 때 날아가던 조각의 앞 트윈을 안 끊어, 동시 160개를 넘으면 앞 트윈이 새로 날아가던 조각을 꺼 버리던 문제 → 조각별 트윈 배열로 끊고 시작 (플레이: 256개 분사 후 첫 수명이 지나도 160개 유지) · 넘친 목록 잘라내기 제거 · 안 쓰는 `Root` 제거 |
+| 76 | `UI/Core/UiEventBinder.cs` | 신규 | 55 | ✅ 요약 정정 (Awake 마다 → 처음 켜질 때 한 번) |
+| 77 | `UI/Core/UiWidgetBehaviour.cs` | 신규 | 85 | ✅ 화면 공통 부모와 같은 코드(루트 · 처음 켜질 때 묶기 · Bind 3종)가 두 벌이던 것 → `UiScreenBehaviour` 가 이것을 상속 · `SetVisible` virtual · 묶기 건너뛰기 `SkipEventBinding` |
+| 78 | `UI/Core/UiScreenBehaviour.cs` | 신규 | 201 | ✅ 위 상속으로 중복 약 40줄 제거 · `SetVisible` override · 멤버 순서. 플레이: 타이틀 · 인벤토리 · 로비 버튼이 프리팹 경로로 묶여 화면 전환 정상 |
+| 79 | `UI/Core/UiTabStyle.cs` | 신규 | 33 | ✅ 변경 없음 (탭 갱신 때만 불림) |
+| 80 | `Player/GameFlowManager.cs` | 수정 +65 −3 | 211 | ✅ 바뀐 줄(자동 저장 시점 · 시그 뽑기권 · 테스트 재화) 문제 없음. ⚠️ 7단계 출시 빌드 전 씬 값 확인: 테스트 재화 일괄 999,999 · 튜토리얼 뽑기권 500 / 시그 200 |
+| 81 | `Line Up/LineUpManager.cs` | 수정 +50 −31 | 479 | ✅ 중복 타순 검사 두 개 중 `HasDuplicateBattingOrder` 만 범위(1~9) 확인 없이 `1 << 타순` 을 써 범위 밖 값에서 둘이 다른 답을 낼 수 있던 것 → 같은 범위 기준 |
+| 82 | `UI/Core/CardMaterials.cs` | 신규 | 129 | ✅ 변경 없음 (스타일별 1회 복제 · 공유) |
+| 83 | `UI/Core/CardTextMaterials.cs` | 신규 | 79 | ✅ 변경 없음 |
+| 84 | `UI/Core/EnhanceBadgeStyle.cs` | 신규 | 53 | ✅ 메달 글자 `GetLevelText` 추가(#63) · 자체 `Hex` 사본 제거 |
+| 85 | `UI/Widgets/CardStyle.cs` | 신규 | 133 | ✅ `GetGradeLabel` 추가(#65) · `Hex` 가 `UiPalette` · `EnhanceBadgeStyle` · 여기 세 곳에 똑같이 있던 것 → `UiPalette.Hex` 하나를 공개해 공용 |
+| 86 | `UI/Widgets/GachaRevealCard.cs` | 신규 | 758 | ✅ 새 결과를 깔 때 뒤집기 · 번짐 · 폭발 트윈만 끊고 공개 번쩍임 · 희귀 카드 튀어 오름은 안 붙잡아 두어, 공개 0.3초 안에 다음 결과가 깔리면 옛 연출이 새 카드의 번쩍임 색 · 눌림 크기를 덮던 것 → 다섯 트윈을 함께 끊는 `CancelRevealTweens` · 정적 머티리얼 필드 위치 · 주석 |
+| 87 | `UI/Widgets/GachaRevealView.cs` | 신규 | 314 | ✅ 상수 · 프로퍼티 순서 · 주석 3개 |
+| 88 | `Gacha/GachaHistoryEntry.cs` | 신규 | 23 | ✅ 프로퍼티 위치 |
+| 89 | `Gacha/GachaHistory.cs` | 신규 | 45 | ✅ public `Restore` 에 null 이 오면 `AddRange` 가 예외 → 빈 기록으로 (세이브 경로는 이미 빈 목록을 넘김) |
+| 90 | `UI/Widgets/GachaHistoryPanel.cs` | 신규 | 286 | ✅ 시간 `HH:mm` 의 `:` 가 기기 언어의 시간 구분자로 바뀔 수 있던 것 → 고정 문화권 · 등급 · 종류 글자를 `CardStyle.GetGradeLabel` · `GetTypeLabel`(신규, 조합 화면과 공용)로 · 주석 |
+| 91 | `GoldenGlove/GoldenGloveCraftManager.cs` | 수정 +2 −1 · 미미 | 151 | ✅ 바뀐 줄(만든 골글 카드 자동 잠금) 문제 없음 |
+| 92 | `UI/Core/UiPressFeedback.cs` | 신규 | 105 | ✅ 주석 3개 |
+| 93 | `UI/Widgets/GachaLightParticles.cs` | 신규 | 193 | ✅ 주석 1개 |
+| 94 | `Inventory/CardFilter.cs` | 수정 +49 −24 | 79 | ✅ 공개 조건 집합 4개 중 첫 번째에만 붙어 있던 요약 → 네 집합 모두 설명 |
+| 95 | `UI/Widgets/CardFilterButtonView.cs` | 신규 | 134 | ✅ 배지 숫자 `NumberTexts` · 그림 경로 상수 · 주석 |
+| 96 | `UI/Widgets/CardFilterPanel.cs` | 신규 | 256 | ✅ 10개 구단 이름이 `GameFlowManager` · `UiPalette`(팀 색 순서) · 골글 제작 · 여기 네 곳에 따로 있던 것 → `League/LeagueTeams`(신규) 하나로 · 중첩 클래스 · public `Close` 위치 · 주석. 플레이: 팀 선택 10팀 · 필터 팀 칸 · 로고 10개 · 팀 색 정상, 골글 · 팀 선택 프리팹 다시 구워 ID 제외 동일 |
+| 97 | `Enhance/EnhanceManager.cs` | 수정 +100 −54 | 263 | ✅ 바뀐 줄(여러 재료 · 묶음 한 번에, 소모 전 전체 검사) 문제 없음 |
+| 98 | `UI/Widgets/EnhanceCardTileView.cs` | 신규 | 206 | ✅ 전용 카드 종류마다 등급 글자 · 희귀도 색을 따로 매기던 것 → 종류 · 등급만 매기고 `CardStyle.GetRarityLabel`(신규, 뽑기 기록과 공용) · `GetRarityColor` · 아이콘 경로 `CurrencyIcons`(#67) · 주석 |
+| 99 | `UI/Screens/CardWorkScreen.cs` | 신규 | 439 | ✅ 공통 판정 `GetUnusableReason` 추가(#65) · 작업 칸 규격 상수 묶음 사이에 끼었던 사유 상수 위치 · 주석 6개 |
+| 100 | `Combine/CombineManager.cs` | 수정 +42 −1 | 220 | ✅ 새 확률 계산 맞음 · `IReadOnlyList` 열거자 박싱 → 인덱스 |
+| 101 | `UI/Screens/TargetWorkScreen.cs` | 신규 | 246 | ✅ 주석 8개 |
+| 102 | `Dismantle/DismantleManager.cs` | 수정 +6 −0 · 미미 | 174 | ✅ 바뀐 줄(미리보기 프로퍼티 2개) 문제 없음 |
+| 103 | `UI/Core/ScreenBlur.cs` | 신규 | 67 | ✅ 변경 없음 |
+| 104 | `UI/Widgets/RewardLine.cs` | 신규 | 14 | ✅ 변경 없음 |
+| 105 | `UI/Widgets/RewardPopupView.cs` | 신규 | 232 | ✅ 닫히는 페이드 트윈을 안 붙잡아 두어, 닫히는 도중 다시 열면 끝난 페이드가 새로 연 창을 닫던 문제 · 닫기 두 번이면 페이드가 겹치던 문제 → 트윈을 들고 있다 끊기 (플레이 확인) · 줄 폭 재기 한 줄 3번 → 1번 · 열거자 박싱 |
+| 106 | `UI/Widgets/TeamSelectButtonView.cs` | 신규 | 136 | ✅ 엠블럼 경로 앞부분이 여기 · `BroadcastPanel` · `TeamEmblemTokenView` 세 곳에 있던 것 → `UiSprites.GetTeamEmblem`(팀별 경로 캐시) · 칸 모양 틀을 `UiBuilder.CreateShapeMask` 로 (#111 과 같은 코드) |
+| 107 | `UI/Widgets/TitleKeyArtView.cs` | 신규 | 425 | ✅ 붓질 지우기 트윈이 매 프레임 `"_Progress"` 문자열 이름으로 머티리얼을 읽고 쓰던 것 → 공용 `WipeReveal`(신규, 속성 번호 · 드러내기 트윈)로 · `_Falloff` 도 번호 · 주석 10개. 플레이: 등장 연출 끝까지 붓질 진행 1.00 |
+| 108 | `UI/Core/UiFlipbook.cs` | 신규 | 38 | ✅ 변경 없음 |
+| 109 | `UI/Widgets/TitleEmblemView.cs` | 신규 | 437 | ✅ 같은 `WipeTween` 이 키 아트와 따로 있던 것 → `WipeReveal` 공용(이징만 넘김) · 속성 번호 · 주석 8개 |
+| 110 | `UI/Widgets/AppBackdrop.cs` | 신규 | 75 | ✅ 변경 없음 |
+| 111 | `UI/Widgets/LobbyMenuTileView.cs` | 신규 | 113 | ✅ 팀 선택 칸과 글자 하나 다르지 않던 모양 틀 → `UiBuilder.CreateShapeMask` · 프로퍼티 위치 |
+| 112 | `UI/Widgets/TeamEmblemTokenView.cs` | 신규 | 217 | ✅ 엠블럼 공용 경로 · 생명주기 주석. ⚠️ 7단계 측정 항목: 로비에서 1024² 렌더 텍스처를 매 프레임 다시 그림 (해상도 · 빈도 줄일 여지, 측정 전엔 손대지 않음) |
+| 113 | `UI/Core/AlphaContour.cs` | 신규 | 193 | ✅ 주석 2개 |
+| 114 | `UI/Widgets/EmblemTokenMesh.cs` | 신규 | 237 | ✅ 주석 2개 |
+| 115 | `Simulation/SimulationBatterLog.cs` | 수정 +2 −2 · 미미 | 58 | ✅ 바뀐 줄(캐시된 `DisplayName` 사용) 문제 없음 |
+| 116 | `Simulation/SimulationStealLog.cs` | 수정 +2 −2 · 미미 | 38 | ✅ 위와 같음 |
+| 117 | `ProbabilityModels/StealCalculator.cs` | 수정 +2 −2 · 미미 | 80 | ✅ 위와 같음 |
+| 118 | `Simulation/GameSimulator.cs` | 수정 +3 −3 · 미미 | 259 | ✅ 위와 같음 |
+| 119 | `UI/Core/BroadcastPanel.cs` | 신규 | 136 | ✅ 엠블럼 공용 경로(#106) |
+| 120 | `UI/Widgets/MatchLineupColumnView.cs` | 신규 | 102 | ✅ 변경 없음 |
+| 121 | `UI/Widgets/MatchLineupRowView.cs` | 신규 | 140 | ✅ 숫자 `NumberTexts` · 주석 |
+| 122 | `UI/Widgets/ModeSwitchView.cs` | 신규 | 149 | ✅ using · 주석 2개 |
+| 123 | `UI/Widgets/PlayerFaceView.cs` | 신규 | 82 | ✅ 변경 없음 |
+| 124 | `UI/Widgets/StandingsRowView.cs` | 신규 | 125 | ✅ 게임차 `ToString("0.0")` 가 기기 언어에 따라 `1,5` 가 될 수 있던 것 → 고정 문화권 (승률은 #44) · 정수 칸 `NumberTexts` · 주석 |
+| 125 | `UI/Widgets/StandingsTableView.cs` | 신규 | 66 | ✅ 변경 없음 |
+| 126 | `UI/Widgets/SubstitutionPreviewView.cs` | 신규 | 133 | ✅ 변경 없음 |
+| 127 | `Core/AppFrameRate.cs` | 신규 | 17 | ✅ 변경 없음 |
+| 128 | `Core/SingletonBehaviour.cs` | 수정 +0 −2 · 미미 | 28 | ✅ 바뀐 줄(메서드 안 주석 제거)만 |
+| 129 | `ProbabilityModels/BaseRunningCalculator.cs` | 수정 +0 −1 · 미미 | 240 | ✅ 위와 같음 |
+| 130 | `Cards/CardDataManager.cs` | 수정 +0 −2 · 미미 | 106 | ✅ 위와 같음 |
+| 131 | `League/LeagueSaveService.cs` | 수정 +0 −1 · 미미 | 196 | ✅ 위와 같음 |
+| 132 | `Save/LocalFileStorage.cs` | 수정 +0 −1 · 미미 | 145 | ✅ 바뀐 줄(주석 제거)만. 작업 트리의 빈 줄 공백 변경은 원래부터 있던 것이라 손대지 않음 |
+| 133 | `UI/Widgets/ConfirmPopupView.cs` | 신규 | 204 | ✅ 변경 없음 (페이드 트윈 끊기가 이미 맞음 — #105 가 이 방식을 따름) |
+| 134 | `UI/Widgets/GachaBannerView.cs` | 신규 | 303 | ✅ 변경 없음 |
+| 135 | `UI/Widgets/GachaRevealStage.cs` | 신규 | 232 | ✅ 로비 요소를 덮을 때 `foreach (Transform …)` 박싱 → 인덱스 · 주석 2개. 로비 · 리그 · 경기 전 · 경기 후 · 타이틀 프리팹 다시 구워 ID 제외 동일 |
+
+**에디터 도구 (빌드에 안 들어감 — 성능 영향 없음, 마지막에 선택)**
+
+| # | 파일 | 구분 | 줄 | 상태 |
+|---|---|---|---|---|
+| 136 | `Editor/StatBaselineValidator.cs` | 수정 +4 −4 · 미미 | 381 | ✅ 바뀐 줄(스냅샷 생성자 인자) 문제 없음 |
+| 137 | `Editor/UiFontAssetBuilder.cs` | 신규 | 230 | ✅ 변경 없음 |
+| 138 | `Editor/UiPrefabBaker.cs` | 신규 | 212 | ✅ 굽기 캔버스를 손으로 다시 짜던 것 → 런타임과 같은 `GameUiBootstrap.CreateCanvas` · 화면 이름 등록 순서 `ScreenNames` 공개 (씬 배치 도구와 공용) · 안 쓰는 using. 다시 구운 로비 ID 제외 동일 |
+| 139 | `Editor/UiSceneBuilder.cs` | 신규 | 148 | ✅ 화면 이름 19개를 굽기 도구와 따로 들던 것 → `UiPrefabBaker.ScreenNames` · BOM 없던 파일에 BOM · 주석 3개 |
+| 140 | `Editor/PlayerPhotoImporter.cs` | 신규 | 42 | ✅ 변경 없음 |
+| 141 | `Editor/CardArtImporter.cs` | 신규 | 53 | ✅ 주석 1개 |
+| 142 | `Editor/UiArtImporter.cs` | 신규 | 59 | ✅ 변경 없음 |
+| 143 | `Editor/MobileTextureFormatImporter.cs` | 신규 | 72 | ✅ BOM 없던 파일에 BOM (임포터는 코드 변경만으로 다시 가져오지 않는다 — `GetVersion` 기준) |
+| 144 | `Editor/AiRosterSeedImporter.cs` | 수정 +0 −11 | 465 | ✅ 바뀐 줄(메서드 안 주석 제거)만 |
+| 145 | `Editor/AiRosterValidator.cs` | 수정 +0 −9 | 284 | ✅ 위와 같음 |
+| 146 | `Editor/CardIdDrawer.cs` | 수정 +0 −9 | 143 | ✅ 위와 같음 |
+| 147 | `Editor/CardSearchDropdown.cs` | 수정 +0 −5 · 미미 | 66 | ✅ 위와 같음 |
+
+### 1-2. 최적화 전 기준선 (세션 70, 11-18)
+
+**조건**: 개발 빌드(`Builds/Android/BaseBallManager_dev.apk`, IL2CPP · Vulkan) · Galaxy S21+(SM-G996N) · PC Profiler 를 USB(`adb forward tcp:34999 localabstract:Unity-com.DefaultCompany.BaseBallManager` → `<Enter IP>` `127.0.0.1:34999`)로 연결. 캡처 사진 5장은 `ProfilerCaptures/baseline_2026-11-18/`(git 제외, 로컬 전용).
+폰 화면에서는 URP 렌더링 디버거(세 손가락 두 번 탭 → Display Stats)로 FPS · CPU · GPU · 병목 비율을 본다. 메모리는 PC Profiler 에서만 보인다.
+
+| 항목 | 실측 | 해석 |
+|---|---|---|
+| 가만히 있을 때 | 프레임 15.5~17.8ms 중 대기(`WaitForTargetFPS` · `Gfx.WaitForPresentOnGfxThread`) 9.4~11.8ms → **실제 일 약 4.5~6ms** · GC 할당 0B | 60프레임 유지, 여유 약 10ms. 평상시 FPS 는 문제 아님 |
+| 뽑기 누른 순간 | CPU 66ms 초과 1프레임 + 같은 프레임에 메모리 계단 상승 · GC 할당 스파이크 | 연출 에셋 불러오기 · 생성이 한 프레임에 몰림 (원인 함수는 그 프레임 Hierarchy 로 확정 필요) |
+| 뽑기 이후 | Highlights GPU 줄 노란 표시가 거의 매 프레임 (다른 화면엔 없음) | GPU 시간이 16.6ms 초과. 화면을 덮는 반투명 층 겹침(오버드로) 추정 — Frame Debugger · 렌더링 디버거 GPU Frame 으로 확인 |
+| 화면 첫 진입 | 인벤토리 · 강화 · 훈련 · 돌파 처음 들어갈 때 CPU 피크 (작성자 관찰) | 추정: 카드 아트 · 썸네일 동기 로드(`Resources.Load`) + 칸 생성 + 새 글자 아틀라스 굽기. 피크 프레임 Hierarchy 로 확정 필요 |
+| 리그 진행 | 평상시 실제 일 약 4.9ms · CPU 빨간 표시(16.6ms 초과) 주기적으로 약 10곳 · 정점 · 삼각형 수가 계단식으로 계속 증가 | 경기 중 주기적 끊김 원인 미확정. 중계 줄이 쌓이며 그리는 양이 느는 것으로 보임 — 상한 확인 필요 |
+| 렌더링 | 가벼운 화면 배치 17 · SetPass 9 / 사진 3 시점 배치 58 · SetPass 51 / 리그 배치 44 · SetPass 31 | SetPass 가 배치 수에 가깝다 = 재질(셰이더)이 자주 바뀌어 묶이지 못함. UI 배칭 단계에서 다룬다 |
+| 메모리 (사진 3) | 총 1.33GB = 추적 1.06GB(사용) + 추적 밖 156MB. 텍스처 218장 303MB · 관리 힙 29.8MB · **Other 0.66GB** · 프로파일러 38MB · GameObject 6,184 | 관리 힙은 작다(GC 문제 없음). Other 의 대부분은 **폰트 엔진**으로 판명 (1-2-1) |
+| 메모리 (리그) | 1.05~1.06GB → 리그 진입 후 1.37GB. 그중 텍스처 증가는 약 25MB | 약 300MB 가 텍스처 밖에서 늘었다 → 폰트 엔진 증가로 판명 (1-2-1) |
+
+#### 1-2-1. 전체 실측 (세션 70, 폰을 adb 로 직접 조작 · 앱 새로 시작 → 로비 → 인벤토리 · 강화 · 훈련 → 뽑기 10회 → 로비 → 리그 경기)
+
+방법: 프로파일러 프레임 데이터를 에디터 코드로 읽음(`ProfilerDriver.GetRawFrameDataView` — 카운터 `CPU Main Thread Frame Time` · `GPU Frame Time` · 배치 · 메모리, 튄 프레임은 마커별 자기 시간). 메모리는 Memory Profiler 1.2.0 으로 폰에서 스냅샷 3장(`ProfilerCaptures/mem1~3*.snap`, git 제외). 폰 세이브는 백업 → 측정 → 복원(md5 일치 확인).
+
+| 화면 | CPU 메인(평균) | GPU(평균 · 16.7ms 초과 비율) | 배치 / SetPass | 비고 |
+|---|---|---|---|---|
+| 로비 | 6.6ms | 8.0~8.4ms · 0% | 47~58 / 30 | 여유 있음 |
+| 인벤토리 | 7.5ms | 11.5ms · **21%** (p95 17.4) | **215 / 123** | 카드 칸마다 재질이 달라 묶이지 않음 → GPU 부담 |
+| 강화 | — | — | 177 / — | 인벤토리와 같은 카드 목록 |
+| 뽑기 배너 | 6.7ms | 12.2ms · 2% | 67 / 34 | |
+| 뽑기 공개(10장 뒤집기) | 7.8ms | 12.3ms · **23%** (최대 22.6) | 최대 181 / 97 | **GPU 병목** — 이 구간 30ms대 프레임은 CPU 일이 거의 없음 |
+| 리그 경기 관전 | 7.3ms | 8.0ms · 0% | 44 / 31 | 15초에 GC 615KB · 삼각형 1711→1787 증가 |
+
+**순간 멈춤 (원인 마커 = 그 프레임의 자기 시간 상위)**
+
+| 순간 | 프레임 | 원인 |
+|---|---|---|
+| 훈련 화면 진입 | **372ms** | `File.Read` 84ms(썸네일 · 카드 그림 동기 로드) · `GameObject.AddComponent` 46ms(카드 칸을 코드로 조립) · 클릭 처리 C# 39ms · `TransformChangeSystem` 38ms · `Image.OnEnable` 20ms · TMP `Awake` 13ms · **`GC.Collect` 10.5ms** · 그 프레임 GC 할당 2.3MB |
+| 로비 복귀 | 29~71ms | `AppFlowController.Update` 안 C# 53ms(자기 시간 — 사진 일괄 해제 `UnloadAll` · 자동 저장 추정) · GC 183KB · 텍스처 285→255MB |
+| 뽑기 화면 진입 | 58ms | `File.Read` 22ms(배너 그림 로드) |
+| 경기 중 | 52ms | `File.Read` 22ms(경기 중 그림 첫 로드) · 새 한글 글자 래스터화(`TMP.TryAddCharacter` · `GlyphRasterizer`) |
+| 뽑기 누른 순간 | (작성자 캡처 66ms+) | 이번 측정은 기록 버퍼(33초) 밖이라 놓침 |
+
+**메모리 — 'Other 0.66GB' 의 정체: 폰트 엔진**
+
+| 스냅샷 | 폰트 엔진 (Layout Tables + Substitution) | 텍스처(Texture2D) | RenderTexture | 관리 힙 | GameObject |
+|---|---|---|---|---|---|
+| ① 앱 시작 직후 로비 | **518MB** (488 + 30) | 177장 약 210MB | 약 42MB | 24.6MB | 4,722 |
+| ② 화면 순회 후 로비 | **575MB** (542 + 33) | — | — | 43.8MB | 7,733 |
+| ③ 리그 경기 중 | **805MB** (759 + 46) | 216장 약 275MB | 약 36MB | 43.8MB | 8,078 |
+
+- 🔴 **폰트 엔진이 최대 메모리 소비원**이고 새 글자가 화면에 나올수록 계속 커진다(리그 +230MB). 두 TMP 폰트 에셋 모두 `m_GetFontFeatures: 1`(OpenType 커닝 · 대체 표를 실행 중에 읽음). 원본 폰트의 GPOS 표는 Pretendard 112KB / 이사만루 2KB → **Pretendard 의 클래스 커닝을 글자 쌍으로 펼쳐 저장하는 것으로 추정**. 확인 방법: `UiKoreanFont` 의 Get Font Features 를 끄고 같은 순서로 재측정
+- 🔴 카드 그림 1398×1957 무압축(RGBA32 + 밉맵) **장당 15.7MB 실측**, 앱 시작 직후 로비에서 이미 8장(약 126MB) · 리그에선 9장. 한 번 올라오면 내려가지 않음(`UiSprites` 캐시)
+- 🟠 URP 가 화면 크기(1080×2400) HDR 중간 버퍼 2장(`B10G11R11`) + 깊이 버퍼 + 2D 라이트 텍스처(540×1200)를 매 프레임 쓰고 마지막에 화면으로 복사(`BlitFinalToBackBuffer`) — UI 전용 게임엔 불필요할 가능성. 메모리 약 36~42MB + GPU 대역폭. 로비 GPU 8ms 의 일부로 추정
+- 🟡 GameObject 가 화면을 돌 때마다 늘고(4.7k → 8.1k) 줄지 않음 — 카드 칸 · 중계 줄을 한 번 만들면 들고 있는 구조
+- 개발 빌드 측정 비용: 프로파일러 32~36MB · `Profiler.FlushMemoryCounters` 프레임당 1~2ms (출시 빌드엔 없음)
+
+
 ---
 
 ## 2. 다음 할 일
+
+### 2-0. 🔜 최적화 계획 (세션 70 수립 · 기준선은 1-2-1)
+
+**모든 단계 공통 진행 방식**
+1. Claude 가 What · How · Why 와 수정 코드를 제시 → **작성자가 직접 입력** → Claude 가 Read 로 검수 · 컴파일 확인
+2. 단계가 끝날 때마다 개발 빌드로 폰 재측정 — 1-2-1 과 같은 순서 · 5분 이내 · 결과를 "후" 로 기록
+3. 한 단계 = 한 커밋. 측정으로 효과가 확인되지 않으면 되돌린다
+4. 순서는 **효과(실측 크기) ÷ 수고** 가 큰 것부터. 측정 전에 추측으로 고치지 않는다
+
+| 단계 | 대상 (실측 근거) | 방법 | 확인 지표 |
+|---|---|---|---|
+| 0 | 정리 | Memory Profiler 패키지 · `.gitignore`(`/ProfilerCaptures/`) · 기준선 기록 커밋 | — |
+| 1 | 🔴 폰트 엔진 518 → 805MB (최대 소비원, 글자가 늘수록 증가) | ✅ 완료 · `UiKoreanFont` Get Font Features 끔 → 폰 실측 **805 → 0.1MB** (아래 기록) · 영문 자간 이상 없음 | Font Engine 루트 크기 · 리그 후 증가량 |
+| 2 | 🔴 카드 그림 장당 15.7MB 무압축 × 8~9장 상주 | ✅ ① 안 됨 확인 → ② 2048 캔버스 + 카드 칸 스프라이트 + ASTC 4×4 + 밉맵 · 홀로 uv 보정 → 폰 실측 **장당 15.7 → 5.3MB**, Texture2D −76MB (아래 기록) | Texture Memory · 그리드/상세 화질 |
+| 3 | 🟠 URP 중간 버퍼(HDR 2장 · 깊이 · 2D 라이트) + 최종 복사 | ✅ HDR 끔 · 2D 렌더러 깊이/스텐실 끔 · Global Light 2D 삭제 → URP 렌더 텍스처 **35.9 → 0MB**, 로비 GPU 8.46 → 7.15ms (아래 기록) | GPU ms(로비 8ms) · RenderTexture 메모리 |
+| 4 | 🔴 화면 첫 진입 372ms · 로비 복귀 53ms | ✅ 1차 · 계측(`BBM.*`) → 카드 폰트 커닝 끔 · 카드 칸 복제 · 카드 그림 · 첫 페이지 썸네일 · 로고 미리 읽기 · 썸네일 백그라운드 읽기 → 인벤토리 첫 진입 **620 → 195ms**. ✅ 2차 · 글자 미리 그리기 · 뽑기 무대 · 공개 카드 미리 만들기 → 인벤토리 **145ms** · 10회 뽑기 **324 → 41ms** (아래 기록). 진입 프레임 할당은 6단계에서 코드로 줄이고 7단계 폰 측정으로 확인 | 진입 프레임 최대 ms · 그 프레임 GC 할당 |
+| 5 | 🟠 GPU 초과: 인벤토리 21% · 뽑기 공개 23% / 인벤토리 배치 215 · SetPass 123 | ✅ 사진 + 사진 뒤 그림자 한 장으로 합침(사진 칸이 카드 안으로 들어와 카드끼리 묶임) · 광택 띠 먼 곳 계산 생략 · 테두리 모양대로 자른 메시 · 뽑기 공개 무대 밑 가려진 로비 · 배경 끄기 → 인벤토리 배치 **214 → 68** · GPU 일량 −27%, 뽑기 공개 GPU 16.7ms 초과 **26 → 0%** · GPU 일량 −71% (아래 기록) | GPU 16.7ms 초과 비율 · 배치/SetPass |
+| 6 | 2차 리팩토링 목록 147개 (1-1, 런타임 135 + 에디터 도구 12) | ✅ 전 파일 검수 완료 (#1~#42 작성자 입력 · #43~ Claude 직접) · **카드 칸 공용 풀** → 칸 **136 → 28** · 캔버스 Transform **7,051 → 3,703** · 강화/훈련/조합/분해/카드 선택 첫 진입 **26~37 → 8~22ms** (아래 기록). 핫패스 할당은 에디터에서 잴 수 없어 코드 분석으로 줄였고 7단계 폰 측정에서 확인 | 파일별 ✅ |
+| 7 | 마무리 | ✅ 같은 순서로 최종 측정 · 전후 비교 표 · 출시 빌드 크기 (아래 기록). PR 은 요청 시 | — |
+
+- 아직 못 잡은 순간(뽑기 누른 프레임 · 인벤토리/강화 첫 진입)은 4단계에서 `ProfilerMarker` 를 넣은 뒤 다시 잰다
+
+**1단계 진행 기록 (세션 70)**
+- 에디터 A/B(Get Font Features 켬 → 끔, 같은 플레이 경로): Font Engine Layout Tables 1,944.6 → 1,998.8MB 로 **차이 없음 → 무효 실험**. 폰트 엔진 메모리는 해제되지 않아 A 에서 쌓인 것이 같은 에디터 프로세스의 B 에 그대로 남았다. 네이티브 누적 메모리는 **새 프로세스(폰 앱 재시작)에서 비교**해야 한다
+- 에디터 단독 시험 (임시 TMP 에셋 · `GetTotalAllocatedMemoryLong` 증감):
+  - 기능 끔: 글자 100자 +1MB / 이사만루 기능 켬: 100자 +2.1MB
+  - **Pretendard 기능 켬: 새 에셋에서 첫 기능 조회 때 약 +60MB**, 같은 에셋에 20자를 한 번에 넣으면 +0.1MB. 에셋을 지워도 메모리가 돌아오지 않는다
+  - → Pretendard + Get Font Features 가 원인일 가능성이 높다 (폰 실측으로 확정 — 아래)
+- ⚠️ 에디터 크래시: 에디터 스냅샷(각 1.8GB) 2개 분석 + 폰트 시험으로 에디터가 6.9GB 까지 찬 상태에서 `Unrecoverable D3D12 device error`(Present 중). 에디터 프로세스 스냅샷은 찍지도 분석하지도 않는다
+- **폰 실측 (UiKoreanFont Get Font Features 끔 개발 빌드, 1-2-1 과 같은 순서 · 같은 분석 코드로 전후 6장 모두 다시 읽음)**
+
+  | 스냅샷 | 폰트 엔진 켬 → 끔 | 네이티브 루트 합계 켬 → 끔 |
+  |---|---|---|
+  | ① 앱 시작 직후 로비 | 517.7 → **0.0MB** | 693.8 → 166.0MB |
+  | ② 화면 순회 후 로비 | 575.2 → **0.1MB** | 760.5 → 179.0MB |
+  | ③ 리그 경기 중 | 805.1 → **0.1MB** | 993.1 → 181.6MB |
+
+  - 원인 확정: **Pretendard 의 Get Font Features**. 끄자 폰트 엔진이 사라지고, 새 글자가 계속 나오는 리그에서도 늘지 않는다. 남은 0.1MB 는 `CardFont`(이사만루, 기능 켬 · GPOS 2KB) 몫 → `CardFont` 는 그대로 둔다
+  - 끈 대가: Pretendard 의 커닝(글자 쌍 간격 보정) · 합자를 실행 중에 쓰지 않는다. 한글은 영향이 거의 없고 영문 · 숫자 일부 쌍(AV, To 등) 간격이 미세하게 달라질 수 있다 → 눈 확인
+  - ⚠️ 비교 한계: 켬 쪽 ① 은 앱이 이미 로비에 한동안 있던 상태에서 찍어 GameObject 4,722 / 2,144 · Texture2D 177 / 152 로 출발점이 달랐다. GameObject · 텍스처 차이는 폰트 설정 효과로 보지 않는다. 폰트 엔진은 끔 쪽이 모든 지점에서 0 이라 출발점 차이와 무관하게 확정
+  - 새 APK 가 481 → 502MB 로 컸지만 압축 내용 합계는 480.51MB 로 같다. 늘어난 20.75MB 는 `libil2cpp.so` 크기와 같아 빌드 도구가 바뀐 파일을 덧붙이며 남긴 빈 공간으로 추정 (7단계 출시 빌드 크기 잴 때 클린 빌드로 확인)
+  - 측정물: `ProfilerCaptures/fontOff_mem1~3*.snap`, 켬 쪽 APK 는 `Builds/Android/BaseBallManager_dev_fontOn.apk` 로 보관
+  - 작성자 눈 확인: 영문 · 숫자 자간 이상 없음
+  - 따라 정리: `UiFontAssetBuilder` 가 본문 폰트를 다시 만들 때도 `getFontFeatures = false` (메뉴를 다시 돌려도 켜지지 않게) · `UiFontProvider` 의 OS 폰트 대체 경로 삭제 (Pretendard 자산이 게임에 들어 있고, 모바일엔 그 OS 폰트도 없어 쓰이지 않던 코드 — 자산이 없으면 LogError + TMP 기본 폰트)
+- 플레이테스트 반영: 카드 포지션 글자 104 → 120 (OVR 218 대비 0.48 → 0.55). 카드가 든 프리팹 7장 다시 구움 — fileID 를 빼고 비교해 포지션 글자 크기 · 칸 높이만 바뀐 것 확인, 내용 변화 없는 나머지 7장은 되돌림
+- 효과 수치는 단계마다 실측으로 확정한다. 계획 단계의 기대치는 추정이다
+
+**2단계 진행 기록 (세션 70) — 카드 그림 압축 (조건: 화질이 눈에 띄게 떨어지면 안 됨)**
+- 원인 확인 (임시 폴더에서 같은 임포트 설정으로 시험, Android 대상): 1398×1957 + 밉맵 + ASTC 4×4 지정 → **RGBA32 로 풀림 (13.91MB)**. 4의 배수(1400×1960 · 1396×1956)여도 같음. 밉맵을 끄면 ASTC(2.62MB), 2048 정사각 캔버스면 밉맵을 켜도 ASTC(5.33MB)
+- 안 쓴 방법: 밉맵 끔(그리드 150~330폭으로 줄일 때 무늬가 지글거림) · 1024 캔버스로 축소(장당 1.3MB 지만 QHD 폰 상세 화면에서 흐려질 수 있음)
+- 화질 실측 (ASTC 4×4 Best 를 풀어 원본과 비교, 프리멀티플라이 RGB · 카드 칸만):
+
+  | 그림 | 원본 크기 PSNR | 상세(700) 크기 | 그리드(350) 크기 | 최대 오차 (상위 0.1%) |
+  |---|---|---|---|---|
+  | 노멀 4성 배경 | 46.5dB | 51.8 | 57.0 | 23 (8) |
+  | 시그 배경 | 49.5dB | 54.6 | 59.9 | 19 (6) |
+  | 노멀 4성 전경 | 59.3dB | 64.2 | 68.7 | 35 (3.6) |
+  | 카드 뒷면 | 59.4dB | 65.0 | 67.9 | 4 (1) |
+  | 골글 장식 | 49.7dB | 53.7 | 57.0 | 51 (8.9) |
+
+  오차가 가장 큰 지점을 3배 확대해도 원본과 구분 안 됨. 작성자 폰 화면 확인 완료
+- 적용
+  - 그림: 카드 큰 그림 12장(배경 5 · 전경 5 · 골글 장식 · 뒷면)을 2048×2048 캔버스 **왼쪽 아래에 원본 그대로**, 남는 오른쪽 · 위 칸은 가장자리 픽셀을 늘여 채움 (밉맵 가장자리에 빈 칸이 섞이지 않게). 카드 칸 픽셀은 원본과 완전히 같음 확인
+  - `card_shape.py`: `POT_CANVAS` · `pad()` · `load_card()` · `save_pot()` — `apply()` 가 모양을 깎고 캔버스에 담는다(여러 번 돌려도 결과 같음). `render_gacha_art.py` 는 뒷면을 그린 뒤 `pad()`, `render_card_art.py` 는 기존대로 `apply()` 를 거친다
+  - `CardArtImporter`: 원본이 2048 정사각이면 Multiple 모드 + 카드 칸 (0, 0, 1398, 1957) 스프라이트 하나 (Single 모드는 영역 지정을 무시함 — 시험 확인). `IsFullCardArt()` 공개
+  - `MobileTextureFormatImporter`: 카드 큰 그림 → ASTC 4×4
+  - `CardMaterials.GetHolo`: 홀로 결은 uv 로 그리므로 카드 칸이 캔버스 일부만 차지하는 비율만큼 `_HoloScale` 을 키움 (0.6, 0.35 → 0.88, 0.37). 카드 칸이 (0, 0) 에서 시작해 결의 위상도 같다
+  - 프리팹 · 씬에 카드 그림 직접 참조 없음 (12장 GUID 검색 0건) → 다시 굽기 불필요. 불러오기(`Resources.Load<Sprite>`)도 그대로 동작
+- 폰 실측 (같은 세이브 · 같은 순서, 폰트 끔 빌드와 비교, 같은 분석 코드)
+
+  | 스냅샷 | 카드 그림 (상주 장수) | Texture2D 합계 |
+  |---|---|---|
+  | ① 앱 시작 직후 로비 | 0장 (아직 안 불림) | 68.9 → 68.9MB |
+  | ② 화면 순회 후 로비 | 7장 109.9 → **37.3MB** | 208.1 → **135.6MB** (−72.5) |
+  | ③ 리그 경기 중 | 7장 109.9 → **37.3MB** | 249.0 → **173.4MB** (−75.6) |
+
+  - 장당 15.7 → 5.33MB (−66%). 스냅샷은 텍스처를 CPU 칸과 GPU 칸에 같은 크기로 함께 적는데, 실제로 두 벌인지는 확인하지 못해 한쪽만 셌다
+  - APK 안 내용 합계 480.51 → 451.88MB (−28.6MB)
+  - 측정물: `ProfilerCaptures/astc_mem1~3*.snap`, 전후 화면 `ProfilerCaptures/cmp_{before,after}_*.png`
+- ⚠️ 폰 세이브가 측정 사이에 작성자 플레이로 바뀌어 있었다 → 현재 세이브를 새로 백업(`phone_save_backup2`)하고, 측정은 이전 측정과 같은 세이브로 한 뒤 현재 세이브로 되돌림 (md5 일치)
+
+**3단계 진행 기록 (세션 70) — URP 렌더 설정**
+- 진단: UI 는 전부 Screen Space Overlay 캔버스. 뽑기 빛 알갱이는 UIParticle(UI 메시), 팝업 블러는 화면 캡처(`ScreenBlur`), 입체 엠블럼은 자체 렌더 텍스처(`TeamEmblemTokenView`) → **카메라가 그리는 것은 배경색 지우기뿐**. 그런데 매 프레임 `Light2D Pass` → `Renderer2D Pass`(HDR 중간 버퍼) → `BlitFinalToBackBuffer`(화면 복사) → `DrawScreenSpaceUI` 순으로 돌았다. UI 는 화면 복사 **뒤에** 화면 버퍼에 그리므로 HDR 은 UI 색에 관여하지 않는다
+- 에디터 시험 (플레이 중 URP 가 만든 렌더 텍스처): 원래 4장(HDR 중간 A · B, 깊이, 2D 라이트) → HDR · 깊이/스텐실 끔 → 라이트 1장 → Global Light 2D 까지 없앰 → **0장**. 같은 로비를 두 설정으로 찍어 비교: 다른 곳은 움직이는 입체 엠블럼 칸뿐(같은 설정끼리 시각만 달라도 같은 만큼 다름), 나머지 화면은 완전히 같다
+- 적용 (설정 3개, 코드 변경 없음): `UniversalRP.asset` HDR 끔 · `Renderer2D.asset` Depth/Stencil Buffer 끔 · `SampleScene` 의 Global Light 2D 오브젝트 삭제
+  - UI 마스크(로비 타일 · 뽑기 배너 · 타이틀 엠블럼 등 `Mask`)는 화면 버퍼의 스텐실을 쓴다. Android `disableDepthAndStencilBuffers` 꺼짐 확인, 폰에서 타이틀 · 로비 · 뽑기 배너 정상
+  - 씬 · 렌더러 파일은 Unity 가 저장할 때 섞인 무관한 변경(스크립트 기본값 필드 4개 · 프리팹 위치 덮어쓰기 1개 · 이 URP 버전이 안 쓰는 셰이더 참조 제거)을 빼고, 원본에서 조명 오브젝트 85줄 삭제 · 플래그 한 줄만 바꿔 다시 만들었다
+  - ⚠️ 나중에 월드에 Sprite-Lit 재질 스프라이트를 쓰면 조명이 없어 까맣게 나온다 → 그때 Global Light 2D 를 다시 둔다
+- 폰 실측 (같은 세이브 · 같은 순서, 2단계 빌드 → 3단계 빌드)
+
+  | 화면 | GPU 평균 (p95) 전 → 후 | 16.7ms 넘은 프레임 | 배치 / SetPass |
+  |---|---|---|---|
+  | 로비 | 8.46 (8.95) → **7.15 (8.04)** | 0 → 0 | 58 / 51 → 57 / 50 |
+  | 인벤토리 | 11.48 (17.47) → 11.79 (16.13) | 116/381 → 10/400 | 215 / 123 → 214 / 122 |
+  | 뽑기 공개(10장) | 12.22 (21.2) → 12.50 (19.8) | 84/377 → 88/353 | 116 / 50 → 113 / 49 |
+  | 리그 경기 | (0단계 기준선 8.0) → 6.60 | 0 | 44 / 31 → 43 / 30 |
+
+  | 스냅샷 | RenderTexture 전 → 후 | 네이티브 합계 |
+  |---|---|---|
+  | ① 로비 | 42.1 → **6.2MB** (남은 것은 입체 엠블럼) | 166.0 → 164.2MB |
+  | ② 화면 순회 후 | 42.1 → **6.2MB** | 179.0 → 174.0MB |
+  | ③ 리그 경기 | 35.9 → **0.0MB** | 181.6 → 176.6MB |
+
+  - 해석: 빠진 일은 매 프레임 고정 비용(라이트 패스 · HDR 지우기 · 화면 전체 복사)이다. 가벼운 화면(로비)에선 −1.3ms 로 드러나고, 무거운 화면(인벤토리 · 뽑기 공개)은 평균이 측정 오차 안이다 — 모바일 GPU 는 부하에 따라 클럭을 바꿔서(DVFS) 한 번 측정으로 1ms 미만 차이는 단정할 수 없다. 인벤토리의 16.7ms 초과가 116 → 10 으로 줄었지만 한 번 측정이라 효과로 단정하지 않는다. 무거운 두 화면의 병목은 UI 겹침 · 배치 → 5단계
+  - 측정 중 한 번 뒤로 가기가 안 먹어 인벤토리 안을 잰 회차가 있었다 → 버리고 화면을 캡처로 확인하며 다시 잼 (표는 다시 잰 값)
+  - 측정물: `ProfilerCaptures/urp_mem1~3*.snap`
+
+**4단계 진행 기록 (세션 70) — 화면 첫 진입 멈춤 (1차)**
+- 방법: 폰 개발 빌드 · 같은 세이브 · 앱 새로 시작 후 화면마다 첫 진입 직후 버퍼를 훑어 가장 긴 프레임 하나를 골라, 그 프레임의 자기 시간을 "가장 가까운 내 계측 구간 또는 스크립트 콜백" 별로 묶어 봤다. 내 코드에 `ProfilerMarker` 를 달아(아래) C# 시간을 쪼갰다
+- 수정 전 원인 (3단계 빌드, 인벤토리 첫 진입 620ms): 파일 읽기 215(카드 그림 ~95 + 썸네일 ~120) · **카드 폰트 커닝 조회 78**(`FontEngine.GetPairAdjustmentRecords`) · 카드 칸 코드 조립 ~100(`AddComponent` · `TransformChangeSystem`) · C# 48 · 새 글자 그리기 28. 로비로 갈 때 썸네일을 모두 내리므로 두 번째 진입도 썸네일 76ms
+- 적용
+  - 4-1 `CardFont` Get Font Features 끔 — 이사만루 커닝 표 505쌍은 영문 쌍 · 공백뿐이고 숫자 · 한글 · 포지션(SP · 2B …) 쌍이 없다(fontTools 로 확인, 'OVR' 의 OV 만 1.5% 차이) → 보이는 변화 없음. `UiFontAssetBuilder` 도 끔으로 만든다
+  - 4-2 `CardScreenPreloader`(신규): 로비를 띄운 **뒤** 보유 카드 등급의 카드 그림 · 팀 로고 · 첫 페이지(28장) 썸네일을 백그라운드로 읽는다(`UiSprites.PreloadAsync` · `PlayerPhotoProvider.PreloadThumb`). 처음엔 로비를 띄우기 전에 걸었더니 로비가 그 자리에서 읽는 그림이 읽기 잠금을 기다려 이어하기가 115 → 145ms 로 나빠졌다(`Loading.LockPersistentManager`) → 순서를 바꿔 해결
+  - 4-3 썸네일 백그라운드 읽기: `PlayerPhotoProvider.RequestThumb` — 있으면 바로, 없으면 null 을 주고 다 읽히면 콜백. `CardView` · `PlayerFaceView` 가 받아 끼운다(그 사이 다른 카드로 바뀌었으면 버림). 같은 사진을 여러 칸이 기다려도 읽기는 한 번. 첫 페이지는 미리 읽혀 있어 열자마자 28칸 모두 사진이 붙는다(에디터 확인). 스크롤해 처음 보는 줄은 사진이 잠깐 늦게 뜰 수 있다(대신 스크롤 끊김 없음)
+  - 4-4 카드 칸 복제: `CardCellView` 는 첫 칸만 코드로 조립해 캔버스 밖 꺼진 노드에 원본으로 두고 나머지는 `Instantiate`. 버튼 핸들러는 복제본이 켜질 때 `BindEvents` 로 다시 건다(28칸 모두 리스너 1개 확인)
+  - 4-5 계측 이름: `BBM.Show.<화면>` · `BBM.Screen.Activate` · `BBM.Screen.OnShown` · `BBM.Grid.SetCards/MakeInfos/CreateCells/BindCell` · `BBM.Card.SetCard` · `BBM.Sprite.Load` · `BBM.Photo.LoadThumb/LoadFull` (출시 빌드에선 비활성)
+- 폰 실측 (가장 긴 프레임)
+
+  | 순간 | 3단계 빌드 | 4단계 |
+  |---|---|---|
+  | 이어하기 → 로비 | 115ms | 114ms |
+  | 인벤토리 첫 진입 | 620ms | **195ms** |
+  | 인벤토리 두 번째 진입 | 143ms | **43ms** |
+  | 강화 첫 진입 | 315ms | **98ms** |
+  | 훈련 첫 진입 | 295ms | **93ms** |
+  | 10회 뽑기 누름 | 324ms | **240ms** |
+  | 경기 준비 진입 | 170ms | **99ms** |
+  | 로비 복귀 | 21ms | 32ms (자동 저장 포함, 문제 아님) |
+
+  - 로비에서 백그라운드 미리 읽기가 도는 약 27초 동안 33ms 넘는 프레임은 이어하기 순간 1개뿐 — 미리 읽기 자체는 멈춤을 만들지 않았다
+  - 메모리: 카드 그림 · 첫 페이지 썸네일 · 로고가 카드 화면에 들어가기 전(로비)부터 올라온다. 카드 화면 안의 최대치는 그대로
+- 남은 원인 (다음 차례 후보)
+  - 인벤토리 첫 진입 195ms = 칸 복제 41 · 카드 채우기 49 · **새 글자 그리기 · 글자 메시 ~60**(`GlyphRasterizer` · `TryAddCharacter` · `SetArraySizes`) — 자주 쓰는 글자를 로비에서 미리 아틀라스에 넣는 방법 검토
+  - 10회 뽑기 240ms = 공개 카드 10장 코드 조립(`AddComponent` 31 · `TransformChangeSystem` 19) · 연출 그림 읽기 43 · 카드 그림 31 — 공개 카드도 복제 · 연출 그림 미리 읽기
+  - 진입 프레임마다 GC 할당 2~3MB (GC.Collect 는 3ms 수준으로 줄었다) → 6단계 리팩토링 때 핫패스 할당과 함께
+- ⚠️ 관찰: 인벤토리에서 **첫 뒤로 가기가 무시**되는 회차가 4번 중 3번 있었다. 화면 쪽 `HandleBack` 은 열린 창이 없으면 false 라 원인이 아니고, 첫 키 입력 때 입력 장치가 등록되는 프레임(`NotifyDeviceDiscovered`)과 겹치는 것으로 추정. adb 로 넣은 키(누름 · 뗌이 거의 동시)에서만 봤다 → 실제 손가락으로 재현되는지 확인 필요
+
+**4단계 진행 기록 (세션 70) — 화면 첫 진입 멈춤 (2차)**
+- 원리: 한 프레임에 몰리던 일을 사용자가 보고만 있는 시간(로비 · 뽑기 배너)에 **프레임마다 조금씩** 나눈다. 그 일에 필요한 그림은 먼저 백그라운드로 다 읽어 두어 나눈 프레임에도 파일 읽기가 없게 한다
+- 2-1 뽑기 공개 미리 만들기: `GachaScreen` 이 배너를 띄우면 코루틴(`PrewarmStage`)으로 ① 무대 텍스처 3장 · 머티리얼(`GachaRevealStage.PreloadAssets`) ② 공개 카드 그림 · 플립북(`GachaRevealCard.PreloadAssets`)을 백그라운드로 읽고 ③ 무대(`EnsureStage`)와 공개 카드 11장(`GachaRevealView.PrewarmNext`, 한 프레임에 한 장, 만든 즉시 숨김)을 만든다. 배너를 떠나면 멈춘다. 중간에 뽑으면 기존처럼 남은 카드를 그 자리에서 만든다
+  - 처음엔 무대 그림을 빠뜨려 배너에서 무대 만드는 프레임이 75ms 였다 → ①을 더해 34ms 이하로
+- 2-2 글자 미리 그리기: `CardTextWarmer`(신규) — 로비를 띄운 다음 프레임부터 보유 카드 이름 글자 + 숫자 · 포지션 · 연도 글자를 카드 폰트 → 본문 폰트 순으로 한 프레임 16자씩 `TryAddCharacters`. 세션당 한 번. 로비에서 한 프레임 CPU 약 2ms (에디터: 카드 폰트 0 → 171자 · 아틀라스 2장, 본문 19 → 200자)
+- `UiSprites.PreloadAsync` 는 새로 읽기 시작한 요청을 돌려준다(코루틴이 기다릴 수 있게)
+- 폰 실측 (가장 긴 프레임)
+
+  | 순간 | 4단계 전 | 1차 | 2차 |
+  |---|---|---|---|
+  | 인벤토리 첫 진입 | 620ms | 195 | **145ms** (글자 그리기 사라짐) |
+  | 10회 뽑기 누름 | 324ms | 240 | **41ms** |
+  | 경기 준비 진입 | 170ms | 99 | **54ms** (남은 글자 8ms 는 상대 팀 이름) |
+  | 뽑기 배너 진입 | 77ms | — | 67ms (배너 큰 카드 원본 사진 17) · 이후 미리 만들기 프레임 34ms 이하 |
+  | 카드 10장 뒤집기 | 41ms | — | 32ms (33ms 넘는 프레임 없음) |
+  | 이어하기 → 로비 | 115ms | 114 | 144 · 157ms (두 번 잼) — 로비 자체 · 첫 터치 입력 장치 등록이 회차마다 달라 흔들림. 글자 미리 그리기 첫 묶음 3ms 가 같은 프레임에 들어가 있어 한 프레임 뒤로 미룸(측정 후 수정 · 재측정 안 함) |
+
+- 남은 것: 인벤토리 첫 진입 145ms = 칸 복제 43 · 카드 채우기 48 · 글자 메시 ~18. 진입 프레임마다 GC 할당 1~3MB → 6단계 리팩토링 때 함께
+
+**5단계 진행 기록 (세션 70) — UI 겹침 · 배치**
+- 측정 방법: 이 폰 GPU 는 일이 줄면 클럭을 내려(DVFS, 대부분 최저 130MHz) **GPU ms 는 일의 양을 못 보여 준다** → GPU 일량 = `/sys/kernel/gpu/gpu_busy`(%) × `gpu_clock`(MHz) 를 0.2초 × 24회 평균. 레이어 묶음을 하나씩 끄는 임시 코드(F1, 측정 후 삭제)로 묶음별 몫을 나눴다. 세 번 이상 재서 중앙값
+- 진단 (인벤토리 28장, 5단계 전 빌드): 배치 213 (끊긴 이유: 머티리얼 다름 120 · 텍스처 다름 90), 칠한 면적 화면 약 5.7장분, GPU 일량 131. 끄면 내려가는 값: 사진 뒤 그림자(PhotoBack) 131 → 82 · 사진 → 92 · 광택 → 99 · 카드 바탕/테두리/공용 배경 → 108~111 · 붓질 → 121 · 글자 → 126
+- 적용
+  - 5-1 사진 + 사진 뒤 그림자 · 빛 번짐 한 장으로: `CardPhoto.shader` 가 카드 전체 칸에 깔려 `_PhotoRect` 로 사진을 찾아 그리고, 사진이 불투명하지 않은 곳에서만 그림자 · 빛 번짐(흐린 알파 4탭 × 2)을 계산한다(`UNITY_BRANCH`). 두 장을 차례로 섞는 것과 같은 식(프리멀티플라이 합성) — 두 장 방식과 PSNR 59.8~63.3dB, 최대 차 2~3단계. `CardPhotoBack` 셰이더 · 머티리얼 · `CardMaterials.GetPhotoBack` · `CardView._photoBack` 삭제, 카드 든 프리팹 7장 다시 구움
+  - 5-1 덤 — **배치 214 → 68**: 예전 사진 칸은 카드보다 좌우 57 · 아래 119(원본 픽셀) 커서 옆 카드 칸과 겹쳤다. UGUI 는 겹친 요소 뒤 층을 다른 카드와 한 번에 묶지 못해 카드마다 따로 그렸다. 사진 층이 카드 칸 안으로 들어오자 28장의 같은 층(바탕 · 테두리 · 글자 · 광택 …)이 한 번에 묶였다. 에디터에서 사진 칸만 예전 크기로 되돌리면 68 → 160 · SetPass 21 → 80 으로 돌아가 원인 확인
+  - 5-2 광택: 띠에서 폭의 8배 넘게 떨어진 픽셀은 계산을 끝낸다 (검은 바탕에서도 0.2/255 미만이라 보이는 차이 없음)
+  - 5-3 카드 테두리(`card_fg_*`): 카드 칸의 29% 만 칠하는 그림인데 사각형 전체를 칠했다 → `CardArtImporter` 가 테두리만 Tight 메시 + 여유 32px, `CardView` 테두리 `useSpriteMesh`. 메시 정점 13 · 카드 칸의 31.4% · 알파 있는 픽셀 누락 0 (5장 모두 삼각형 포함 판정으로 확인). 여유 16 이면 밉맵 4단계(1/16 크기)에서 번진 알파가 최대 25/255 잘려 에디터 작은 화면에서 안쪽 가장자리 1~2단계 차이가 보였다 → 32 로 올려 1/255
+  - 5-4 뽑기 공개 무대 밑 그리지 않기: 무대 바탕(RGB, 완전 불투명)이 화면 전체를 덮는데 그 밑의 공용 배경 2장 · 뽑기 배너(큰 카드 3장) · 버튼이 매 프레임 칠해지고 있었다(칠한 면적 10.2장분 중 6.2장분이 가려진 곳). 무대가 열리는 동안 `GachaRevealStage` 가 켜져 있던 로비 요소를 끄고(닫을 때 그것만 되돌림), `AppFlowController` 가 알림을 받아 `AppBackdrop.SetVisible(false)`. 무대 맨 아래 색판(InputBlocker, 바탕에 완전히 덮임)은 지우고 바탕 그림이 입력을 막는다 → 칠한 면적 **10.2 → 3.0장분**. 카드 상세는 뽑기 화면 위 overlay 라 무대가 그대로 열려 있어 영향 없음
+- 폰 실측 (같은 세이브 · 같은 순서)
+
+  | 화면 | GPU 일량 (중앙값) | GPU 16.7ms 초과 | 배치 / SetPass |
+  |---|---|---|---|
+  | 인벤토리 | 131 → 104 (5-1 · 5-2) → **95** (5-3) | 3단계 10/400 → **0/400** · 평균 12.6 / p95 13.1 / 최대 14.3ms | 214 / 122 → **68 / 21** |
+  | 뽑기 공개 (10장 뒤집기 전후 약 33초, 전 = 5-3 빌드) | 다 뒤집은 화면 138~150 → **40~43** | 26% (3단계 25%) → **0%** · 평균 11.8 → 5.0 / p95 18.2 → 5.6ms | 평균 102 / 51 → **37 / 19** (최대 138 → 71) |
+
+  - 인벤토리 묶음별 몫 (끄면 내려가는 양): 사진 층 약 42 (전: 그림자 49 + 사진 39) · 광택 약 20 (전 32) · 테두리 약 6 (전 15~20) · 카드 바탕 10 · 붓질 8 · 공용 배경 7 · 글자 0 근처. 몫은 클럭 변화 때문에 정확히 더해지지 않는다 — 크기 비교용
+  - 인벤토리 GPU ms 평균이 3단계(11.8)보다 높게 나온 것은 일이 줄어 클럭이 더 내려갔기 때문이다(그래서 일량으로 비교). 이 폰은 5단계 전에도 인벤토리 60fps 를 대체로 지켰으므로 효과는 주로 **배터리 · 발열 · 더 느린 폰의 여유**로 나타난다. 뽑기 공개는 실제로 16.7ms 를 넘던 프레임이 사라졌다
+  - 무대를 여닫는 프레임: 10회 뽑기 누른 프레임은 메인 스레드 일 18.5ms (로비 끄기 Image · TMP `OnDisable` 약 1.6ms 포함), 그 뒤 13초 동안 가장 긴 프레임 28ms (4단계 측정 41ms). 확인 누른 프레임 32.5ms 중 로비 다시 켜기 약 6~7ms(`ActivateAwakeRecursively` 4.7 등) — 한 번뿐인 전환 프레임이라 둠
+- 남은 후보 (안 함): 공용 배경 두 장을 렌더 텍스처 한 장으로 합치기(배경 몫 7~8 정도에 화면 크기 RT 약 10MB · 기기 컨텍스트 손실 처리 필요 — 3단계에서 RT 를 없앤 방향과 반대) · 광택을 CPU 에서 지나가는 카드만 켜기(화면 y 규약 위험 · 켜고 끌 때 캔버스 재배치)
+
+**6단계 진행 기록 (세션 70) — 2차 리팩토링 · 카드 칸 공용 풀**
+- 1-1 목록 147개 전부 검수 (파일별 결과는 1-1 표). #1~#42 는 작성자가 diff 를 입력, #43 부터 Claude 가 수정 · 컴파일 · 프리팹 다시 굽기 · 플레이 확인까지 직접
+- 새 공용 파일: `UI/Core/NumberTexts`(정수 0~999 문자열 캐시) · `UI/Core/CurrencyIcons`(재화 아이콘 경로) · `UI/Core/WipeReveal`(닦아 내기 셰이더 속성 ID · 트윈) · `League/LeagueTeams`(구단 이름 10개) · `UI/Widgets/CardCellPool`(카드 칸 공용 풀)
+- 플레이로 확인한 버그 수정: 같은 프레임 토스트 2개가 40px 어긋남 · 새 토스트가 앞 토스트 페이드에 숨음 · 시즌 보상 토스트를 "다음 리그" 토스트가 덮음 · 경기 후 탭/스크롤이 다음 경기에 남음 · 카드 상세를 다시 열면 뒷면 안내 문구가 남음 · 우승 연출이 앱 실행당 한 번만 나옴 · 파티클 풀 재사용 때 옛 트윈이 새 파티클을 숨김 · 보상 팝업이 닫히는 중 다시 열면 새 팝업이 닫힘 · 타율/승률/게임차/뽑기 기록 시각이 기기 언어에 따라 소수점이 쉼표로 바뀜
+- 할당 줄이기 (에디터는 `GCMode` 미지원 · `GetAllocatedBytesForCurrentThread` 0 · 프레임당 ~220KB 잡음이라 코드 분석으로만): 메서드 그룹 대리자 캐시 · `IReadOnlyList` foreach → 인덱스 루프 · 정수 문자열 캐시 · `Shader.PropertyToID` · 뽑기 대표 카드 후보 캐시. 재 본 것만: AI 카드 정보 호출당 48B → 0B
+- GameObject: 라인업 카드 뒷면 안 만들기 → 라인업 Transform 1,539 → 839 · 중계 줄 칸 재사용 → 700 → 224
+- **카드 칸 공용 풀**: 카드 목록 6곳은 한 번에 하나만 보인다. `CardGridView` 가 칸을 `CardCellPool` 에서 빌리고 `OnDisable` 에 돌려준다. 빌릴 때 누름 · 길게 누름 · 체크 방식을 그 목록 것으로 다시 맞춘다
+  - 확인: 조합에서 쓰던 칸(체크 흐림)이 인벤토리로 옮겨 가면 체크가 안 보임 · 인벤토리 칸 누르면 맞는 카드 상세가 열림 · 목록 사이를 오가도 칸 수가 늘지 않음
+  - 에디터 실측 (같은 세이브, 로비 → 인벤토리 · 강화 · 훈련 · 조합 · 분해 → 라인업 카드 선택 → 로비)
+
+    | 지표 | 전 | 후 |
+    |---|---|---|
+    | 캔버스 아래 카드 칸 | 136 | **28** |
+    | 캔버스 Transform | 7,051 | **3,703** |
+    | 첫 진입 ms (인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택) | 72 · 37 · 26 · 30 · 27 · 34 | **64 · 22 · 8 · 12 · 10 · 12** |
+
+- 7단계로 넘기는 것: ⚠️ 출시 빌드 전 `GameFlowManager` 씬 값(테스트 재화 999,999 · 튜토리얼 뽑기권 500 / 시그 200) · 로비 `TeamEmblemTokenView` 가 1024² 렌더 텍스처를 매 프레임 다시 그림(측정 후 판단) · 리그 진행 핫패스 할당 · 진입 프레임 GC 할당은 폰에서 다시 잰다
+
+**7단계 진행 기록 (11-29) — 최종 측정 · 전후 비교**
+- 조건: 개발 빌드 `BaseBallManager_dev_s6.apk`(6단계까지 전부 반영) · 기준선과 같은 세이브(`phone_save_backup`) · 앱 새로 시작 → 로비 → 인벤토리 · 강화 · 훈련 → 뽑기 10회 → 로비 → 리그 경기 20초. 프레임 데이터는 1-2-1 과 같은 방법(`GetRawFrameDataView`), 튄 프레임은 `frameTimeMs` 최대 프레임의 자기 시간
+- ⚠️ 메모리 스냅샷은 이번 세션 권한 검사에서 막혀 찍지 못했다 → 메모리는 프로파일러 카운터(Total Used · Texture · Game Object Count · GC Used)로 비교. 기준선 GameObject 는 스냅샷 값이라 재는 방법이 다르다
+- 화면별 (가만히 있을 때, 16.7ms 넘는 프레임은 60fps 상한 근처 흔들림이라 33.3ms 초과로 본다 — 모든 화면 0)
+
+  | 화면 | CPU 메인 평균 | GPU ms 평균 | 배치 / SetPass |
+  |---|---|---|---|
+  | 로비 | 6.6 → **4.8** | 8.0~8.4 → **7.0** (p95 7.5) | 47~58 / 30 → 57 / 50 |
+  | 인벤토리 | 7.5 → **6.3** | 11.5 → 12.6 (클럭이 내려가 ms 로는 비교 불가 — 일량은 5단계 131 → 95) | **215 / 123 → 68 / 21** |
+  | 강화 | — | — | 177 / — → **66 / 22** |
+  | 뽑기 공개 (10장 뒤집기) | 7.8 → **5.6** | 12.3 (16.7ms 초과 23%) → **5.3** (p95 6.2) | 최대 181 / 97 → 최대 91 / 53 |
+  | 리그 경기 관전 | 7.3 → **5.4** | 8.0 → **6.3** | 44 / 31 → 45 / 29 |
+
+- 순간 멈춤 (그 순간 가장 긴 프레임)
+
+  | 순간 | 기준선 (1-2-1 · 4단계 전) | 4단계 후 | **최종** | 최종 그 프레임 GC |
+  |---|---|---|---|---|
+  | 인벤토리 첫 진입 | 620ms | 145ms | **79.8ms** | 2.75MB (칸 28개 처음 만들기 1.24MB · TMP Awake 0.44MB — 앱 실행당 한 번) |
+  | 강화 첫 진입 | 315ms | 98ms | **44.0ms** | 135KB (칸을 풀에서 빌림 — 만들기 없음) |
+  | 훈련 첫 진입 | 372ms | 93ms | **38.7ms** | 110KB (기준선 2.3MB) |
+  | 뽑기 배너 진입 | 58~77ms | 67ms | **46.6ms** | 361KB (미리 만들기 코루틴 첫 프레임 17.6ms) |
+  | 10회 뽑기 누름 | 324ms | 41ms | **46.4ms** | 252KB (같은 수준) |
+  | 로비 복귀 | 29~71ms | 32ms | CPU 최대 **19~24ms** | 약 200KB / 6프레임 (자동 저장) |
+  | 리그 화면 진입 | — | — | 44.3ms | 823KB (새 한글 글자 그리기 13ms) |
+  | 경기 준비 진입 | — | — | 42.6ms | 1.2MB |
+
+- 메모리 · GameObject (카운터)
+
+  | 시점 | Total Used | Texture | GameObject | GC Used |
+  |---|---|---|---|---|
+  | 앱 시작 직후 로비 | — → **383MB** | **159MB** | 2,354 (기준선 스냅샷 4,722) | 13MB |
+  | 화면 순회 후 로비 | 1.05~1.06GB → **412MB** | 177MB | 3,875 (기준선 7,733) | 18MB |
+  | 리그 경기 중 | 1.37GB → **440MB** | 201MB | 3,878 (기준선 8,078) | 20MB |
+
+  - 칸 공용 풀 효과: 인벤토리 → 강화 → 훈련을 돌아도 GameObject 3,259 → 3,264 → 3,269 (목록마다 칸을 새로 만들지 않는다). 경기 20초 동안 3,875 → 3,878
+- 경기 중 할당: 기준선 15초 615KB → 이번 21.6초 556KB(15초 환산 약 386KB). 1.2초마다 20~46KB 가 나오다가 0~12KB 로 줄어든다 — 중계 줄 칸을 처음 켤 때의 TMP `Awake`(141KB) · 글자 배열 늘리기(`TMP.SetArraySizes` 138KB)라 칸이 다 돌고 나면 사라지는 준비 비용. 경기 진행 C# 자체 할당은 사건당 약 1.2KB (중계 문장)
+- 로비 엠블럼 토큰(`TeamEmblemTokenView`, 1024² 렌더 텍스처를 매 프레임 다시 그림): 로비 GPU 일량 51~54 (인벤토리 95) · GPU 평균 7.0 / p95 7.5ms · 33.3ms 넘는 프레임 0 → **여유가 충분해 손대지 않는다**. 로비 SetPass 가 기준선 30 → 50 으로 늘었지만 CPU 4.8ms · GPU 7.0ms 라 원인 추적은 하지 않았다
+- 출시 빌드 크기 (클린 빌드 `BaseBallManager_release_s7.apk`, 11-15 출시 빌드와 비교)
+
+  | 항목 | 11-15 | 11-29 |
+  |---|---|---|
+  | APK 파일 | 421.4MB | **404.6MB** (−16.8) |
+  | Resources 분할 파일 (사진 · 썸네일 · 카드 그림) | 1,079개 381.0MB (압축 전 821MB) | 1,091개 361.5MB (압축 전 746MB) |
+  | 네이티브 라이브러리 (`libil2cpp` · `libunity` 등) | 27.1MB | 27.1MB |
+  | 씬 · 공유 에셋 | 3.8MB (압축 전 42.4MB) | 3.2MB (압축 전 31.0MB) |
+
+  - APK 의 89% 가 선수 사진 · 썸네일이다. 실제 사진은 배포할 수 없으므로 공개 빌드 크기는 사진을 바꿀 때 다시 정해진다
+  - 개발 빌드가 502MB 로 컸던 것(5단계)은 증분 빌드가 남긴 빈 공간 — 클린 출시 빌드는 파일 크기와 압축 내용 합계 차이가 정상 범위
+- ⚠️ 출시 전 확인할 값 (작성자 결정, 손대지 않음): `GameFlowManager` 새 게임 지급 — 씬 `_tutorialTicketReward` 150 · 코드 기본값 시그 뽑기권 200 · 테스트 재화 999,999 (`_testCurrencyAmount`, 0 이면 안 줌)
 
 ### 2-0-A. 🔜 다음 세션 시작점 (세션 54 종료 시점)
 
@@ -755,6 +1218,8 @@ input/{이름_팀}.jpg → python PhotoPipeline/build_photos.py --install → As
 - 확인: 팀 선택(LG 선택) · 로비 · 라인업(빈 칸 2개) · 키움 배너 · 소환(모임 / 터짐) · 10회 공개(3 · 4 · 5성 · 시그 · 골글) · 1장 시그 공개 캡처. 세이브 백업 → 매 플레이 후 복원(cmp 일치)
 - ⚠️ 플레이 중에 스크립트를 고치면 Unity 가 재컴파일하며 싱글톤이 비어 버린다 → 검증 중에는 코드 수정 금지, 멈추고 고칠 것
 - 프리팹 19장 다시 구움. 사진 · 로고 · 엠블럼 GUID 참조 0
+
+✅ PR #24 로 `develop` 머지 (11-18, `ca3d9b2`) — 리그 화면 개편 · 모바일 압축 · UI 성능 · 자동 저장 · 플레이테스트 디버깅 1~3차 (커밋 20개). 스크린샷은 원본 그림만(실제 사진 · 로고 화면 제외)
 
 ### 2-0. 남은 일 한눈에 (세션 48 기준)
 

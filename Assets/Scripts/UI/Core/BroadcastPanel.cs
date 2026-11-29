@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,7 +9,6 @@ using UnityEngine.UI;
 public static class BroadcastPanel
 {
     private const string GradientMaterialPath = "UI/Materials/GradientDither";
-    private const string EmblemResourcePrefix = "Emblems/emblem_";
     private const float TeamFieldAlpha = 0.55f;
     private const float EmblemVisibleRatio = 0.55f;
     private const float EmblemHeightRatio = 1.15f;
@@ -77,7 +76,7 @@ public static class BroadcastPanel
     /// </summary>
     public static void PlaceEdgeEmblem(Image emblem, string teamName, bool leftEdge)
     {
-        Sprite sprite = UiSprites.Get(EmblemResourcePrefix + teamName);
+        Sprite sprite = UiSprites.GetTeamEmblem(teamName);
 
         emblem.sprite = sprite;
         emblem.enabled = sprite != null;

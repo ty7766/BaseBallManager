@@ -1,8 +1,10 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 /// <summary>
-/// 선수 누끼 사진을 필요할 때만 올린다. 작은 카드는 썸네일(320×400), 큰 카드는 원본(768×960)을 쓴다.
+/// 선수 누끼 사진을 필요할 때만 올린다. 작은 카드는 썸네일(320×400, 백그라운드로 읽기 가능), 큰 카드는 원본(768×960)을 쓴다.
 /// 원본은 동시에 들고 있는 장수를 제한하고, 썸네일은 화면을 떠날 때 한꺼번에 내린다
 /// </summary>
 public static class PlayerPhotoProvider
@@ -15,6 +17,12 @@ public static class PlayerPhotoProvider
     private static readonly List<string> FullOrder = new List<string>(MaxFullCount);
     private static readonly Dictionary<string, Sprite> ThumbLoaded = new Dictionary<string, Sprite>(64);
     private static readonly HashSet<string> Missing = new HashSet<string>();
+    //백그라운드로 읽는 중인 썸네일과, 다 읽히면 알려 줄 곳 (같은 사진을 여러 칸이 기다려도 읽기는 한 번)
+    private static readonly Dictionary<string, List<Action<string, Sprite>>> PendingThumbs =
+        new Dictionary<string, List<Action<string, Sprite>>>(32);
+    //프로파일러 계측 이름 (썸네일 · 원본을 디스크에서 읽는 구간)
+    private static readonly ProfilerMarker LoadThumbMarker = new ProfilerMarker("BBM.Photo.LoadThumb");
+    private static readonly ProfilerMarker LoadFullMarker = new ProfilerMarker("BBM.Photo.LoadFull");
 
     /// <summary>
     /// 사진 1장. 썸네일이 없으면 원본으로 대신한다. 키가 비었거나 파일이 없으면 null
@@ -33,6 +41,34 @@ public static class PlayerPhotoProvider
         }
 
         return GetFull(photoKey);
+    }
+
+    /// <summary>
+    /// 썸네일이 올라와 있으면 바로 돌려주고, 없으면 백그라운드로 읽기 시작하고 null 을 돌려준다.
+    /// 다 읽히면 onLoaded(사진 키, 사진)를 부른다 — 썸네일 파일이 없으면 원본을 넘긴다
+    /// </summary>
+    public static Sprite RequestThumb(string photoKey, Action<string, Sprite> onLoaded)
+    {
+        if (string.IsNullOrEmpty(photoKey) || Missing.Contains(photoKey))
+            return null;
+
+        if (ThumbLoaded.TryGetValue(photoKey, out Sprite cached))
+            return cached;
+
+        BeginThumbLoad(photoKey, onLoaded);
+
+        return null;
+    }
+
+    /// <summary>
+    /// 곧 보일 썸네일을 백그라운드로 미리 읽는다. 이미 올라와 있거나 읽는 중이면 아무것도 하지 않는다
+    /// </summary>
+    public static void PreloadThumb(string photoKey)
+    {
+        if (string.IsNullOrEmpty(photoKey) || Missing.Contains(photoKey) || ThumbLoaded.ContainsKey(photoKey))
+            return;
+
+        BeginThumbLoad(photoKey, null);
     }
 
     /// <summary>
@@ -57,12 +93,57 @@ public static class PlayerPhotoProvider
         if (ThumbLoaded.TryGetValue(photoKey, out Sprite cached))
             return cached;
 
-        Sprite loaded = Resources.Load<Sprite>(ThumbRoot + photoKey);
+        Sprite loaded;
+
+        using (LoadThumbMarker.Auto())
+            loaded = Resources.Load<Sprite>(ThumbRoot + photoKey);
 
         if (loaded != null)
             ThumbLoaded[photoKey] = loaded;
 
         return loaded;
+    }
+
+    //읽는 중이면 기다리는 곳만 더하고, 아니면 백그라운드 읽기를 건다
+    private static void BeginThumbLoad(string photoKey, Action<string, Sprite> onLoaded)
+    {
+        if (PendingThumbs.TryGetValue(photoKey, out List<Action<string, Sprite>> waiting))
+        {
+            if (onLoaded != null)
+                waiting.Add(onLoaded);
+
+            return;
+        }
+
+        waiting = new List<Action<string, Sprite>>(2);
+
+        if (onLoaded != null)
+            waiting.Add(onLoaded);
+
+        PendingThumbs[photoKey] = waiting;
+
+        ResourceRequest request = Resources.LoadAsync<Sprite>(ThumbRoot + photoKey);
+
+        request.completed += _ => OnThumbLoaded(photoKey, request);
+    }
+
+    //읽힌 썸네일을 올려 두고 기다리던 칸에 넘긴다. 그 사이 동기로 먼저 읽혔으면 같은 에셋이다
+    private static void OnThumbLoaded(string photoKey, ResourceRequest request)
+    {
+        if (!PendingThumbs.TryGetValue(photoKey, out List<Action<string, Sprite>> waiting))
+            return;
+
+        PendingThumbs.Remove(photoKey);
+
+        Sprite photo = request.asset as Sprite;
+
+        if (photo != null)
+            ThumbLoaded[photoKey] = photo;
+        else
+            photo = GetFull(photoKey);
+
+        foreach (Action<string, Sprite> callback in waiting)
+            callback(photoKey, photo);
     }
 
     //원본은 큰 카드 몇 장에만 쓰이므로 오래 안 쓴 것부터 내린다
@@ -75,7 +156,10 @@ public static class PlayerPhotoProvider
             return cached;
         }
 
-        Sprite loaded = Resources.Load<Sprite>(PhotoRoot + photoKey);
+        Sprite loaded;
+
+        using (LoadFullMarker.Auto())
+            loaded = Resources.Load<Sprite>(PhotoRoot + photoKey);
 
         if (loaded == null)
         {

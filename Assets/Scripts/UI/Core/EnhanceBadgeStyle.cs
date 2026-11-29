@@ -13,10 +13,17 @@ public static class EnhanceBadgeStyle
     public const int GoldLevel = 7;
     public const int HoloLevel = 10;
 
-    private static readonly Color BronzeInk = Hex("#3A1806");
-    private static readonly Color SilverInk = Hex("#1C2430");
-    private static readonly Color GoldInk = Hex("#3A2404");
-    private static readonly Color HoloInk = Hex("#1A1033");
+    //강화 + 기호는 숫자보다 작고 조금 위로
+    private const string PlusTag = "<size=60%><voffset=0.12em>+</voffset></size>";
+    //미리 만들어 둘 메달 글자 수 (+0 ~ +15)
+    private const int CachedLevelCount = 16;
+
+    //카드 그리드는 스크롤마다 다시 그리므로 단계별 글자를 한 번만 만든다
+    private static readonly string[] LevelTexts = new string[CachedLevelCount];
+    private static readonly Color BronzeInk = UiPalette.Hex("#3A1806");
+    private static readonly Color SilverInk = UiPalette.Hex("#1C2430");
+    private static readonly Color GoldInk = UiPalette.Hex("#3A2404");
+    private static readonly Color HoloInk = UiPalette.Hex("#1A1033");
 
     /// <summary>
     /// 메달 스프라이트 경로 (Resources/UI 기준)
@@ -46,8 +53,14 @@ public static class EnhanceBadgeStyle
         return enhanceLevel >= SilverLevel ? SilverInk : BronzeInk;
     }
 
-    private static Color Hex(string html)
+    /// <summary>
+    /// 메달에 새기는 글자 (+3). 카드 앞면과 강화 화면이 같이 쓴다
+    /// </summary>
+    public static string GetLevelText(int enhanceLevel)
     {
-        return ColorUtility.TryParseHtmlString(html, out Color parsed) ? parsed : Color.white;
+        if (enhanceLevel < 0 || enhanceLevel >= CachedLevelCount)
+            return PlusTag + enhanceLevel;
+
+        return LevelTexts[enhanceLevel] ??= PlusTag + enhanceLevel;
     }
 }

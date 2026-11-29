@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -43,10 +43,10 @@ public class MatchLineupRowView : UiWidgetBehaviour
     /// </summary>
     public void SetHitter(int battingOrder, HitterSnapshot snapshot, bool isPlayerCard)
     {
-        _orderText.text = battingOrder.ToString();
+        _orderText.text = NumberTexts.Get(battingOrder);
         _positionText.text = snapshot.Position;
         _nameText.text = PlayerLabelFormat.NameWithSmallYear(snapshot.Name, snapshot.Year);
-        _ovrText.text = snapshot.OVR.ToString();
+        _ovrText.text = NumberTexts.Get(snapshot.OVR);
         _ovrText.color = UiPalette.Text1;
         HideStars();
 
@@ -132,6 +132,7 @@ public class MatchLineupRowView : UiWidgetBehaviour
         }
     }
 
+    //별을 모두 끈다 (AI 카드 · 빈 줄)
     private void HideStars()
     {
         for (int i = 0; i < MaxStars; i++)

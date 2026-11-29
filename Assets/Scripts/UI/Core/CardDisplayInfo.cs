@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// 보유 카드 1장을 화면에 그리는 데 필요한 값을 한 번에 모은다.
@@ -34,6 +34,14 @@ public readonly struct CardDisplayInfo
 
     public int BaseOvr { get; }
     public int FinalOvr { get; }
+
+    /// <summary>
+    /// 스탯 표기 라벨 4개 (타자/투수에 따라 다르다)
+    /// </summary>
+    public string[] StatLabels => IsHitter ? HitterStatLabels : PitcherStatLabels;
+
+    //보유하지 않은 카드(AI 팀 선수)용 빈 카드. 강화 · 훈련 없는 새 카드 상태만 빌려 쓰고 카드 번호는 보지 않는다
+    private static readonly CardInstance UnownedCard = new CardInstance(InventoryManager.InvalidInstanceId, 0);
 
     private readonly int _base0;
     private readonly int _base1;
@@ -78,11 +86,6 @@ public readonly struct CardDisplayInfo
     }
 
     /// <summary>
-    /// 스탯 표기 라벨 4개 (타자/투수에 따라 다르다)
-    /// </summary>
-    public string[] StatLabels => IsHitter ? HitterStatLabels : PitcherStatLabels;
-
-    /// <summary>
     /// 보유 카드 1장의 표시 정보. 인벤토리나 마스터에 없으면 false
     /// </summary>
     public static bool TryCreate(int instanceId, out CardDisplayInfo info)
@@ -97,7 +100,7 @@ public readonly struct CardDisplayInfo
 
         CardInstance card = InventoryManager.Instance.GetCard(instanceId);
 
-        return card != null && TryCreate(card, out info);
+        return card != null && TryCreate(card.CardId, card, out info);
     }
 
     /// <summary>
@@ -110,7 +113,7 @@ public readonly struct CardDisplayInfo
         if (!HasManagers())
             return false;
 
-        return TryCreate(new CardInstance(InventoryManager.InvalidInstanceId, cardId), out info);
+        return TryCreate(cardId, UnownedCard, out info);
     }
 
     /// <summary>
@@ -119,45 +122,6 @@ public readonly struct CardDisplayInfo
     public static bool TryCreateForSnapshot(int snapshotId, bool isPlayerCard, out CardDisplayInfo info)
     {
         return isPlayerCard ? TryCreate(snapshotId, out info) : TryCreateFromMaster(snapshotId, out info);
-    }
-
-    //카드 1장 + 마스터로 표시 정보를 만든다
-    private static bool TryCreate(CardInstance card, out CardDisplayInfo info)
-    {
-        info = default;
-
-        CardMasterData master = CardDataManager.Instance.GetCardMasterData(card.CardId);
-
-        if (master == null)
-            return false;
-
-        if (master is HitterMasterData hitter)
-        {
-            info = new CardDisplayInfo(card, master, true,
-                hitter.Power, hitter.Contact, hitter.Run, hitter.Defense);
-            return true;
-        }
-
-        if (master is PitcherMasterData pitcher)
-        {
-            info = new CardDisplayInfo(card, master, false,
-                pitcher.Velocity, pitcher.Stuff, pitcher.Control, pitcher.Stamina);
-            return true;
-        }
-
-        Debug.LogError($"[CardDisplayInfo]: 타자도 투수도 아닌 카드입니다 (cardId {card.CardId})");
-
-        return false;
-    }
-
-    private static bool HasManagers()
-    {
-        if (InventoryManager.Instance != null && CardDataManager.Instance != null)
-            return true;
-
-        Debug.LogError("[CardDisplayInfo]: InventoryManager 또는 CardDataManager가 씬에 없습니다");
-
-        return false;
     }
 
     /// <summary>
@@ -209,5 +173,45 @@ public readonly struct CardDisplayInfo
         return BreakthroughUsed
             ? TrainManager.Instance.MaxTrainLevelAfterBreakthrough
             : TrainManager.Instance.MaxTrainLevel;
+    }
+
+    //카드 번호의 마스터 + 카드 상태로 표시 정보를 만든다
+    private static bool TryCreate(int cardId, CardInstance card, out CardDisplayInfo info)
+    {
+        info = default;
+
+        CardMasterData master = CardDataManager.Instance.GetCardMasterData(cardId);
+
+        if (master == null)
+            return false;
+
+        if (master is HitterMasterData hitter)
+        {
+            info = new CardDisplayInfo(card, master, true,
+                hitter.Power, hitter.Contact, hitter.Run, hitter.Defense);
+            return true;
+        }
+
+        if (master is PitcherMasterData pitcher)
+        {
+            info = new CardDisplayInfo(card, master, false,
+                pitcher.Velocity, pitcher.Stuff, pitcher.Control, pitcher.Stamina);
+            return true;
+        }
+
+        Debug.LogError($"[CardDisplayInfo]: 타자도 투수도 아닌 카드입니다 (cardId {cardId})");
+
+        return false;
+    }
+
+    //표시 정보에 필요한 매니저가 씬에 있는지
+    private static bool HasManagers()
+    {
+        if (InventoryManager.Instance != null && CardDataManager.Instance != null)
+            return true;
+
+        Debug.LogError("[CardDisplayInfo]: InventoryManager 또는 CardDataManager가 씬에 없습니다");
+
+        return false;
     }
 }

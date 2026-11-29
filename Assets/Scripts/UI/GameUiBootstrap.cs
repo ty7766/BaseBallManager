@@ -19,6 +19,7 @@ public class GameUiBootstrap : MonoBehaviour
     [SerializeField, Tooltip("타석 하나를 보여주고 다음으로 넘어가기까지의 시간(초)")]
     private float _secondsPerAtBat = 1.2f;
 
+    //캔버스 · 입력 · 진행 드라이버를 만들고 흐름 제어기에 넘긴다
     private void Start()
     {
         RectTransform canvasRoot = ResolveCanvas();
@@ -33,6 +34,30 @@ public class GameUiBootstrap : MonoBehaviour
         AppFlowController flow = gameObject.AddComponent<AppFlowController>();
 
         flow.Initialize(canvasRoot, driver, interruptController);
+    }
+
+    /// <summary>
+    /// 1080×1920 기준 세로 고정 캔버스. 세로가 긴 기기는 아래로 더 보인다.
+    /// 씬에 UI를 까는 에디터 도구도 같은 설정을 쓰도록 공유한다
+    /// </summary>
+    public static RectTransform CreateCanvas(string canvasName)
+    {
+        GameObject canvasObject = new GameObject(canvasName, typeof(RectTransform));
+        Canvas canvas = canvasObject.AddComponent<Canvas>();
+
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 0;
+
+        CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
+
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = UiBuilder.DesignSize;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0f;
+
+        canvasObject.AddComponent<GraphicRaycaster>();
+
+        return (RectTransform)canvasObject.transform;
     }
 
     //씬에 깔아 둔 캔버스를 쓰고, 없으면 그때 만든다
@@ -57,30 +82,6 @@ public class GameUiBootstrap : MonoBehaviour
         }
 
         return CreateCanvas(CanvasName);
-    }
-
-    /// <summary>
-    /// 1080×1920 기준 세로 고정 캔버스. 세로가 긴 기기는 아래로 더 보인다.
-    /// 씬에 UI를 까는 에디터 도구도 같은 설정을 쓰도록 공유한다
-    /// </summary>
-    public static RectTransform CreateCanvas(string canvasName)
-    {
-        GameObject canvasObject = new GameObject(canvasName, typeof(RectTransform));
-        Canvas canvas = canvasObject.AddComponent<Canvas>();
-
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 0;
-
-        CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
-
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = UiBuilder.DesignSize;
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0f;
-
-        canvasObject.AddComponent<GraphicRaycaster>();
-
-        return canvasObject.GetComponent<RectTransform>();
     }
 
     //버튼 입력을 받으려면 EventSystem이 필요하다. 이 프로젝트는 새 입력 시스템을 쓴다

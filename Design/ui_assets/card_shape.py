@@ -4,6 +4,7 @@
 사용법
     python Design/ui_assets/card_shape.py      카드 전체를 덮는 그림(베이스 · 전경 · 골글 장식)에 모양을 입힌다
                                                (알파를 모양과 겹치는 만큼만 남긴다 — 여러 번 돌려도 결과가 같다)
+                                               그리고 2048 정사각 캔버스 왼쪽 아래에 담는다 (아래 POT 캔버스)
                                                + 목록 칸 덮개용 9-슬라이스 card_fill · card_frame 을 만든다
                                                + 시그 · 골글 카드 바깥 빛 테 card_fx_glow_{signature,goldenglove} 를 만든다
                                                + 빈 카드 자리 card_slot_empty 를 만든다 (라인업 · 조합 재료 칸)
@@ -11,7 +12,14 @@
 다른 스크립트가 가져다 쓴다
     chamfer_alpha(...)   numpy 알파 (뽑기 빛 · 마스크)
     chamfer_path(...)    SVG 경로 (카드 뒷면)
+    pad(path)            카드 그림을 POT 캔버스에 담는다 (카드 뒷면)
     Unity 셰이더 CardUiCommon.cginc 의 CARD_CHAMFER 도 같은 비율이다 (CHAMFER / CARD_W)
+
+POT 캔버스
+    Unity 는 크기가 2의 거듭제곱이 아닌 그림에 밉맵을 켜면 ASTC 로 누르지 못하고 무압축(장당 13.9MB)으로 둔다.
+    그래서 카드를 덮는 큰 그림은 2048×2048 캔버스 왼쪽 아래에 원본 크기 그대로 두고, 남는 오른쪽 · 위 칸은
+    가장자리 픽셀을 늘여 채운다 (작은 밉맵에서 가장자리에 빈 칸이 섞이지 않게).
+    Unity 의 CardArtImporter 가 왼쪽 아래 카드 칸(CARD_W×CARD_H)만 스프라이트로 자른다
 """
 import math
 import sys
@@ -55,6 +63,8 @@ FULL_CARD_ART = [
     "card_fg_normal_3", "card_fg_normal_4", "card_fg_normal_5", "card_fg_signature", "card_fg_goldenglove",
     "card_ov_goldenglove",
 ]
+#카드 그림을 담는 정사각 캔버스. Unity CardArtImporter 의 PotCanvasSize 와 같다
+POT_CANVAS = 2048
 
 
 def chamfer_alpha(width, height, rect_w=None, rect_h=None, chamfer=None):
@@ -80,14 +90,38 @@ def chamfer_path(x, y, w, h, chamfer):
 
 
 def apply(path):
-    """카드 전체를 덮는 그림의 알파를 카드 모양으로 깎는다"""
+    """카드 전체를 덮는 그림의 알파를 카드 모양으로 깎아 POT 캔버스에 담는다"""
+    rgba = load_card(path)
+    mask = chamfer_alpha(CARD_W, CARD_H)
+    rgba[..., 3] = np.minimum(rgba[..., 3], np.round(mask * 255)).astype(np.uint8)
+    save_pot(path, rgba)
+
+
+def pad(path):
+    """카드 그림을 POT 캔버스에 담는다. 이미 담긴 그림은 카드 칸을 꺼내 다시 담으므로 결과가 같다"""
+    save_pot(path, load_card(path))
+
+
+def load_card(path):
+    """카드 칸(CARD_W×CARD_H) RGBA. POT 캔버스면 왼쪽 아래를 잘라 온다"""
     with Image.open(path) as im:
         rgba = np.array(im.convert("RGBA"))
-    height, width = rgba.shape[:2]
-    mask = chamfer_alpha(width, height)
-    rgba[..., 3] = np.minimum(rgba[..., 3], np.round(mask * 255)).astype(np.uint8)
-    Image.fromarray(rgba, "RGBA").save(path, optimize=True)
-    print(f"  {Path(path).name} {width}x{height}")
+    if rgba.shape[:2] == (POT_CANVAS, POT_CANVAS):
+        rgba = rgba[POT_CANVAS - CARD_H:, :CARD_W].copy()
+    if rgba.shape[:2] != (CARD_H, CARD_W):
+        raise ValueError(f"{Path(path).name}: 카드 크기 {CARD_W}x{CARD_H} 가 아닙니다 ({rgba.shape[1]}x{rgba.shape[0]})")
+    return rgba
+
+
+def save_pot(path, rgba):
+    """카드를 캔버스 왼쪽 아래에 두고 오른쪽 · 위 여백은 가장자리 열 · 행을 늘여 채운다"""
+    canvas = np.zeros((POT_CANVAS, POT_CANVAS, 4), np.uint8)
+    top = POT_CANVAS - CARD_H
+    canvas[top:, :CARD_W] = rgba
+    canvas[top:, CARD_W:] = rgba[:, CARD_W - 1:CARD_W]
+    canvas[:top] = canvas[top:top + 1]
+    Image.fromarray(canvas, "RGBA").save(path, optimize=True)
+    print(f"  {Path(path).name} {CARD_W}x{CARD_H} → {POT_CANVAS}x{POT_CANVAS} 캔버스")
 
 
 def save_white(path, alpha):

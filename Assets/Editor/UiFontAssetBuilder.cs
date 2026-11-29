@@ -58,7 +58,8 @@ public static class UiFontAssetBuilder
     }
 
     /// <summary>
-    /// 카드 폰트 자산을 이사만루 Bold 에서 새로 만든다. 글리프는 재생 중 필요한 만큼 채워진다
+    /// 카드 폰트 자산을 이사만루 Bold 에서 새로 만든다. 글리프는 재생 중 필요한 만큼 채워진다.
+    /// 커닝 표는 영문 쌍뿐이라(숫자 · 한글 · 포지션 없음) 읽지 않는다 — 읽으면 첫 글자 추가마다 조회가 수십 ms 든다
     /// </summary>
     [MenuItem("Tools/BaseBallManager/카드 폰트 자산 만들기", false, 10)]
     public static void BuildCardFont()
@@ -78,6 +79,7 @@ public static class UiFontAssetBuilder
             GlyphRenderMode.SDFAA, CardAtlasSize, CardAtlasSize, AtlasPopulationMode.Dynamic, true);
 
         created.name = "CardFont";
+        created.getFontFeatures = false;
 
         AssetDatabase.CreateAsset(created, CardAssetPath);
         AttachSubAssets(created);
@@ -123,7 +125,7 @@ public static class UiFontAssetBuilder
         return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetPath);
     }
 
-    //Pretendard 파일에서 동적 아틀라스 자산을 만든다. 글리프는 재생 중 필요한 만큼 채워진다
+    //Pretendard 동적 아틀라스 자산을 만든다. 커닝 · 합자 표는 실행 중에 펼치면 수백 MB 를 잡고 놓지 않아 읽지 않는다
     private static TMP_FontAsset CreateBodyFont()
     {
         Font source = AssetDatabase.LoadAssetAtPath<Font>(BodySourcePath);
@@ -138,6 +140,7 @@ public static class UiFontAssetBuilder
             GlyphRenderMode.SDFAA, BodyAtlasSize, BodyAtlasSize, AtlasPopulationMode.Dynamic, true);
 
         created.name = "UiKoreanFont";
+        created.getFontFeatures = false;
 
         return created;
     }

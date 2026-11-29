@@ -34,4 +34,26 @@ public readonly struct PitcherSnapshot
         Control = control;
         Stamina = stamina;
     }
+
+    /// <summary>
+    /// 구속 · 구위 · 제구만 바꾼 사본. 이름 표기는 원본 것을 그대로 써서 새로 만들지 않는다
+    /// </summary>
+    public PitcherSnapshot WithPitchStats(int velo, int stuff, int control)
+    {
+        return new PitcherSnapshot(this, velo, stuff, control);
+    }
+
+    //문자열을 다시 만들지 않는 복사 생성자. 피로 반영본이 타석마다 만들어지므로 할당을 없앤다
+    private PitcherSnapshot(in PitcherSnapshot source, int velo, int stuff, int control)
+    {
+        InstanceId = source.InstanceId;
+        Name = source.Name;
+        Year = source.Year;
+        DisplayName = source.DisplayName;
+        Position = source.Position;
+        Velo = velo;
+        Stuff = stuff;
+        Control = control;
+        Stamina = source.Stamina;
+    }
 }

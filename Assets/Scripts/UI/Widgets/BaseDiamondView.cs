@@ -20,30 +20,9 @@ public class BaseDiamondView : UiWidgetBehaviour
     {
         BaseDiamondView view = CreateNode<BaseDiamondView>(parent, "BaseDiamond");
 
-        view.BuildWidget(parent, size);
+        view.BuildWidget(size);
 
         return view;
-    }
-
-    //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(Transform parent, float size)
-    {
-        UiBuilder.Place(Root, 0f, 0f, size, size);
-
-        float center = (size - BaseSize) * 0.5f;
-        float edge = size - BaseSize;
-
-        _second = CreateBase("Second", center, 0f);
-        _third = CreateBase("Third", 0f, center);
-        _first = CreateBase("First", edge, center);
-
-        Image home = UiBuilder.CreateImage(Root, "Home", UiPalette.TextOff, UiSprites.BaseHome);
-        UiBuilder.Place(home.rectTransform, center, edge, BaseSize, BaseSize);
-
-        _runnerDot = UiBuilder.CreateImage(Root, "RunnerDot", UiPalette.StatePitching,
-            UiSprites.BaseDiamondOccupied);
-        UiBuilder.Place(_runnerDot.rectTransform, center, center, BaseSize * 0.55f, BaseSize * 0.55f);
-        _runnerDot.gameObject.SetActive(false);
     }
 
     /// <summary>
@@ -84,6 +63,27 @@ public class BaseDiamondView : UiWidgetBehaviour
             UiEase.OutCubic);
     }
 
+    //생성자 본문. 베이크에서 한 번만 돈다
+    private void BuildWidget(float size)
+    {
+        UiBuilder.Place(Root, 0f, 0f, size, size);
+
+        float center = (size - BaseSize) * 0.5f;
+        float edge = size - BaseSize;
+
+        _second = CreateBase("Second", center, 0f);
+        _third = CreateBase("Third", 0f, center);
+        _first = CreateBase("First", edge, center);
+
+        Image home = UiBuilder.CreateImage(Root, "Home", UiPalette.TextOff, UiSprites.BaseHome);
+        UiBuilder.Place(home.rectTransform, center, edge, BaseSize, BaseSize);
+
+        _runnerDot = UiBuilder.CreateImage(Root, "RunnerDot", UiPalette.StatePitching,
+            UiSprites.BaseDiamondOccupied);
+        UiBuilder.Place(_runnerDot.rectTransform, center, center, BaseSize * 0.55f, BaseSize * 0.55f);
+        _runnerDot.gameObject.SetActive(false);
+    }
+
     //도착 뒤 처리. 성공이면 도착 베이스가 튀고 파티클이 터진다
     private void OnStealAnimationEnded(RectTransform destination, bool isSuccess)
     {
@@ -108,6 +108,7 @@ public class BaseDiamondView : UiWidgetBehaviour
         };
     }
 
+    //베이스 한 칸을 빈 상태로 만든다
     private Image CreateBase(string name, float x, float y)
     {
         Image image = UiBuilder.CreateImage(Root, name, UiPalette.LineBorder, UiSprites.BaseDiamondEmpty);
