@@ -167,6 +167,20 @@ public static class UiBuilder
     }
 
     /// <summary>
+    /// 버튼 모양 그림으로 자식을 잘라 내는 틀. 틀은 그리지 않고 누름만 받는다 (팀 선택 칸 · 로비 칸이 팀 색 · 아이콘을 모서리 안에 가둔다)
+    /// </summary>
+    public static Image CreateShapeMask(RectTransform parent, string spritePath)
+    {
+        Image shape = CreateImage(parent, "Shape", Color.white, spritePath, Image.Type.Sliced);
+
+        Stretch(shape.rectTransform, 0f, 0f, 0f, 0f);
+        shape.raycastTarget = true;
+        shape.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+
+        return shape;
+    }
+
+    /// <summary>
     /// 글자 하나. 폰트는 UiFontProvider가 만든 한글 동적 폰트를 쓴다
     /// </summary>
     public static TextMeshProUGUI CreateText(Transform parent, string name, float fontSize,

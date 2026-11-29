@@ -111,6 +111,7 @@ public class CardArtImporter : AssetPostprocessor
         provider.Apply();
     }
 
+    //파일 이름이 앞부분 목록 중 하나로 시작하는지
     private static bool StartsWithAny(string fileName, string[] prefixes)
     {
         foreach (string prefix in prefixes)

@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 
 /// <summary>
 /// Resources 아래 모든 텍스처의 모바일(Android · iPhone) 압축 형식을 한곳에서 정한다. 에디터와 기기 화면이 같아야 하므로

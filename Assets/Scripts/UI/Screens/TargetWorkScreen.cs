@@ -111,6 +111,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
         RefreshTargetWork(info, animate);
     }
 
+    //재료 목록이면 재료로, 아니면 대상으로 고른다
     protected sealed override void OnListCardClicked(int instanceId)
     {
         if (ShowsMaterials())
@@ -119,6 +120,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
             SelectTarget(instanceId);
     }
 
+    //대상을 비운다 (뒤로 · 화면을 떠날 때)
     protected sealed override void ClearWork()
     {
         _targetInstanceId = InventoryManager.InvalidInstanceId;
@@ -132,6 +134,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
             ClearWork();
     }
 
+    //대상을 고른 뒤 재료를 쓰는 화면이면 재료, 아니면 필터를 거친 보유 카드
     protected override void CollectListCards(List<int> instanceIds, List<RectTransform> leadingTiles)
     {
         if (ShowsMaterials())
@@ -140,11 +143,13 @@ public abstract class TargetWorkScreen : CardWorkScreen
             CollectOwnedCards(instanceIds);
     }
 
+    //목록이 재료인지 보유 카드인지에 따라 화면이 사유를 정한다
     protected override string GetBlockedReason(CardDisplayInfo info)
     {
         return ShowsMaterials() ? GetMaterialBlockedReason(info) : GetTargetBlockedReason(info);
     }
 
+    //대상 카드를 길게 누르면 상세 보기
     protected override void WireWork()
     {
         _targetCard.SetLongPressHandler(OnTargetLongPressed);
@@ -214,11 +219,13 @@ public abstract class TargetWorkScreen : CardWorkScreen
         return text;
     }
 
+    //지금 목록이 재료 목록인지 (대상을 골랐고 재료를 쓰는 화면)
     private bool ShowsMaterials()
     {
         return HasTarget && MaterialListLabel != null;
     }
 
+    //보유 카드 목록에서는 대상 카드 한 장만 체크로 보인다
     private IReadOnlyCollection<int> GetTargetSelection()
     {
         _targetSelection.Clear();
@@ -250,6 +257,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
         UiEffects.Pop(_targetCard.Root, 0.86f, 0.28f);
     }
 
+    //대상 카드 길게 누르기
     private void OnTargetLongPressed()
     {
         if (HasTarget)

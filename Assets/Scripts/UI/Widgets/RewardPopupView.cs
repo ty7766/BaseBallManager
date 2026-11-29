@@ -35,6 +35,8 @@ public class RewardPopupView : UiWidgetBehaviour
 
     private readonly List<Image> _lineIcons = new List<Image>(MaxLines);
     private readonly List<TextMeshProUGUI> _lineAmounts = new List<TextMeshProUGUI>(MaxLines);
+    //줄마다 아이콘 + 글자 폭. 글자 폭 재기는 비싸서 열 때 한 번만 잰다
+    private readonly float[] _itemWidths = new float[MaxLines];
 
     private CanvasGroup _group;
     private RawImage _backdrop;
@@ -43,6 +45,8 @@ public class RewardPopupView : UiWidgetBehaviour
     private TextMeshProUGUI _hint;
     private RenderTexture _blurTexture;
     private Coroutine _openRoutine;
+    //닫히며 흐려지는 연출. 그 사이 다시 열면 끊어야 끝난 연출이 새로 연 창을 닫지 않는다
+    private UiTween _fadeOutTween;
 
     private void OnDestroy()
     {
@@ -67,6 +71,7 @@ public class RewardPopupView : UiWidgetBehaviour
     /// </summary>
     public void Show(string title, IReadOnlyList<RewardLine> lines)
     {
+        CancelFadeOut();
         Root.SetAsLastSibling();
         SetVisible(true);
         _group.alpha = 0f;
@@ -86,11 +91,11 @@ public class RewardPopupView : UiWidgetBehaviour
     /// </summary>
     public void Close()
     {
-        if (!IsOpen)
+        if (!IsOpen || _fadeOutTween != null)
             return;
 
         _group.blocksRaycasts = false;
-        UiAnimator.Play(FadeSeconds, t => _group.alpha = 1f - t, CloseImmediately, UiEase.Linear);
+        _fadeOutTween = UiAnimator.Play(FadeSeconds, t => _group.alpha = 1f - t, CloseImmediately, UiEase.Linear);
     }
 
     /// <summary>
@@ -98,6 +103,8 @@ public class RewardPopupView : UiWidgetBehaviour
     /// </summary>
     public void CloseImmediately()
     {
+        CancelFadeOut();
+
         if (_openRoutine != null)
         {
             StopCoroutine(_openRoutine);
@@ -108,6 +115,13 @@ public class RewardPopupView : UiWidgetBehaviour
         ScreenBlur.Release(_blurTexture);
         _blurTexture = null;
         SetVisible(false);
+    }
+
+    //흐려지며 닫히던 연출을 끊는다
+    private void CancelFadeOut()
+    {
+        UiAnimator.Cancel(_fadeOutTween);
+        _fadeOutTween = null;
     }
 
     //이 프레임 화면에는 팝업이 투명하게 그려지므로 찍힌 그림엔 없다. 찍은 뒤 나타난다
@@ -185,13 +199,16 @@ public class RewardPopupView : UiWidgetBehaviour
 
         if (lines != null)
         {
-            foreach (RewardLine line in lines)
+            for (int i = 0; i < lines.Count && used < MaxLines; i++)
             {
-                if (line.Amount <= 0 || used >= MaxLines)
+                RewardLine line = lines[i];
+
+                if (line.Amount <= 0)
                     continue;
 
                 _lineIcons[used].sprite = UiSprites.Get(line.IconPath);
                 _lineAmounts[used].text = $"x {line.Amount:N0}";
+                _itemWidths[used] = MeasureItemWidth(used);
                 used++;
             }
         }
@@ -199,7 +216,7 @@ public class RewardPopupView : UiWidgetBehaviour
         float rowWidth = 0f;
 
         for (int i = 0; i < used; i++)
-            rowWidth += GetItemWidth(i) + (i > 0 ? ItemGap : 0f);
+            rowWidth += _itemWidths[i] + (i > 0 ? ItemGap : 0f);
 
         float left = (WindowWidth - rowWidth) * 0.5f;
 
@@ -213,19 +230,19 @@ public class RewardPopupView : UiWidgetBehaviour
             if (!shown)
                 continue;
 
-            float textWidth = GetItemWidth(i) - IconSize - IconTextGap;
+            float textWidth = _itemWidths[i] - IconSize - IconTextGap;
             RectTransform iconRect = _lineIcons[i].rectTransform;
             RectTransform amountRect = _lineAmounts[i].rectTransform;
 
             iconRect.anchoredPosition = new Vector2(left, iconRect.anchoredPosition.y);
             amountRect.anchoredPosition = new Vector2(left + IconSize + IconTextGap, amountRect.anchoredPosition.y);
             amountRect.sizeDelta = new Vector2(textWidth, RowHeight);
-            left += GetItemWidth(i) + ItemGap;
+            left += _itemWidths[i] + ItemGap;
         }
     }
 
     //아이콘 + 간격 + 글자 폭
-    private float GetItemWidth(int index)
+    private float MeasureItemWidth(int index)
     {
         return IconSize + IconTextGap + _lineAmounts[index].GetPreferredValues(_lineAmounts[index].text).x;
     }

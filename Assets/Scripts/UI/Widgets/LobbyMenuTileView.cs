@@ -23,13 +23,13 @@ public class LobbyMenuTileView : UiWidgetBehaviour
     private static readonly Color IconTint = new Color(1f, 1f, 1f, 0.05f);
     private static readonly Color PrimaryIconTint = new Color(0.04f, 0.07f, 0.11f, 0.3f);
 
-    [SerializeField] private Button _button;
-    [SerializeField] private CanvasGroup _group;
-
     /// <summary>
     /// 칸의 버튼 (프리팹 인스턴스에서 핸들러를 다시 건다)
     /// </summary>
     public Button Button => _button;
+
+    [SerializeField] private Button _button;
+    [SerializeField] private CanvasGroup _group;
 
     /// <summary>
     /// 칸을 만든다. 아이콘 크기를 칸 높이로 정하므로 크기를 함께 받고, 위치는 호출부가 정한다.
@@ -42,7 +42,7 @@ public class LobbyMenuTileView : UiWidgetBehaviour
         view.Root.sizeDelta = size;
         view._group = view.gameObject.AddComponent<CanvasGroup>();
 
-        Image shape = CreateShapeMask(view.Root, cutShape ? UiSprites.CutFill : UiSprites.ButtonPrimary);
+        Image shape = UiBuilder.CreateShapeMask(view.Root, cutShape ? UiSprites.CutFill : UiSprites.ButtonPrimary);
         Image fill = UiBuilder.CreateImage(shape.rectTransform, "Fill",
             primary ? UiPalette.ButtonPrimary : UiPalette.WithAlpha(UiPalette.BgRow, FillAlpha));
         UiBuilder.Stretch(fill.rectTransform, 0f, 0f, 0f, 0f);
@@ -79,18 +79,6 @@ public class LobbyMenuTileView : UiWidgetBehaviour
     {
         _button.interactable = interactable;
         _group.alpha = interactable ? 1f : DisabledAlpha;
-    }
-
-    //칸 모양으로 잘라 채움 · 아이콘이 모서리 밖으로 새지 않게 한다
-    private static Image CreateShapeMask(RectTransform root, string shapeSprite)
-    {
-        Image shape = UiBuilder.CreateImage(root, "Shape", Color.white, shapeSprite, Image.Type.Sliced);
-
-        UiBuilder.Stretch(shape.rectTransform, 0f, 0f, 0f, 0f);
-        shape.raycastTarget = true;
-        shape.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-        return shape;
     }
 
     //칸 높이보다 크게, 왼쪽 밖으로 밀어 너비의 IconVisibleRatio 만 보이게 한다

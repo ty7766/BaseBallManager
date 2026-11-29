@@ -6,8 +6,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리·뽑기 결과·카드 선택 모달이 공유한다.
-/// 보이는 줄(+위아래 한 줄)만큼의 칸만 만들어 스크롤할 때 돌려 쓴다. 카드 수만큼 칸을 켜 두면 RectMask2D 가 매 프레임 전부를 훑는다
+/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택이 공유한다.
+/// 보이는 줄(+위아래 한 줄)만큼의 칸만 공용 풀(CardCellPool)에서 빌려 스크롤할 때 돌려 쓰고, 화면을 떠나면 돌려준다
 /// </summary>
 public class CardGridView : UiWidgetBehaviour
 {
@@ -59,6 +59,8 @@ public class CardGridView : UiWidgetBehaviour
     private readonly List<int> _wantedSlots = new List<int>(32);
 
     private Action<int> _onCardClicked;
+    //칸에 넘길 누름 동작. 칸을 빌릴 때마다 대리자를 새로 만들지 않도록 한 번만 만든다
+    private Action<int> _cellClickAction;
     private Func<CardDisplayInfo, string> _blockedReason;
     private Action<int> _onCardLongPressed;
     private Scrollbar _scrollbar;
@@ -69,6 +71,12 @@ public class CardGridView : UiWidgetBehaviour
     private float _rowPitch;
     private float _offsetX;
     private float _offsetY;
+
+    //화면을 떠나면 빌린 칸을 공용 풀에 돌려준다. 다음에 보이는 카드 목록이 빌려 쓴다
+    private void OnDisable()
+    {
+        ReturnCells();
+    }
 
     //화면 높이가 바뀌면(세로가 긴 기기) 보이는 줄 수도 바뀐다
     private void OnRectTransformDimensionsChange()
@@ -126,7 +134,7 @@ public class CardGridView : UiWidgetBehaviour
         _onCardClicked = onCardClicked;
 
         foreach (CardCellView cell in _cells)
-            cell.SetClickHandler(onCardClicked == null ? null : OnCellClicked);
+            cell.SetClickHandler(GetCellClickAction());
     }
 
     /// <summary>
@@ -456,7 +464,8 @@ public class CardGridView : UiWidgetBehaviour
         _cellSlots[cellIndex] = slot;
     }
 
-    //칸은 보이는 자리 수만큼만 만든다. 칸 수가 늘면 나머지 짝이 바뀌므로 전부 다시 붙인다
+    //칸은 보이는 자리 수만큼만 공용 풀에서 빌린다. 다른 목록이 쓰던 칸일 수 있어 누름 · 체크 방식을 이 목록 것으로 맞춘다.
+    //칸 수가 늘면 나머지 짝이 바뀌므로 전부 다시 붙인다
     private void EnsureCellCount(int count)
     {
         if (_cells.Count >= count)
@@ -466,17 +475,36 @@ public class CardGridView : UiWidgetBehaviour
         {
             while (_cells.Count < count)
             {
-                CardCellView created = new CardCellView(_content);
+                CardCellView cell = CardCellPool.Rent(_content);
 
-                created.SetClickHandler(_onCardClicked == null ? null : OnCellClicked);
-                created.SetLongPressHandler(_onCardLongPressed);
-                created.SetCheckStyle(_checkSelection);
-                _cells.Add(created);
+                cell.SetClickHandler(GetCellClickAction());
+                cell.SetLongPressHandler(_onCardLongPressed);
+                cell.SetCheckStyle(_checkSelection);
+                _cells.Add(cell);
                 _cellSlots.Add(NoSlot);
             }
         }
 
         ClearCellSlots();
+    }
+
+    //빌린 칸을 모두 풀에 돌려준다. 다시 보일 때 SetCards 가 필요한 만큼 빌린다
+    private void ReturnCells()
+    {
+        for (int i = 0; i < _cells.Count; i++)
+            CardCellPool.Return(_cells[i]);
+
+        _cells.Clear();
+        _cellSlots.Clear();
+    }
+
+    //칸에 넘길 누름 동작. 바깥 핸들러가 없으면 null (칸을 누를 수 없다)
+    private Action<int> GetCellClickAction()
+    {
+        if (_onCardClicked == null)
+            return null;
+
+        return _cellClickAction ??= OnCellClicked;
     }
 
     //모든 칸을 빈 칸으로 표시해 다음 갱신에서 다시 붙게 한다

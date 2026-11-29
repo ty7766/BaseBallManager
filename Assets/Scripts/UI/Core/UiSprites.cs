@@ -53,8 +53,9 @@ public static class UiSprites
     public const string CardFrame = "Card/card_frame";
     public const string Spinner = "Common/spinner_00";
     public const string ScrollHandle = "Common/scroll_handle";
-    //팀 로고 그림 경로 앞부분 (뒤에 팀 이름)
+    //팀 로고 · 엠블럼 그림 경로 앞부분 (뒤에 팀 이름). 둘 다 공개 저장소에 없는 로컬 파일이다
     public const string TeamLogoPrefix = "Team/logo_";
+    public const string TeamEmblemPrefix = "Emblems/emblem_";
 
     private const string ResourceRoot = "UI/";
 
@@ -63,8 +64,9 @@ public static class UiSprites
     //미리 읽기를 걸어 두고 아직 끝나지 않은 경로
     private static readonly HashSet<string> Pending = new HashSet<string>();
     private static readonly ProfilerMarker LoadMarker = new ProfilerMarker("BBM.Sprite.Load");
-    //팀 로고 경로. 카드 그리드가 칸마다 찾으므로 팀마다 한 번만 만든다
+    //팀 로고 · 엠블럼 경로. 카드 그리드가 칸마다 찾으므로 팀마다 한 번만 만든다
     private static readonly Dictionary<string, string> TeamLogoPaths = new Dictionary<string, string>(16);
+    private static readonly Dictionary<string, string> TeamEmblemPaths = new Dictionary<string, string>(16);
 
     /// <summary>
     /// 스프라이트 1장. 경로는 Resources/UI 기준 상대 경로다 ("Match/panel_large")
@@ -95,16 +97,7 @@ public static class UiSprites
     /// </summary>
     public static string GetTeamLogoPath(string teamName)
     {
-        if (string.IsNullOrEmpty(teamName))
-            return null;
-
-        if (TeamLogoPaths.TryGetValue(teamName, out string path))
-            return path;
-
-        path = TeamLogoPrefix + teamName;
-        TeamLogoPaths[teamName] = path;
-
-        return path;
+        return GetTeamPath(TeamLogoPaths, TeamLogoPrefix, teamName);
     }
 
     /// <summary>
@@ -113,6 +106,14 @@ public static class UiSprites
     public static Sprite GetTeamLogo(string teamName)
     {
         return Get(GetTeamLogoPath(teamName));
+    }
+
+    /// <summary>
+    /// 팀 엠블럼 1장. 엠블럼 파일이 없는 환경이거나 팀 이름이 비었으면 null
+    /// </summary>
+    public static Sprite GetTeamEmblem(string teamName)
+    {
+        return Get(GetTeamPath(TeamEmblemPaths, TeamEmblemPrefix, teamName));
     }
 
     /// <summary>
@@ -138,5 +139,20 @@ public static class UiSprites
 
         if (!Cache.ContainsKey(relativePath))
             Cache[relativePath] = request.asset as Sprite;
+    }
+
+    //팀 그림 경로. 팀 이름이 비었으면 null. 팀마다 한 번만 만든다
+    private static string GetTeamPath(Dictionary<string, string> cache, string prefix, string teamName)
+    {
+        if (string.IsNullOrEmpty(teamName))
+            return null;
+
+        if (cache.TryGetValue(teamName, out string path))
+            return path;
+
+        path = prefix + teamName;
+        cache[teamName] = path;
+
+        return path;
     }
 }

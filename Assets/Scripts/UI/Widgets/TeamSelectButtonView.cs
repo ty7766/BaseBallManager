@@ -9,7 +9,6 @@ using UnityEngine.UI;
 /// </summary>
 public class TeamSelectButtonView : UiWidgetBehaviour
 {
-    private const string EmblemResourcePrefix = "Emblems/emblem_";
     //셰이더가 그라데이션을 픽셀마다 계산하고 디더링한다. 텍스처로 깔면 어두운 꼬리에 세로 띠가 진다
     private const string GradientMaterialPath = "UI/Materials/GradientDither";
     //엠블럼 너비 중 버튼 안으로 들어오는 비율. 반보다 살짝 더 들어온다
@@ -42,7 +41,7 @@ public class TeamSelectButtonView : UiWidgetBehaviour
     public static TeamSelectButtonView Create(Transform parent, float height, float fontSize, UnityAction onClick)
     {
         TeamSelectButtonView view = CreateNode<TeamSelectButtonView>(parent, "TeamButton");
-        Image shape = CreateButtonShapeMask(view.Root);
+        Image shape = UiBuilder.CreateShapeMask(view.Root, UiSprites.ButtonPrimary);
 
         view._height = height;
         view._base = UiBuilder.CreateImage(shape.rectTransform, "TeamBase", UiPalette.BgRow);
@@ -77,7 +76,7 @@ public class TeamSelectButtonView : UiWidgetBehaviour
         _base.color = Color.Lerp(UiPalette.BgRow, UiPalette.GetTeamColorDeep(teamName), BaseTeamMix);
         _tint.color = UiPalette.WithAlpha(UiPalette.GetTeamColorOnDark(teamName), TintAlpha);
 
-        Sprite emblem = UiSprites.Get(EmblemResourcePrefix + teamName);
+        Sprite emblem = UiSprites.GetTeamEmblem(teamName);
 
         _emblem.sprite = emblem;
         _emblem.enabled = emblem != null;
@@ -93,18 +92,6 @@ public class TeamSelectButtonView : UiWidgetBehaviour
     {
         _frame.color = selected ? UiPalette.ButtonPrimary : UiPalette.BgRow;
         _emblem.color = selected ? EmblemSelectedTint : EmblemTint;
-    }
-
-    //버튼과 같은 모양의 채움으로 잘라 팀 색 · 엠블럼이 둥근 모서리 밖으로 새지 않게 한다
-    private static Image CreateButtonShapeMask(RectTransform root)
-    {
-        Image shape = UiBuilder.CreateImage(root, "Shape", Color.white, UiSprites.ButtonPrimary, Image.Type.Sliced);
-
-        UiBuilder.Stretch(shape.rectTransform, 0f, 0f, 0f, 0f);
-        shape.raycastTarget = true;
-        shape.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-        return shape;
     }
 
     //왼쪽 끝 진하게 → 칸 너비 TintWidthRatio 지점에서 투명. 색은 SetTeam 이 칠한다 (스프라이트 없이 판 전체 uv 0~1)

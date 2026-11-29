@@ -8,7 +8,6 @@ using UnityEngine.UI;
 /// </summary>
 public class TeamEmblemTokenView : UiWidgetBehaviour
 {
-    private const string EmblemResourcePrefix = "Emblems/emblem_";
     private const string TokenMaterialPath = "UI/Materials/EmblemToken";
     private const string DisplayMaterialPath = "UI/Materials/PremultipliedImage";
     private const string GlintMaterialPath = "UI/Materials/AdditiveLight";
@@ -53,6 +52,7 @@ public class TeamEmblemTokenView : UiWidgetBehaviour
     private CommandBuffer _commands;
     private float _elapsed;
 
+    //엠블럼이 있으면 매 프레임 돌림 각도 · 빛을 진행해 다시 그린다
     private void LateUpdate()
     {
         if (_emblem == null)
@@ -62,11 +62,13 @@ public class TeamEmblemTokenView : UiWidgetBehaviour
         Render(_elapsed);
     }
 
+    //화면이 꺼지면 렌더 텍스처를 놓는다
     private void OnDisable()
     {
         ReleaseTexture();
     }
 
+    //메시 · 머티리얼 · 명령 버퍼를 함께 지운다
     private void OnDestroy()
     {
         ReleaseTexture();
@@ -108,7 +110,7 @@ public class TeamEmblemTokenView : UiWidgetBehaviour
             return;
 
         _teamName = teamName;
-        _emblem = string.IsNullOrEmpty(teamName) ? null : UiSprites.Get(EmblemResourcePrefix + teamName);
+        _emblem = UiSprites.GetTeamEmblem(teamName);
         _display.enabled = _emblem != null;
         _glint.enabled = _emblem != null;
 

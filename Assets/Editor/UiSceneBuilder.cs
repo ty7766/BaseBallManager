@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,15 +12,6 @@ public static class UiSceneBuilder
 {
     private const string MenuRoot = "Tools/BaseBallManager/";
 
-    private static readonly string[] ScreenNames =
-    {
-        "TitleScreen", "TeamSelectScreen", "LobbyScreen", "LeagueScreen", "PreGameScreen",
-        "LiveGameScreen", "PauseSubstitutionScreen", "PostGameScreen", "PostSeasonScreen",
-        "InventoryScreen", "GachaScreen", "LineUpScreen", "EnhanceScreen", "TrainScreen",
-        "CombineScreen", "DismantleScreen", "GoldenGloveCraftScreen", "CardPickerScreen",
-        "CardDetailScreen"
-    };
-
     [MenuItem(MenuRoot + "씬에 UI 배치", false, 13)]
     public static void Place()
     {
@@ -33,7 +24,7 @@ public static class UiSceneBuilder
 
         int placed = 0;
 
-        foreach (string screenName in ScreenNames)
+        foreach (string screenName in UiPrefabBaker.ScreenNames)
         {
             if (PlaceScreen(canvasRoot, screenName))
                 placed++;
@@ -75,6 +66,7 @@ public static class UiSceneBuilder
         return created;
     }
 
+    //씬 루트에서 UI 캔버스를 찾는다. 없으면 null
     private static GameObject FindCanvasObject()
     {
         foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
@@ -104,7 +96,7 @@ public static class UiSceneBuilder
         GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, canvasRoot);
 
         instance.name = screenName;
-        instance.SetActive(screenName == ScreenNames[0]);
+        instance.SetActive(screenName == UiPrefabBaker.ScreenNames[0]);
 
         Undo.RegisterCreatedObjectUndo(instance, "UI 화면 배치");
 
@@ -128,6 +120,7 @@ public static class UiSceneBuilder
         serialized.ApplyModifiedProperties();
     }
 
+    //버튼 입력용 EventSystem. 없으면 새 입력 시스템 모듈로 만든다
     private static void EnsureEventSystem()
     {
         if (Object.FindAnyObjectByType<EventSystem>(FindObjectsInactive.Include) != null)
@@ -141,6 +134,7 @@ public static class UiSceneBuilder
         Undo.RegisterCreatedObjectUndo(eventSystemObject, "EventSystem 생성");
     }
 
+    //씬이 바뀌었다고 표시해 저장을 묻게 한다
     private static void MarkSceneDirty()
     {
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());

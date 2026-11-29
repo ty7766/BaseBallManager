@@ -182,8 +182,12 @@ public sealed class GachaRevealStage
     //무대는 불투명해 아래 로비 · 공용 배경이 보이지 않는다. 덮는 동안 켜져 있던 것만 꺼 GPU 가 가려진 층을 칠하지 않게 한다
     private void HideCovered()
     {
-        foreach (Transform sibling in _root.parent)
+        Transform parent = _root.parent;
+
+        for (int i = 0; i < parent.childCount; i++)
         {
+            Transform sibling = parent.GetChild(i);
+
             if (sibling == _root || !sibling.gameObject.activeSelf)
                 continue;
 
@@ -254,6 +258,7 @@ public sealed class GachaRevealStage
             PlayScreenFlash(card.LightColor);
     }
 
+    //안개가 뒤집힌 카드 색으로 확 차올랐다가 이번 최고 등급 색으로 천천히 가라앉는다
     private void PulseHaze(Color color, float strength)
     {
         float peak = HazeRestAlpha + HazePulseAlpha * strength;
@@ -270,6 +275,7 @@ public sealed class GachaRevealStage
         }, () => _hazeTween = null, UiEase.Linear);
     }
 
+    //무대 전체가 카드 색으로 잠깐 번쩍인다 (시그 · 골글)
     private void PlayScreenFlash(Color color)
     {
         Color flashColor = Color.Lerp(color, Color.white, ScreenFlashWhiteness);

@@ -33,6 +33,9 @@ public class TitleKeyArtView : UiWidgetBehaviour
     private const int SteadyFramesNeeded = 3;
     private const int MaxStartWaitFrames = 30;
 
+    //아래 어둠 그라데이션이 짙어지는 정도 (GradientDither 셰이더)
+    private static readonly int FalloffId = Shader.PropertyToID("_Falloff");
+
     //선수 등장: 줄마다 이 간격으로 뒤 → 가운데 → 앞 → 주인공 순서
     private const float PlayerEntryStart = 0.75f;
     private const float WaveInterval = 0.17f;
@@ -167,6 +170,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         _emblem = TitleEmblemView.Create(Root, LogoWidth, LogoBottom);
     }
 
+    //부모를 꽉 채우는 그림 한 장
     private static RawImage CreateFullLayer(RectTransform parent, string name, string textureName, Material material)
     {
         RectTransform rect = UiBuilder.CreateRect(parent, name);
@@ -180,6 +184,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         return image;
     }
 
+    //원본을 복제한 이 화면 전용 머티리얼. 값을 바꿔도 원본이 안 바뀌고, 화면이 사라질 때 지운다
     private Material CreateOwnedMaterial(string path)
     {
         Material source = Resources.Load<Material>(path);
@@ -205,9 +210,9 @@ public class TitleKeyArtView : UiWidgetBehaviour
         if (material == null)
             return null;
 
-        material.SetVector("_Direction", new Vector4(0f, -1f, 0f, 0f));
-        material.SetFloat("_Softness", PhotoFadeSoftness);
-        material.SetFloat("_Progress", PhotoFadeProgress);
+        material.SetVector(WipeReveal.DirectionId, new Vector4(0f, -1f, 0f, 0f));
+        material.SetFloat(WipeReveal.SoftnessId, PhotoFadeSoftness);
+        material.SetFloat(WipeReveal.ProgressId, PhotoFadeProgress);
 
         return material;
     }
@@ -236,6 +241,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         return new PlayerLayer(slot, root, group, flash, root.anchoredPosition);
     }
 
+    //선수 사진 한 겹 (본 사진 · 번쩍임)
     private static Image CreatePhotoImage(RectTransform parent, string name, Sprite photo, Color color, Material material)
     {
         Image image = UiBuilder.CreateImage(parent, name, color);
@@ -254,7 +260,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         Material material = CreateOwnedMaterial(GradientMaterialPath);
 
         if (material != null)
-            material.SetFloat("_Falloff", BottomFadeFalloff);
+            material.SetFloat(FalloffId, BottomFadeFalloff);
 
         fade.material = material;
 
@@ -266,6 +272,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         rect.anchoredPosition = Vector2.zero;
     }
 
+    //바탕 · 글자 · 붓질 → 선수 줄마다 → 화면 흔들림 → 엠블럼 순서의 등장 시퀀스
     private Sequence BuildIntro()
     {
         ResetToStart();
@@ -313,6 +320,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         }
     }
 
+    //선수 한 명: 옆에서 미끄러져 들어오며 나타나고 한 번 번쩍인다
     private void InsertPlayerEntrance(Sequence sequence, PlayerLayer player, float at)
     {
         float duration = player.Slot.IsHero ? 0.5f : 0.45f;
@@ -324,12 +332,10 @@ public class TitleKeyArtView : UiWidgetBehaviour
         sequence.Insert(at + duration * 0.3f + 0.05f, player.Flash.DOFade(0f, 0.22f));
     }
 
-    private Tween WipeTween(RawImage layer, float duration)
+    //붓질 한 장이 한쪽에서부터 칠해진다
+    private static Tween WipeTween(RawImage layer, float duration)
     {
-        Material material = layer.material;
-
-        return DOTween.To(() => material.GetFloat("_Progress"), value => material.SetFloat("_Progress", value), 1f, duration)
-            .SetEase(Ease.InOutQuad);
+        return WipeReveal.Play(layer.material, duration, Ease.InOutQuad);
     }
 
     //긴 프레임이 이어지는 동안은 첫 장면에 멈춰 두고, 고른 프레임이 이어지면 연출을 튼다
@@ -347,6 +353,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         _intro?.Play();
     }
 
+    //연출 시작 대기를 그만둔다
     private void StopWaiting()
     {
         if (_startWhenSteady == null)
@@ -356,6 +363,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         _startWhenSteady = null;
     }
 
+    //등장 연출이 끝나면 엠블럼 빛줄기를 돌리고 알린다
     private void FinishIntro()
     {
         _intro = null;
@@ -364,6 +372,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         _onFinished = null;
     }
 
+    //색은 그대로 두고 투명도만
     private static void SetAlpha(Graphic graphic, float alpha)
     {
         Color color = graphic.color;
@@ -371,10 +380,10 @@ public class TitleKeyArtView : UiWidgetBehaviour
         graphic.color = color;
     }
 
+    //붓질 진행 값을 바로 넣는다
     private static void SetWipe(RawImage layer, float progress)
     {
-        if (layer.material != null)
-            layer.material.SetFloat("_Progress", progress);
+        WipeReveal.SetProgress(layer.material, progress);
     }
 
     //선수 한 명의 배치 정보. Wave 가 같으면 함께 들어온다 (0 뒤 · 1 가운데 · 2 앞 · 3 주인공)
