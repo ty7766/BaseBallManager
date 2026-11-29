@@ -76,7 +76,7 @@ public class TeamSelectScreen : UiScreenBehaviour
 
         TextMeshProUGUI guide = UiBuilder.CreateText(Root, "Guide", 32f, UiPalette.Text3);
         UiBuilder.Place(guide.rectTransform, 40f, 140f, 1000f, 44f);
-        guide.text = "선택한 팀의 시작 시그니쳐 카드를 받습니다";
+        guide.text = "다음 화면에서 이 팀 시그니쳐 중 1장을 골라 받습니다";
 
         _selectionText = UiBuilder.CreateText(Root, "Selection", 38f, UiPalette.AccentGold,
             TextAlignmentOptions.Center);

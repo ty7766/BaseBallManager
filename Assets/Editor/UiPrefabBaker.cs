@@ -78,6 +78,7 @@ public static class UiPrefabBaker
 
         Register<TitleScreen>(bakers);
         Register<TeamSelectScreen>(bakers);
+        Register<StartingSignatureScreen>(bakers);
         Register<LobbyScreen>(bakers);
         Register<LeagueScreen>(bakers);
         Register<PreGameScreen>(bakers);

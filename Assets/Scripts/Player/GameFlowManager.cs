@@ -21,7 +21,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     [SerializeField, Tooltip("뽑기권을 뺀 나머지 재화를 테스트용으로 일괄 지급한다. 0이면 안 준다")]
     private int _testCurrencyAmount = 999999;
 
-    [SerializeField, Tooltip("팀별 시작 지급 시그니쳐 카드 표. 비워두면 시작 카드를 지급하지 않는다")]
+    [SerializeField, Tooltip("팀별 시작 시그니쳐 후보 표. 비워두면 시작 카드 없이 시작한다")]
     private StartingSignatureTable _startingSignatureTable;
 
     private PlayerSaveService _saveService;
@@ -89,9 +89,38 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     }
 
     /// <summary>
-    /// 새 게임 시작 - 팀 선택 + 기본 시그니쳐 카드 1장 지급
+    /// 그 팀을 고른 플레이어에게 보여 줄 시작 시그니쳐 후보 cardId (마스터에 있는 것만, 칸 순서).
+    /// 표가 없거나 후보가 없으면 빈 목록 — 그러면 카드 없이 시작한다
     /// </summary>
-    public bool StartNewGame(string teamName)
+    public IReadOnlyList<int> GetStartingSignatureCandidates(string teamName)
+    {
+        List<int> candidates = new List<int>(StartingSignatureTable.CandidateSlotCount);
+
+        if (_startingSignatureTable == null)
+            return candidates;
+
+        if (CardDataManager.Instance == null)
+        {
+            Debug.LogError("[GameFlowManager]: CardDataManager 가 씬에 없습니다");
+            return candidates;
+        }
+
+        foreach (int cardId in _startingSignatureTable.GetCandidateCardIds(teamName))
+        {
+            if (CardDataManager.Instance.GetCardMasterData(cardId) != null)
+                candidates.Add(cardId);
+            else
+                Debug.LogError($"[GameFlowManager]: '{teamName}' 팀의 시작 시그니쳐 후보(cardId {cardId})가 마스터 데이터에 없습니다");
+        }
+
+        return candidates;
+    }
+
+    /// <summary>
+    /// 새 게임 시작 - 팀 지정 + 고른 시작 시그니쳐 1장 지급.
+    /// startingCardId 는 그 팀 후보 중 하나여야 하고, 후보가 없는 팀만 NoCardId 로 시작할 수 있다
+    /// </summary>
+    public bool StartNewGame(string teamName, int startingCardId)
     {
         if (PlayerDataManager.Instance == null || InventoryManager.Instance == null
             || CardDataManager.Instance == null)
@@ -106,10 +135,13 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
             return false;
         }
 
+        if (!IsStartingCandidate(teamName, startingCardId))
+            return false;
+
         if (!PlayerDataManager.Instance.SetPlayerTeam(teamName))
             return false;
 
-        GrantStartingSignatureCard(teamName);
+        GrantStartingSignatureCard(teamName, startingCardId);
         _isGameActive = true;
 
         return true;
@@ -175,28 +207,30 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         return false;
     }
 
-    /// <summary>
-    /// 팀 선택 시 기본 시그니쳐 카드 1장 지급
-    /// </summary>
-    private void GrantStartingSignatureCard(string teamName)
+    //고른 카드가 그 팀 후보인지. 후보가 없는 팀은 카드 없이(NoCardId) 시작하는 것만 맞다
+    private bool IsStartingCandidate(string teamName, int startingCardId)
     {
-        if (_startingSignatureTable == null)
+        IReadOnlyList<int> candidates = GetStartingSignatureCandidates(teamName);
+
+        if (candidates.Count == 0 && startingCardId == CardMasterData.NoCardId)
+            return true;
+
+        foreach (int candidateCardId in candidates)
         {
-            Debug.LogWarning("[GameFlowManager]: 시작 시그니쳐 표가 연결되어 있지 않아 시작 카드를 지급하지 않았습니다");
-            return;
+            if (candidateCardId == startingCardId)
+                return true;
         }
 
-        int startingCardId = _startingSignatureTable.GetCardId(teamName);
+        Debug.LogError($"[GameFlowManager]: cardId {startingCardId} 는 '{teamName}' 팀의 시작 시그니쳐 후보가 아닙니다");
+        return false;
+    }
 
+    //고른 시작 시그니쳐 1장 지급. 후보가 없던 팀(NoCardId)은 알리고 건너뛴다
+    private void GrantStartingSignatureCard(string teamName, int startingCardId)
+    {
         if (startingCardId == CardMasterData.NoCardId)
         {
-            Debug.LogWarning($"[GameFlowManager]: '{teamName}' 팀에 지정된 시작 시그니쳐 카드가 없습니다");
-            return;
-        }
-
-        if (CardDataManager.Instance.GetCardMasterData(startingCardId) == null)
-        {
-            Debug.LogError($"[GameFlowManager]: '{teamName}' 팀의 시작 카드(cardId {startingCardId})가 마스터 데이터에 없습니다");
+            Debug.LogWarning($"[GameFlowManager]: '{teamName}' 팀은 시작 시그니쳐 후보가 없어 카드 없이 시작합니다 (표 연결 · 후보 칸 확인)");
             return;
         }
 

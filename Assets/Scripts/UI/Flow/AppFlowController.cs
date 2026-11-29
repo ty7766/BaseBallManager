@@ -18,6 +18,7 @@ public class AppFlowController : MonoBehaviour
 
     private TitleScreen _titleScreen;
     private TeamSelectScreen _teamSelectScreen;
+    private StartingSignatureScreen _startingSignatureScreen;
     private LobbyScreen _lobbyScreen;
     private LeagueScreen _leagueScreen;
     private PreGameScreen _preGameScreen;
@@ -124,6 +125,18 @@ public class AppFlowController : MonoBehaviour
         if (_router.Current != null && _router.Current.HandleBack())
             return;
 
+        if (_router.Current == _startingSignatureScreen)
+        {
+            ShowTeamSelect();
+            return;
+        }
+
+        if (_router.Current == _teamSelectScreen)
+        {
+            ShowTitle();
+            return;
+        }
+
         if (_router.Current == null
             || _router.Current == _titleScreen
             || _router.Current == _lobbyScreen
@@ -140,6 +153,7 @@ public class AppFlowController : MonoBehaviour
     {
         _titleScreen = _router.Create<TitleScreen>("TitleScreen");
         _teamSelectScreen = _router.Create<TeamSelectScreen>("TeamSelectScreen");
+        _startingSignatureScreen = _router.Create<StartingSignatureScreen>("StartingSignatureScreen");
         _lobbyScreen = _router.Create<LobbyScreen>("LobbyScreen");
         _leagueScreen = _router.Create<LeagueScreen>("LeagueScreen");
         _preGameScreen = _router.Create<PreGameScreen>("PreGameScreen");
@@ -160,6 +174,7 @@ public class AppFlowController : MonoBehaviour
 
         _titleScreen.Initialize(OnNewGameRequested, OnContinueRequested);
         _teamSelectScreen.Initialize(OnTeamConfirmed);
+        _startingSignatureScreen.Initialize(StartNewGame, ShowTeamSelect);
 
         _lobbyScreen.Initialize(new Action[]
         {
@@ -216,6 +231,13 @@ public class AppFlowController : MonoBehaviour
             return;
 
         _teamSelectScreen.SetTeams(GameFlowManager.Instance.SelectableTeamNames);
+        ShowTeamSelect();
+    }
+
+    //팀 선택으로 (시작 시그니쳐 화면에서 돌아올 때는 고르던 팀이 그대로 남는다)
+    private void ShowTeamSelect()
+    {
+        _backdrop.ResetBrushColor();
         _router.Show(_teamSelectScreen);
     }
 
@@ -246,10 +268,29 @@ public class AppFlowController : MonoBehaviour
         ShowLobby();
     }
 
-    //팀 확정. 새 게임을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
+    //팀 확정 → 그 팀 시작 시그니쳐 후보 중 1장 고르기. 후보가 없는 팀은 카드 없이 바로 시작한다
     private void OnTeamConfirmed(string teamName)
     {
-        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName))
+        if (GameFlowManager.Instance == null)
+            return;
+
+        IReadOnlyList<int> candidates = GameFlowManager.Instance.GetStartingSignatureCandidates(teamName);
+
+        if (candidates.Count == 0)
+        {
+            StartNewGame(teamName, CardMasterData.NoCardId);
+            return;
+        }
+
+        _startingSignatureScreen.SetCandidates(teamName, candidates);
+        _backdrop.SetTeam(teamName);
+        _router.Show(_startingSignatureScreen);
+    }
+
+    //팀 · 시작 카드로 새 게임을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
+    private void StartNewGame(string teamName, int startingCardId)
+    {
+        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName, startingCardId))
         {
             ShowToast("새 게임을 시작하지 못했습니다", false);
             return;
