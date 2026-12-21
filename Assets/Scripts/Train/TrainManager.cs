@@ -8,26 +8,22 @@ public class TrainManager : SingletonBehaviour<TrainManager>
     /// <summary>
     /// 훈련돌파 전 최대 훈련 레벨. 돌파 해금 기준이기도 하다
     /// </summary>
-    public int MaxTrainLevel => _maxTrainLevel;
+    public int MaxTrainLevel => _settings.MaxTrainLevel;
 
     /// <summary>
     /// 훈련돌파 후 최대 훈련 레벨
     /// </summary>
-    public int MaxTrainLevelAfterBreakthrough => _maxTrainLevelAfterBreakthrough;
+    public int MaxTrainLevelAfterBreakthrough => _settings.MaxTrainLevelAfterBreakthrough;
 
-    [Header("훈련 레벨 설정")]
-    [SerializeField, Tooltip("훈련돌파 전 최대 훈련 레벨")]
-    private int _maxTrainLevel = 30;
-    [SerializeField, Tooltip("훈련돌파 후 최대 훈련 레벨")]
-    private int _maxTrainLevelAfterBreakthrough = 50;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 훈련 · 돌파")]
+    private TrainSettings _settings;
 
-    [Header("훈련 비용 설정")]
-    [SerializeField, Tooltip("기본 포인트 비용 (실제 비용 = 현재 훈련 레벨 x 이 값)")]
-    private int _basePointCost = 100;
-    [SerializeField, Tooltip("기본 훈련 카드 비용 (실제 비용 = 현재 훈련 레벨 x 이 값)")]
-    private int _baseTrainCardCost = 1;
-    [SerializeField, Tooltip("1레벨 상승당 4개 스탯에 랜덤 분배할 포인트 수")]
-    private int _statPointPerTrain = 2;
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[TrainManager] : 게임 설정 > 훈련 · 돌파이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 해당 카드를 더 훈련할 수 있는지 검사한다
@@ -42,7 +38,7 @@ public class TrainManager : SingletonBehaviour<TrainManager>
     /// </summary>
     public (int pointCost, int trainCardCost) GetTrainCost(int trainLevel)
     {
-        return (trainLevel * _basePointCost, trainLevel * _baseTrainCardCost);
+        return (trainLevel * _settings.PointCostPerLevel, trainLevel * _settings.TrainCardCostPerLevel);
     }
 
     /// <summary>
@@ -96,7 +92,7 @@ public class TrainManager : SingletonBehaviour<TrainManager>
     //돌파 여부에 따른 훈련 레벨 상한
     private int GetMaxTrainLevel(CardInstance cardInstance)
     {
-        return cardInstance.BreakthroughUsed ? _maxTrainLevelAfterBreakthrough : _maxTrainLevel;
+        return cardInstance.BreakthroughUsed ? _settings.MaxTrainLevelAfterBreakthrough : _settings.MaxTrainLevel;
     }
 
     //1레벨 상승분을 4개 스탯에 랜덤 분배
@@ -104,7 +100,7 @@ public class TrainManager : SingletonBehaviour<TrainManager>
     {
         int[] delta = new int[CardInstance.TrainStatCount];
 
-        for (int i = 0; i < _statPointPerTrain; i++)
+        for (int i = 0; i < _settings.StatPointPerTrain; i++)
             delta[Random.Range(0, CardInstance.TrainStatCount)]++;
 
         return delta;

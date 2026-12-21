@@ -119,6 +119,60 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &106843853
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 106843854}
+  - component: {fileID: 106843855}
+  m_Layer: 0
+  m_Name: "\uD6C8\uB828 \xB7 \uB3CC\uD30C"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &106843854
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106843853}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &106843855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106843853}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3aab093f39358034196bb75099adfbaf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSettings
+  _maxTrainLevel: 30
+  _maxTrainLevelAfterBreakthrough: 50
+  _pointCostPerLevel: 1000
+  _trainCardCostPerLevel: 2
+  _statPointPerTrain: 2
+  _goldenGloveBreakthroughCost: 100
+  _signatureBreakthroughCost: 50
+  _normalStar5BreakthroughCost: 30
+  _normalStar4BreakthroughCost: 10
+  _normalStar3BreakthroughCost: 5
 --- !u!1001 &147242778
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -360,10 +414,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 341f31fa6975cf44cbd5201b1990553a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameFlowManager
-  _tutorialTicketReward: 150
-  _tutorialSignatureTicketReward: 200
-  _testCurrencyAmount: 999999
-  _startingSignatureTable: {fileID: 11400000, guid: de4fcaa377af6654d9422ba8533e7dc0, type: 2}
+  _newGameSettings: {fileID: 270750374}
+  _startingSignatureSettings: {fileID: 1686065346}
 --- !u!4 &196412785
 Transform:
   m_ObjectHideFlags: 0
@@ -485,6 +537,117 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5498513251151962025, guid: d9e646b7ac2c65a4e9b5ee6d0e15ad5b, type: 3}
   m_PrefabInstance: {fileID: 228494124}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &260215663
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 260215665}
+  - component: {fileID: 260215664}
+  m_Layer: 0
+  m_Name: "\uAC8C\uC784 \uC124\uC815"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &260215664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260215663}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 148b751ff6016fe429e28b4ba7290f99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameSettingsHub
+--- !u!4 &260215665
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260215663}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 270750373}
+  - {fileID: 1686065345}
+  - {fileID: 489553555}
+  - {fileID: 898107016}
+  - {fileID: 106843854}
+  - {fileID: 962072178}
+  - {fileID: 383245128}
+  - {fileID: 1359764797}
+  - {fileID: 1242474234}
+  - {fileID: 1851272988}
+  - {fileID: 899563595}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &270750372
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 270750373}
+  - component: {fileID: 270750374}
+  m_Layer: 0
+  m_Name: "\uC0C8 \uAC8C\uC784 \uC9C0\uAE09"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &270750373
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270750372}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &270750374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270750372}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf7d48d1b58bf3b4abadce9f6438dd66, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NewGameSettings
+  _normalTicket: 100
+  _signatureTicket: 50
+  _gold: 0
+  _point: 20000
+  _goldenGlovePoint: 0
+  _trainCard: 0
+  _breakthroughCard: 0
+  _enhanceCardStar3: 0
+  _enhanceCardStar4: 0
+  _enhanceCardStar5: 0
+  _enhanceCardSignature: 0
+  _enhanceCardGoldenGlove: 0
 --- !u!1 &357360347
 GameObject:
   m_ObjectHideFlags: 0
@@ -514,12 +677,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a09ab7b82224daea46857bd1c6eff5e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoldenGloveCraftManager
-  _randomGoldenGlovePoint: 50000
-  _randomPoint: 2000000
-  _randomTrainCard: 100
-  _teamSelectGoldenGlovePoint: 100000
-  _teamSelectPoint: 5000000
-  _teamSelectTrainCard: 300
+  _settings: {fileID: 1359764798}
 --- !u!4 &357360349
 Transform:
   m_ObjectHideFlags: 0
@@ -535,6 +693,60 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1300300021}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &383245127
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 383245128}
+  - component: {fileID: 383245129}
+  m_Layer: 0
+  m_Name: "\uBD84\uD574"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &383245128
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 383245127}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &383245129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 383245127}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d8646bcf5aa186438dc06915df2a701, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DismantleSettings
+  _basePointStar3: 200
+  _basePointStar4: 500
+  _basePointStar5: 3000
+  _signatureMultiplier: 3
+  _goldenGloveMultiplier: 5
+  _pointPerEnhanceLevel: 300
+  _pointPerTrainLevel: 130
+  _trainCardDropChance: 0.3
+  _trainCardDropAmount: 1
+  _goldenGlovePointReward: 550
 --- !u!1 &394023469
 GameObject:
   m_ObjectHideFlags: 0
@@ -564,37 +776,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35e4329825d228f44adf9d73b24d5acd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeagueManager
-  _tierTable: {fileID: 11400000, guid: 63e475094ea7afe46925ad8637a6abcf, type: 2}
-  _pullThreshold: 3
-  _unlockRankThreshold: 2
-  _goldenGloveEnhanceCardReward: 1
-  _star3RewardPercent: 60
-  _star4RewardPercent: 30
-  _wildCardReward:
-    _gold: 50000
-    _goldenGlovePoint: 100
-    _signatureTicket: 0
-    _goldenGloveEnhanceCard: 0
-  _semiPlayOffReward:
-    _gold: 150000
-    _goldenGlovePoint: 150
-    _signatureTicket: 0
-    _goldenGloveEnhanceCard: 0
-  _playOffReward:
-    _gold: 300000
-    _goldenGlovePoint: 200
-    _signatureTicket: 1
-    _goldenGloveEnhanceCard: 0
-  _koreanSeriesReward:
-    _gold: 500000
-    _goldenGlovePoint: 300
-    _signatureTicket: 1
-    _goldenGloveEnhanceCard: 1
-  _championReward:
-    _gold: 1000000
-    _goldenGlovePoint: 500
-    _signatureTicket: 2
-    _goldenGloveEnhanceCard: 1
+  _settings: {fileID: 1851272989}
+  _tierSettings: {fileID: 899563596}
 --- !u!4 &394023471
 Transform:
   m_ObjectHideFlags: 0
@@ -610,6 +793,58 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1300300051}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &489553554
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 489553555}
+  - component: {fileID: 489553556}
+  m_Layer: 0
+  m_Name: "\uBF51\uAE30"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &489553555
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 489553554}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &489553556
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 489553554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b45a71d1a50fdf844a2359ceff850740, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GachaSettings
+  _normalStar3Chance: 0.7
+  _normalStar4Chance: 0.25
+  _normalStar5Chance: 0.05
+  _signatureStar4Chance: 0.8
+  _signatureStar5Chance: 0.2
+  _signatureCardChanceOnStar5: 0.15
+  _pityLimit: 50
+  _historyLimit: 100
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
@@ -882,7 +1117,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 342bd654c3d814d43bf22eb93e20c4f5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AiRosterManager
-  _tierTable: {fileID: 11400000, guid: 63e475094ea7afe46925ad8637a6abcf, type: 2}
+  _tierSettings: {fileID: 899563596}
 --- !u!4 &590913897
 Transform:
   m_ObjectHideFlags: 0
@@ -1248,6 +1483,144 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 3972683670804569012, guid: acaf2b7f411478c48af40e8f27ff0d26, type: 3}
   m_PrefabInstance: {fileID: 767733972}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &898107015
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 898107016}
+  - component: {fileID: 898107017}
+  m_Layer: 0
+  m_Name: "\uAC15\uD654"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &898107016
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 898107015}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &898107017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 898107015}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 450c46f9a5d7cc1468238fc4aeb06861, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnhanceSettings
+  _maxEnhanceLevel: 10
+  _materialCountPerLevel: 5
+--- !u!1 &899563594
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 899563595}
+  - component: {fileID: 899563596}
+  m_Layer: 0
+  m_Name: "\uB9AC\uADF8 \uD2F0\uC5B4 \xB7 \uB09C\uC774\uB3C4"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &899563595
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 899563594}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &899563596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 899563594}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fa589c63a337e741b8c320c552a893d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LeagueTierSettings
+  _table: {fileID: 11400000, guid: 63e475094ea7afe46925ad8637a6abcf, type: 2}
+--- !u!1 &962072177
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 962072178}
+  - component: {fileID: 962072179}
+  m_Layer: 0
+  m_Name: "\uC870\uD569"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &962072178
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 962072177}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &962072179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 962072177}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee1f1425975135e478f7b684333fa22a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombineSettings
+  _materialCount: 3
+  _upgradeChanceStar3: 0.25
+  _upgradeChanceStar4: 0.1
 --- !u!1001 &1074718847
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1556,6 +1929,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3107648947392761729, guid: 97391a704bd2fbd498967391268b174c, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -19.666626
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1566,6 +1943,53 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 105119571658879765, guid: 97391a704bd2fbd498967391268b174c, type: 3}
   m_PrefabInstance: {fileID: 1144670788}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1242474233
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1242474234}
+  - component: {fileID: 1242474235}
+  m_Layer: 0
+  m_Name: "\uC778\uBCA4\uD1A0\uB9AC"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1242474234
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1242474233}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1242474235
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1242474233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24084f680cb52fd4188cbcac432a7efe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventorySettings
+  _baseCapacity: 200
+  _expandUnit: 10
+  _expandGoldCost: 500
 --- !u!1 &1297886790
 GameObject:
   m_ObjectHideFlags: 0
@@ -1819,9 +2243,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a500f7046cc5a14e8c2d6196d74d6ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InventoryManager
-  _maxCapacity: 200
-  _expandUnit: 10
-  _expandGoldCost: 1000
+  _settings: {fileID: 1242474235}
 --- !u!1 &1300100300
 GameObject:
   m_ObjectHideFlags: 0
@@ -1866,14 +2288,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: acd11fa5d07169648b83b19467db22c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GachaManager
-  _grade3ProbabilityNor: 0.7
-  _grade4ProbabilityNor: 0.25
-  _grade5ProbabilityNor: 0.05
-  _grade4ProbabilitySig: 0.8
-  _grade5ProbabilitySig: 0.2
-  _signatureChanceOnStar5: 0.15
-  _pityLimit: 50
-  _historyLimit: 100
+  _settings: {fileID: 489553556}
 --- !u!1 &1300100400
 GameObject:
   m_ObjectHideFlags: 0
@@ -1962,8 +2377,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc85b62546ecc9d4faea4d3123e29e06, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnhanceManager
-  _maxEnhanceLevel: 10
-  _enhanceMaterialCount: 5
+  _settings: {fileID: 898107017}
 --- !u!1 &1300100600
 GameObject:
   m_ObjectHideFlags: 0
@@ -2008,11 +2422,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29964a0f4ffd2f8478e21c9625b0c4e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrainManager
-  _maxTrainLevel: 30
-  _maxTrainLevelAfterBreakthrough: 50
-  _basePointCost: 100
-  _baseTrainCardCost: 1
-  _statPointPerTrain: 2
+  _settings: {fileID: 106843855}
 --- !u!1 &1300100700
 GameObject:
   m_ObjectHideFlags: 0
@@ -2057,11 +2467,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b32dedca8b0e414da548eebf019ac01, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakthroughManager
-  _goldenGloveCost: 50
-  _signatureCost: 20
-  _normalStar5Cost: 10
-  _normalStar4Cost: 5
-  _normalStar3Cost: 3
+  _settings: {fileID: 106843855}
 --- !u!1 &1300100800
 GameObject:
   m_ObjectHideFlags: 0
@@ -2106,9 +2512,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1cdbfe514d3e5f498ae8a0dd6e99f4a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CombineManager
-  _upgradeChanceStar3: 0.25
-  _upgradeChanceStar4: 0.1
-  _materialCount: 3
+  _settings: {fileID: 962072179}
 --- !u!1 &1300300000
 GameObject:
   m_ObjectHideFlags: 0
@@ -2447,6 +2851,56 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 1562099862743130196, guid: 320c1edfc72fd7847a7489465311bff9, type: 3}
   m_PrefabInstance: {fileID: 1319889979}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1359764796
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1359764797}
+  - component: {fileID: 1359764798}
+  m_Layer: 0
+  m_Name: "\uACE8\uB4E0\uAE00\uB7EC\uBE0C \uC81C\uC791"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1359764797
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1359764796}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1359764798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1359764796}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d0c75b773957194c8de188bebf62a8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenGloveCraftSettings
+  _randomGoldenGlovePoint: 50000
+  _randomPoint: 2000000
+  _randomTrainCard: 100
+  _teamSelectGoldenGlovePoint: 100000
+  _teamSelectPoint: 5000000
+  _teamSelectTrainCard: 300
 --- !u!1001 &1363375114
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3102,6 +3556,51 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7416453914686839462, guid: 25b260aa827193b478ab5854b4e01b81, type: 3}
   m_PrefabInstance: {fileID: 1567224749}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1686065344
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1686065345}
+  - component: {fileID: 1686065346}
+  m_Layer: 0
+  m_Name: "\uC2DC\uC791 \uC2DC\uADF8\uB2C8\uCCD0"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1686065345
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1686065344}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1686065346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1686065344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98f068060a051d044ab3b9be93dd54b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StartingSignatureSettings
+  _table: {fileID: 11400000, guid: de4fcaa377af6654d9422ba8533e7dc0, type: 2}
 --- !u!1001 &1708570816
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3237,16 +3736,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 095649b8efd32f945a0c648e4e3ad2f3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DismantleManager
-  _basePointStar3: 100
-  _basePointStar4: 300
-  _basePointStar5: 800
-  _signatureMultiplier: 3
-  _goldenGloveMultiplier: 5
-  _pointPerEnhanceLevel: 100
-  _pointPerTrainLevel: 20
-  _trainCardDropChance: 0.3
-  _trainCardDropAmount: 1
-  _goldenGlovePointReward: 50
+  _settings: {fileID: 383245129}
 --- !u!4 &1766373624
 Transform:
   m_ObjectHideFlags: 0
@@ -3368,6 +3858,80 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7286512544168816252, guid: 0276dac0f942b034184dc4f8494887be, type: 3}
   m_PrefabInstance: {fileID: 1788138626}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1851272987
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1851272988}
+  - component: {fileID: 1851272989}
+  m_Layer: 0
+  m_Name: "\uB9AC\uADF8 \uBCF4\uC0C1 \xB7 \uC6B4\uC601"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1851272988
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851272987}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1851272989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851272987}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98da9f1f811238948937cf9e36f9321a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LeagueSettings
+  _unlockRankThreshold: 2
+  _championGoldenGloveEnhanceCard: 1
+  _enhanceCardStar3Percent: 55
+  _enhanceCardStar4Percent: 30
+  _wildCardReward:
+    _gold: 50000
+    _goldenGlovePoint: 100
+    _signatureTicket: 0
+    _goldenGloveEnhanceCard: 0
+  _semiPlayOffReward:
+    _gold: 150000
+    _goldenGlovePoint: 150
+    _signatureTicket: 0
+    _goldenGloveEnhanceCard: 0
+  _playOffReward:
+    _gold: 300000
+    _goldenGlovePoint: 200
+    _signatureTicket: 1
+    _goldenGloveEnhanceCard: 0
+  _koreanSeriesReward:
+    _gold: 500000
+    _goldenGlovePoint: 300
+    _signatureTicket: 1
+    _goldenGloveEnhanceCard: 1
+  _championReward:
+    _gold: 1000000
+    _goldenGlovePoint: 500
+    _signatureTicket: 2
+    _goldenGloveEnhanceCard: 1
+  _pitcherPullThreshold: 3
 --- !u!1001 &2066840924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3628,6 +4192,7 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 260215665}
   - {fileID: 1400300003}
   - {fileID: 519420032}
   - {fileID: 1300300001}

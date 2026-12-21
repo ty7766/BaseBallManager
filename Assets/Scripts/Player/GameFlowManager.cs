@@ -11,18 +11,12 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     /// </summary>
     public IReadOnlyList<string> SelectableTeamNames => LeagueTeams.Names;
 
-    [Header("게임 시작 지급")]
-    [SerializeField, Tooltip("튜토리얼 완료 보상 일반 뽑기권")]
-    private int _tutorialTicketReward = 500;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 새 게임 지급")]
+    private NewGameSettings _newGameSettings;
 
-    [SerializeField, Tooltip("튜토리얼 완료 시 주는 시그니쳐 뽑기권 (테스트용)")]
-    private int _tutorialSignatureTicketReward = 200;
-
-    [SerializeField, Tooltip("뽑기권을 뺀 나머지 재화를 테스트용으로 일괄 지급한다. 0이면 안 준다")]
-    private int _testCurrencyAmount = 999999;
-
-    [SerializeField, Tooltip("팀별 시작 시그니쳐 후보 표. 비워두면 시작 카드 없이 시작한다")]
-    private StartingSignatureTable _startingSignatureTable;
+    [SerializeField, Tooltip("게임 설정 > 시작 시그니쳐")]
+    private StartingSignatureSettings _startingSignatureSettings;
 
     private PlayerSaveService _saveService;
     //새 게임을 시작했거나 불러온 뒤에만 자동 저장한다 (빈 상태로 세이브를 덮어쓰지 않게)
@@ -95,8 +89,9 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     public IReadOnlyList<int> GetStartingSignatureCandidates(string teamName)
     {
         List<int> candidates = new List<int>(StartingSignatureTable.CandidateSlotCount);
+        StartingSignatureTable table = _startingSignatureSettings != null ? _startingSignatureSettings.Table : null;
 
-        if (_startingSignatureTable == null)
+        if (table == null)
             return candidates;
 
         if (CardDataManager.Instance == null)
@@ -105,7 +100,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
             return candidates;
         }
 
-        foreach (int cardId in _startingSignatureTable.GetCandidateCardIds(teamName))
+        foreach (int cardId in table.GetCandidateCardIds(teamName))
         {
             if (CardDataManager.Instance.GetCardMasterData(cardId) != null)
                 candidates.Add(cardId);
@@ -148,7 +143,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     }
 
     /// <summary>
-    /// 튜토리얼 완료 보상 - 일반 · 시그니쳐 뽑기권 지급
+    /// 튜토리얼 완료 보상 - 새 게임 지급량(뽑기권 · 재화 · 육성 재료)을 한 번 준다
     /// </summary>
     public bool CompleteTutorial()
     {
@@ -158,35 +153,32 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
             return false;
         }
 
+        if (_newGameSettings == null)
+        {
+            Debug.LogError("[GameFlowManager]: 게임 설정 > 새 게임 지급이 연결되어 있지 않습니다");
+            return false;
+        }
+
         if (!PlayerDataManager.Instance.CompleteTutorial())
         {
             Debug.LogWarning("[GameFlowManager]: 튜토리얼 보상은 이미 지급되었습니다");
             return false;
         }
 
-        CurrencyManager.Instance.Add(CurrencyType.NormalTicket, _tutorialTicketReward);
-        CurrencyManager.Instance.Add(CurrencyType.SignatureTicket, _tutorialSignatureTicketReward);
-        GrantTestCurrencies();
+        GrantStartingCurrencies();
 
         return true;
     }
 
-    //테스트용 일괄 지급. 수치 균형을 잡을 때 0 으로 내리면 된다
-    private void GrantTestCurrencies()
+    //재화마다 새 게임 지급량을 준다. 0 인 재화는 건너뛴다
+    private void GrantStartingCurrencies()
     {
-        if (_testCurrencyAmount <= 0)
-            return;
-
         foreach (CurrencyType type in System.Enum.GetValues(typeof(CurrencyType)))
         {
-            if (type == CurrencyType.None
-                || type == CurrencyType.NormalTicket
-                || type == CurrencyType.SignatureTicket)
-            {
-                continue;
-            }
+            int amount = _newGameSettings.GetStartingAmount(type);
 
-            CurrencyManager.Instance.Add(type, _testCurrencyAmount);
+            if (type != CurrencyType.None && amount > 0)
+                CurrencyManager.Instance.Add(type, amount);
         }
     }
 
@@ -230,7 +222,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     {
         if (startingCardId == CardMasterData.NoCardId)
         {
-            Debug.LogWarning($"[GameFlowManager]: '{teamName}' 팀은 시작 시그니쳐 후보가 없어 카드 없이 시작합니다 (표 연결 · 후보 칸 확인)");
+            Debug.LogWarning($"[GameFlowManager]: '{teamName}' 팀은 시작 시그니쳐 후보가 없어 카드 없이 시작합니다 (게임 설정 > 시작 시그니쳐 확인)");
             return;
         }
 

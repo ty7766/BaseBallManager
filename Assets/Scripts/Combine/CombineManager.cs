@@ -6,24 +6,25 @@ using UnityEngine;
 /// </summary>
 public class CombineManager : SingletonBehaviour<CombineManager>
 {
-    [Header("노말 승급 확률 (시그·골글은 5성 고정이라 승급 없음)")]
-    [SerializeField, Range(0f, 1f), Tooltip("기준 등급이 3성일 때 4성으로 오를 확률")]
-    private float _upgradeChanceStar3 = 0.25f;
-    [SerializeField, Range(0f, 1f), Tooltip("기준 등급이 4성일 때 5성으로 오를 확률. 3성에서 4성으로 오른 뒤에도 한 번 더 적용된다")]
-    private float _upgradeChanceStar4 = 0.1f;
-
-    [SerializeField, Tooltip("조합에 필요한 재료 카드 수")]
-    private int _materialCount = 3;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 조합")]
+    private CombineSettings _settings;
 
     //조합 때마다 새 List를 만들지 않도록 재사용하는 후보 버퍼
     private readonly List<int> _candidateBuffer = new List<int>(128);
+
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[CombineManager] : 게임 설정 > 조합이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 조합에 필요한 재료 카드 수 (UI 슬롯 구성용)
     /// </summary>
     public int GetMaterialCount()
     {
-        return _materialCount;
+        return _settings.MaterialCount;
     }
 
     /// <summary>
@@ -51,13 +52,13 @@ public class CombineManager : SingletonBehaviour<CombineManager>
             switch (masterData.CardGrade)
             {
                 case CardGrade.Star3:
-                    star3 += share * (1f - _upgradeChanceStar3);
-                    star4 += share * _upgradeChanceStar3 * (1f - _upgradeChanceStar4);
-                    star5 += share * _upgradeChanceStar3 * _upgradeChanceStar4;
+                    star3 += share * (1f - _settings.UpgradeChanceStar3);
+                    star4 += share * _settings.UpgradeChanceStar3 * (1f - _settings.UpgradeChanceStar4);
+                    star5 += share * _settings.UpgradeChanceStar3 * _settings.UpgradeChanceStar4;
                     break;
                 case CardGrade.Star4:
-                    star4 += share * (1f - _upgradeChanceStar4);
-                    star5 += share * _upgradeChanceStar4;
+                    star4 += share * (1f - _settings.UpgradeChanceStar4);
+                    star5 += share * _settings.UpgradeChanceStar4;
                     break;
                 default:
                     star5 += share;
@@ -73,9 +74,9 @@ public class CombineManager : SingletonBehaviour<CombineManager>
     /// </summary>
     public bool CanCombine(IReadOnlyList<int> materialInstanceIds)
     {
-        if (materialInstanceIds == null || materialInstanceIds.Count != _materialCount)
+        if (materialInstanceIds == null || materialInstanceIds.Count != _settings.MaterialCount)
         {
-            Debug.LogWarning($"[CombineManager] : 조합에는 카드 {_materialCount}장이 필요합니다");
+            Debug.LogWarning($"[CombineManager] : 조합에는 카드 {_settings.MaterialCount}장이 필요합니다");
             return false;
         }
 
@@ -173,7 +174,7 @@ public class CombineManager : SingletonBehaviour<CombineManager>
 
         if (resultInstanceId == InventoryManager.InvalidInstanceId)
         {
-            Debug.LogError($"[CombineManager] : 결과 카드 지급에 실패했습니다 (cardId {resultCardId}). 재료 {_materialCount}장이 소멸했습니다");
+            Debug.LogError($"[CombineManager] : 결과 카드 지급에 실패했습니다 (cardId {resultCardId}). 재료 {_settings.MaterialCount}장이 소멸했습니다");
             return null;
         }
 
@@ -188,14 +189,14 @@ public class CombineManager : SingletonBehaviour<CombineManager>
 
         if (baseGrade == CardGrade.Star3)
         {
-            if (Random.value >= _upgradeChanceStar3)
+            if (Random.value >= _settings.UpgradeChanceStar3)
                 return CardGrade.Star3;
 
-            return Random.value < _upgradeChanceStar4 ? CardGrade.Star5 : CardGrade.Star4;
+            return Random.value < _settings.UpgradeChanceStar4 ? CardGrade.Star5 : CardGrade.Star4;
         }
 
         if (baseGrade == CardGrade.Star4)
-            return Random.value < _upgradeChanceStar4 ? CardGrade.Star5 : CardGrade.Star4;
+            return Random.value < _settings.UpgradeChanceStar4 ? CardGrade.Star5 : CardGrade.Star4;
 
         return CardGrade.Star5;
     }

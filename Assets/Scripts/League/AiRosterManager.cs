@@ -10,9 +10,9 @@ public class AiRosterManager : SingletonBehaviour<AiRosterManager>
     public int TeamCount => _rosters.Count;
     public IReadOnlyDictionary<string, AiTeamRoster> Rosters => _rosters;
 
-    [Header("티어 -> 로스터 세트 + 능력치 보정 테이블")]
-    [SerializeField]
-    private LeagueTierTable _tierTable;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 리그 티어 · 난이도 (LeagueManager 와 같은 표)")]
+    private LeagueTierSettings _tierSettings;
 
     //팀명 -> 완성된 로스터. 리그 시작 시 1회 채우고 리그 내내 재사용
     private readonly Dictionary<string, AiTeamRoster> _rosters = new Dictionary<string, AiTeamRoster>(AiRosterSet.TeamCount);
@@ -26,13 +26,15 @@ public class AiRosterManager : SingletonBehaviour<AiRosterManager>
     /// </summary>
     public bool BuildRosters(LeagueTier tier)
     {
-        if (_tierTable == null)
+        LeagueTierTable tierTable = _tierSettings != null ? _tierSettings.Table : null;
+
+        if (tierTable == null)
         {
-            Debug.LogError("[AiRosterManager]: 티어 테이블이 연결되어 있지 않습니다");
+            Debug.LogError("[AiRosterManager]: 게임 설정 > 리그 티어 · 난이도의 티어 표가 연결되어 있지 않습니다");
             return false;
         }
 
-        AiRosterSet rosterSet = _tierTable.GetRosterSet(tier);
+        AiRosterSet rosterSet = tierTable.GetRosterSet(tier);
 
         if (rosterSet == null)
         {
@@ -40,7 +42,7 @@ public class AiRosterManager : SingletonBehaviour<AiRosterManager>
             return false;
         }
 
-        int tierStatBonus = _tierTable.GetStatBonus(tier);
+        int tierStatBonus = tierTable.GetStatBonus(tier);
         IReadOnlyList<AiTeamRosterData> teams = rosterSet.Teams;
 
         _rosters.Clear();

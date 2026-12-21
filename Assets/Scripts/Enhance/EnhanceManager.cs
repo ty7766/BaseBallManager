@@ -10,13 +10,17 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
     /// <summary>
     /// 최대 강화 레벨
     /// </summary>
-    public int MaxEnhanceLevel => _maxEnhanceLevel;
+    public int MaxEnhanceLevel => _settings.MaxEnhanceLevel;
 
-    [Header("최대 강화 레벨 설정")]
-    [SerializeField]
-    private int _maxEnhanceLevel = 10;
-    [SerializeField, Tooltip("전용 카드로 1레벨 올리는 데 드는 장 수")]
-    private int _enhanceMaterialCount = 5;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 강화")]
+    private EnhanceSettings _settings;
+
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[EnhanceManager] : 게임 설정 > 강화이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 동일 카드 여러 장과 전용 카드 묶음을 한 번에 써서 강화한다. 동일 카드 1장 · 전용 카드 1묶음마다 +1.
@@ -38,7 +42,7 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
             return false;
         }
 
-        if (target.EnhanceLevel + levels > _maxEnhanceLevel)
+        if (target.EnhanceLevel + levels > _settings.MaxEnhanceLevel)
         {
             Debug.LogWarning($"[EnhanceManager] : 최대 강화 레벨을 넘습니다 (instanceId {targetInstanceId} / +{target.EnhanceLevel} + {levels})");
             return false;
@@ -47,7 +51,7 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
         if (!ValidateMaterials(target, materialInstanceIds))
             return false;
 
-        int enhanceCardCost = enhanceCardSets * _enhanceMaterialCount;
+        int enhanceCardCost = enhanceCardSets * _settings.MaterialCountPerLevel;
         CurrencyType enhanceCardType = CurrencyType.None;
 
         if (enhanceCardSets > 0 && !TryGetAffordableEnhanceCard(target, enhanceCardCost, out enhanceCardType))
@@ -118,7 +122,7 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
         if (masterData == null)
             return (CurrencyType.None, 0);
 
-        return (GetRequiredEnhanceCardType(masterData), _enhanceMaterialCount);
+        return (GetRequiredEnhanceCardType(masterData), _settings.MaterialCountPerLevel);
     }
 
     /// <summary>
@@ -150,7 +154,7 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
     //조회를 이미 끝낸 호출부용
     private bool CanEnhance(CardInstance cardInstance)
     {
-        return cardInstance != null && cardInstance.EnhanceLevel < _maxEnhanceLevel;
+        return cardInstance != null && cardInstance.EnhanceLevel < _settings.MaxEnhanceLevel;
     }
 
     //대상에 맞는 전용 카드를 찾아 cost 장 이상 있는지 검사
