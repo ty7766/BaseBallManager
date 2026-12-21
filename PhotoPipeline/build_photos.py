@@ -7,10 +7,14 @@
     python build_photos.py --only 김도영_기아      지정한 키만 다시 만든다 (여러 개 가능)
     python build_photos.py --install             만든 PNG를 Unity Resources/Photos 로 복사까지 한다
     python build_photos.py --adjusted            photo_adjust.json 에 있는 사진만 다시 만든다 (조정표를 고친 뒤)
+    python build_photos.py --cutout 김도영_기아    [사진 위치 조정 창 전용] 틀에 맞춰 자르기 전 누끼를 cutout/ 에 만든다
+    python build_photos.py --move 김도영_기아 1.1 -0.05 0.02
+                                                [사진 위치 조정 창 전용] 지금 사진을 키우고 옮긴 자리를 조정표에 적고 다시 만들어 설치한다
 
 폴더
     input/          원본 사진. 파일명(확장자 제외)이 곧 사진 키다 — `이름_팀` (골든글러브는 `이름_팀_골글`)
     output/         768x960 PNG + thumb/(320x400) + review.html(검수 시트) + report.csv
+    cutout/         틀에 맞춰 자르기 전 누끼 (사진 위치 조정 창용). 지워도 필요할 때 다시 만든다
     models/         얼굴 검출 모델(YuNet 0.2MB). 없으면 첫 실행 때 자동으로 받는다
 
 필요한 것
@@ -37,6 +41,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from collections import namedtuple
 
 import cv2
 import numpy as np
@@ -53,6 +58,7 @@ FACE_RATIO = 0.155       # 얼굴 박스 높이 / 출력 높이. 눈 아래로 �
 FADE_START = 0.87       # 이 높이부터 아래로 알파가 0까지 떨어진다 (카드 하단 이름 그림자에 녹아든다)
 MAX_SHRINK = 0.85        # 모자·헬멧이 여백을 넘을 때 줄일 수 있는 한계. 더 필요하면 줄이지 않고 경고만 한다
 FACE_SCORE_MARGIN = 0.08  # 주인공 후보 = 가장 확실한 얼굴과 신뢰도 차이가 이 안인 얼굴. 그중 가장 큰 것을 고른다
+MARKED_FACE_ASPECT = 0.75   # 직접 적은 얼굴의 폭 / 높이 (검출된 얼굴들의 보통 비율)
 BODY_PULL = 0.6          # 얼굴 대신 몸통 쪽으로 가로 중심을 당기는 비율. 달리는 자세처럼 몸이 한쪽에 쏠린 사진용
 MAX_BODY_SHIFT = 0.18    # 가로로 옮기는 한계 (출력 폭 비율). 얼굴이 32~68% 안에 머문다
 #원본이 다리 쪽에서 끝나면 그 끊긴 선을 이 높이 아래로 보낸다. 카드 하단 이름 띠가 사진 높이 79~85% 부터 가린다
@@ -62,7 +68,8 @@ AUTO_ZOOM_MAX = 1.6      # 끊긴 선을 숨길 때 키우는 한계 (얼굴 기
 AUTO_HEAD_ROOM = 0.02    # 키우다 머리가 위로 넘치지 않게 남기는 여백
 #사진별 손보기 — {"키": {"zoom": 1.1, "down": 0.04, "right": -0.02, "face": 3, "erase": [[x0, y0, x1, y1]], "bat": true}}.
 #zoom 은 배율, down · right 는 출력 높이 · 폭 비율, face 는 주인공 얼굴 검출 순번, erase 는 지울 칸(출력 비율),
-#bat 은 인물 모델이 지운 배트를 사물 모델 누끼로 되살린다
+#bat 은 인물 모델이 지운 배트를 사물 모델 누끼로 되살린다.
+#hand 는 Unity 사진 위치 조정 창에서 맞춘 사진(값 = 그때 원본 파일 크기). 자동 정렬을 끄고 zoom · down · right 를 그대로 쓴다
 ADJUST_FILE = "photo_adjust.json"
 #인물 모델(birefnet-portrait)은 손에 든 배트를 배경으로 지운다. "bat" 사진만 이 모델 누끼를 겹친다
 OBJECT_MODEL = "isnet-general-use"
@@ -90,6 +97,18 @@ EXTS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 KEY_RULE = re.compile(r'^[^\/:*?"<>|]+$')
 
 SEVERE, CAUTION = 2, 1   # 검수 등급: 2 = 반드시 확인 / 1 = 확인 권장
+
+# --- 사진 위치 조정 창 (Unity Assets/Editor/PhotoAdjust) ---
+CUTOUT_DIR = os.path.join(ROOT, "cutout")
+CUTOUT_DETAIL = 1.5      # 창에서 키워 봐도 흐리지 않게 출력보다 촘촘히 만든다 (원본 해상도까지만)
+CUTOUT_MAX_SIDE = 2048
+CUTOUT_ROOM = 0.1        # 창에서 옮길 여유. 남은 누끼가 이보다 좁으면 다시 오려 낸다 (출력 비율)
+
+#원본에서 오려 낸 선수. eye · top 은 region 좌표, origin 은 region 이 원본에서 시작하는 자리
+Subject = namedtuple("Subject", "region alpha origin image_size eye top face base_scale")
+#출력 틀. scale = 원본 대비 배율, down = 눈높이에서 내린 양, shift = 얼굴이 가운데에서 왼쪽으로 간 양 (출력 비율),
+#cut_fix = 끊긴 선을 숨기느라 자동으로 더한 배율 · 내림 (없으면 None)
+Frame = namedtuple("Frame", "scale down shift cut_fix")
 
 
 def apply_bottom_fade(image):
@@ -166,24 +185,36 @@ class Segmenter:
     """rembg 배경 제거. 알파만 받고 합성은 직접 한다"""
 
     def __init__(self, model):
-        from rembg import new_session, remove
-        self._new_session = new_session
-        self._remove = remove
-        self._session = new_session(model)
+        self.model = model
+        self._session = None
         self._object_session = None
 
     def alpha(self, rgb):
+        """인물 누끼. 저장해 둔 누끼만 쓰는 실행에서는 모델을 열지 않도록 처음 쓸 때 연다"""
+        if self._session is None:
+            self._session = self._open(self.model)
         return self._mask(rgb, self._session)
 
     def object_alpha(self, rgb):
         """사물 모델 누끼 — 배트처럼 인물 모델이 지우는 장비용. 처음 쓸 때 모델을 연다"""
         if self._object_session is None:
-            self._object_session = self._new_session(OBJECT_MODEL)
+            self._object_session = self._open(OBJECT_MODEL)
         return self._mask(rgb, self._object_session)
 
+    def _open(self, model):
+        from rembg import new_session
+        return new_session(model)
+
     def _mask(self, rgb, session):
-        mask = self._remove(Image.fromarray(rgb), session=session, only_mask=True)
+        from rembg import remove
+        mask = remove(Image.fromarray(rgb), session=session, only_mask=True)
         return np.asarray(mask, dtype=np.uint8)
+
+
+def added_time(path):
+    """폴더에 넣은 때. 받은 파일은 수정 시각이 옛날일 수 있어 만든 시각(Windows 는 폴더에 들어온 때)도 본다"""
+    stat = os.stat(path)
+    return max(stat.st_mtime, stat.st_ctime)
 
 
 def load_rgb(path):
@@ -211,17 +242,26 @@ def pick_face(faces, detector, rgb, forced=None):
     }
 
 
+def find_face(rgb, detector, forced=None):
+    """주인공 얼굴. 헬멧 보호대에 가려 검출이 안 되는 사진은 "face" 에 [눈 x, 눈 y, 얼굴 높이](원본 픽셀)를 적어 준다"""
+    if isinstance(forced, list):
+        x, y, size = (float(v) for v in forced)
+        return {"eye": np.array([x, y]), "size": size, "width": size * MARKED_FACE_ASPECT, "others": 0}
+    faces = detector.detect(rgb)
+    return None if faces is None else pick_face(faces, detector, rgb, forced)
+
+
 def output_window(eye, scale):
     """출력 768x960이 원본에서 차지하는 영역 (x0, y0, w, h)"""
     w, h = OUT_W / scale, OUT_H / scale
     return eye[0] - w * 0.5, eye[1] - h * EYE_LINE, w, h
 
 
-def segment_region(rgb, segmenter, eye, scale, zoom=1.0):
+def segment_region(rgb, segmenter, eye, scale, zoom=1.0, pad=0.25):
     """출력 영역 주변만 잘라 배경을 지운다. 사진 전체를 넣을 때보다 머리카락 경계가 훨씬 세밀하다"""
     img_h, img_w = rgb.shape[:2]
     x0, y0, w, h = output_window(eye, scale * MAX_SHRINK * min(1.0, zoom))   # 최대로 줄였을 때의 창까지 덮는다
-    pad = 0.25  # 몸통 쪽 · 사진별 이동으로 창을 옮겨도 누끼 영역 안에 들도록 넉넉히 잡는다
+    # pad: 몸통 쪽 · 사진별 이동으로 창을 옮겨도 누끼 영역 안에 들도록 넉넉히 잡는다
     rx0, ry0 = max(0, int(x0 - w * pad)), max(0, int(y0 - h * pad))
     rx1 = min(img_w, int(np.ceil(x0 + w * (1 + pad))))
     ry1 = min(img_h, int(np.ceil(y0 + h * (1 + pad))))
@@ -368,6 +408,27 @@ def load_adjust():
     return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
+def save_adjust(key, adjust):
+    """photo_adjust.json 에서 한 사람만 고쳐 쓴다. 쓰다 멈춰도 조정표가 깨지지 않게 새 파일로 쓴 뒤 바꿔 끼운다"""
+    path = os.path.join(ROOT, ADJUST_FILE)
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    data[key] = adjust
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    os.replace(path + ".tmp", path)
+
+
+def drop_stale_hand(adjusts, sources, in_dir):
+    """손으로 맞춘 뒤 원본 사진이 바뀌었으면 그 자리는 새 사진에 맞지 않는다. 이번 실행에서는 자동 정렬로 만든다"""
+    for key, adjust in adjusts.items():
+        if "hand" not in adjust or key not in sources:
+            continue
+        if os.path.getsize(os.path.join(in_dir, sources[key])) != adjust["hand"]:
+            print(f"[알림] {key}: 원본 사진이 바뀌어 손으로 맞춘 자리를 쓰지 않습니다")
+            adjusts[key] = {}
+
+
 def bottom_cut(alpha, region_origin, image_size, eye, scale, down):
     """원본이 끝나는 선이 출력에서 어느 높이에 오나 (0~1). 원본 아래 끝이 아니거나 선수가 걸쳐 있지 않으면 None"""
     rx0, ry0 = region_origin
@@ -397,71 +458,220 @@ def hide_bottom_cut(cut, top, eye, scale, down):
     return scale * zoom, down + move
 
 
-def process(path, key, detector, segmenter, adjust=None):
-    """사진 1장 → (768x960 RGBA 또는 None, 검수 기록)"""
+def cut_subject(path, key, detector, segmenter, adjust, room=None):
+    """원본 1장 → 오려 낸 선수. 얼굴을 못 찾으면 None. 오린 누끼는 사진 위치 조정 창이 쓰도록 cutout/ 에 남긴다.
+    room 을 주면 남겨 둔 누끼를 쓰고, 출력 틀 바깥으로 그만큼 여유가 없을 때만 다시 오린다"""
     rgb = load_rgb(path)
     img_h, img_w = rgb.shape[:2]
-    entry = {"source": [img_w, img_h]}
+    face = find_face(rgb, detector, adjust.get("face"))
+    if face is None:
+        return None
+    base_scale = FACE_RATIO * OUT_H / face["size"]
 
-    faces = detector.detect(rgb)
-    if faces is None:
-        entry["error"] = "얼굴을 찾지 못함 (뒷모습·가려진 얼굴은 다른 사진으로 교체)"
-        return None, entry
-    adjust = adjust or {}
-    face = pick_face(faces, detector, rgb, adjust.get("face"))
-    scale = FACE_RATIO * OUT_H / face["size"]
-    entry["face_px"] = round(face["size"], 1)
+    def build(rx0, ry0, region, alpha):
+        eye = face["eye"] - (rx0, ry0)
+        return Subject(region, alpha, (rx0, ry0), (img_w, img_h), eye, head_top(alpha, eye, face["width"]),
+                       face, base_scale)
+
+    if room is not None:
+        saved = load_mask(key, path, segmenter.model, adjust)
+        if saved is not None:
+            rx0, ry0, alpha = saved
+            region = np.ascontiguousarray(rgb[ry0:ry0 + alpha.shape[0], rx0:rx0 + alpha.shape[1]])
+            subject = build(rx0, ry0, region, alpha)
+            if covers(subject, find_frame(subject, adjust), room):
+                return subject
+
+    zoom = float(adjust.get("zoom", 1.0))
+    # 손으로 멀리 옮긴 사진은 옮긴 만큼 더 넓게 오린다
+    moved = max(abs(float(adjust.get("down", 0.0))), abs(float(adjust.get("right", 0.0)))) if "hand" in adjust else 0.0
+    rx0, ry0, region, alpha = segment_region(rgb, segmenter, face["eye"], base_scale, zoom, 0.25 + moved)
+    if adjust.get("bat"):
+        alpha = np.maximum(alpha, segmenter.object_alpha(region))
+    alpha = keep_subject(alpha, face["eye"] - (rx0, ry0), face["width"])
+    save_mask(key, path, segmenter.model, adjust, rx0, ry0, alpha)
+    return build(rx0, ry0, region, alpha)
+
+
+def find_frame(subject, adjust):
+    """출력 틀을 정한다. 손으로 맞춘 사진(hand)은 적힌 값 그대로, 나머지는 자동 정렬 위에 손보기를 얹는다"""
+    scale = subject.base_scale
     zoom = float(adjust.get("zoom", 1.0))
     down = float(adjust.get("down", 0.0))
     right = float(adjust.get("right", 0.0))
-
-    rx0, ry0, region, alpha = segment_region(rgb, segmenter, face["eye"], scale, zoom)
-    if adjust.get("bat"):
-        alpha = np.maximum(alpha, segmenter.object_alpha(region))
-    eye = face["eye"] - (rx0, ry0)
-    alpha = keep_subject(alpha, eye, face["width"])
+    if "hand" in adjust:
+        return Frame(scale * zoom, down, -right, None)
 
     # 모자·헬멧이 여백선을 넘으면 얼굴 위치는 그대로 두고 배율만 줄인다
-    top = head_top(alpha, eye, face["width"])
     room = (EYE_LINE - HEAD_MARGIN) * OUT_H
-    head_span = (eye[1] - top) * scale
+    head_span = (subject.eye[1] - subject.top) * scale
     if head_span > room:
         scale *= max(MAX_SHRINK, room / head_span)
 
     #사진별 손보기 → 끊긴 선 숨기기. 확대 · 축소는 눈을 축으로 한다
     scale *= zoom
-    cut = bottom_cut(alpha, (rx0, ry0), (img_w, img_h), eye, scale, down)
-    auto_scale, auto_down = hide_bottom_cut(cut, top, eye, scale, down)
+    cut = bottom_cut(subject.alpha, subject.origin, subject.image_size, subject.eye, scale, down)
+    auto_scale, auto_down = hide_bottom_cut(cut, subject.top, subject.eye, scale, down)
+    cut_fix = None
     if (auto_scale, auto_down) != (scale, down):
-        entry["auto_cut_fix"] = {"zoom": round(auto_scale / scale, 3), "down": round(auto_down - down, 3)}
-    scale, down = auto_scale, auto_down
+        cut_fix = {"zoom": round(auto_scale / scale, 3), "down": round(auto_down - down, 3)}
+    shift = body_shift(subject.alpha, subject.eye, output_window(subject.eye, auto_scale)) - right
+    return Frame(auto_scale, auto_down, shift, cut_fix)
+
+
+def frame_window(subject, frame):
+    """출력 틀이 region 에서 차지하는 영역 (x0, y0, w, h)"""
+    x0, y0, w, h = output_window(subject.eye, frame.scale)
+    return x0 + frame.shift * w, y0 - frame.down * h, w, h
+
+
+def covers(subject, frame, room):
+    """출력 틀에 여유(room)를 더한 만큼 오려 두었는지. 원본이 거기서 끝나면 더 오릴 것이 없으니 충분하다"""
+    x0, y0, w, h = frame_window(subject, frame)
+    rx0, ry0 = subject.origin
+    rh, rw = subject.alpha.shape
+    img_w, img_h = subject.image_size
+    return ((rx0 == 0 or x0 - w * room >= 0) and (ry0 == 0 or y0 - h * room >= 0)
+            and (rx0 + rw >= img_w or x0 + w * (1 + room) <= rw)
+            and (ry0 + rh >= img_h or y0 + h * (1 + room) <= rh))
+
+
+def erase_cells(alpha, cells, window=None):
+    """선수에 붙어 남은 다른 사람 팔 · 워터마크를 "erase" 칸([x0, y0, x1, y1], 출력 비율)으로 지운다.
+    window 를 주면 alpha 가 출력이 아니라 오려 낸 원본이라, 칸을 원본 자리로 바꿔 지운다"""
+    x0, y0, w, h = window or (0.0, 0.0, alpha.shape[1], alpha.shape[0])
+
+    def pixel(value, limit):
+        return int(np.clip(value, 0, limit))
+
+    for ex0, ey0, ex1, ey1 in cells:
+        alpha[pixel(y0 + ey0 * h, alpha.shape[0]):pixel(y0 + ey1 * h, alpha.shape[0]),
+              pixel(x0 + ex0 * w, alpha.shape[1]):pixel(x0 + ex1 * w, alpha.shape[1])] = 0
+
+
+def process(path, key, detector, segmenter, adjust=None):
+    """사진 1장 → (768x960 RGBA 또는 None, 검수 기록)"""
+    adjust = adjust or {}
+    with Image.open(path) as img:
+        entry = {"source": list(ImageOps.exif_transpose(img).size)}
+    subject = cut_subject(path, key, detector, segmenter, adjust, 0.0 if "hand" in adjust else None)
+    if subject is None:
+        entry["error"] = "얼굴을 찾지 못함 (뒷모습·가려진 얼굴은 다른 사진으로 교체)"
+        return None, entry
+    entry["face_px"] = round(subject.face["size"], 1)
+    frame = find_frame(subject, adjust)
+    scale = frame.scale
+    if frame.cut_fix:
+        entry["auto_cut_fix"] = frame.cut_fix
     if adjust:
         entry["adjust"] = adjust
-
-    window = output_window(eye, scale)
-    shift = body_shift(alpha, eye, window) - right
-    window = (window[0] + shift * window[2], window[1] - down * window[3], window[2], window[3])
+    window = frame_window(subject, frame)
     x0, y0 = window[0], window[1]
-    rgb_out = warp(region, x0, y0, scale, cv2.BORDER_REPLICATE)
-    alpha_out = warp(alpha, x0, y0, scale, cv2.BORDER_CONSTANT)
-    #선수에 붙어 남은 다른 사람 팔 · 워터마크는 "erase" 칸([x0, y0, x1, y1], 출력 비율)으로 지운다
-    for ex0, ey0, ex1, ey1 in adjust.get("erase", []):
-        alpha_out[int(ey0 * OUT_H):int(ey1 * OUT_H), int(ex0 * OUT_W):int(ex1 * OUT_W)] = 0
+    rgb_out = warp(subject.region, x0, y0, scale, cv2.BORDER_REPLICATE)
+    alpha_out = warp(subject.alpha, x0, y0, scale, cv2.BORDER_CONSTANT)
+    erase_cells(alpha_out, adjust.get("erase", []))
     rgb_out = decontaminate(rgb_out, alpha_out)
 
-    margin = (top - y0) * scale / OUT_H
-    cuts = edge_cuts(alpha, (rx0, ry0), (img_w, img_h), window)
+    margin = (subject.top - y0) * scale / OUT_H
+    cuts = edge_cuts(subject.alpha, subject.origin, subject.image_size, window)
     bottom_fill = float(np.mean(alpha_out[-1] > 127))
-    flags = review_flags(key, face, scale, margin, cuts, bottom_fill)
+    flags = review_flags(key, subject.face, scale, margin, cuts, bottom_fill)
 
     entry.update({
         "scale": round(float(scale), 3),
         "margin": round(float(margin), 3),
-        "shift": round(shift, 3),
+        "shift": round(frame.shift, 3),
         "flags": [text for _, text in flags],
         "severity": max((level for level, _ in flags), default=0),
     })
     return np.dstack([rgb_out, alpha_out]), entry
+
+
+def mask_paths(key):
+    return os.path.join(CUTOUT_DIR, key + ".mask.png"), os.path.join(CUTOUT_DIR, key + ".mask.json")
+
+
+def mask_source(path, model, adjust):
+    """저장해 둔 누끼를 그대로 써도 되는지 가르는 값. 원본 · 모델 · 주인공 얼굴이 바뀌면 다시 오린다"""
+    stat = os.stat(path)
+    return [os.path.basename(path), stat.st_size, int(stat.st_mtime), model, adjust.get("face"), bool(adjust.get("bat"))]
+
+
+def load_mask(key, path, model, adjust):
+    """cutout/ 에 저장해 둔 누끼 (rx0, ry0, alpha). 없거나 원본이 바뀌었으면 None"""
+    mask_path, info_path = mask_paths(key)
+    if not (os.path.exists(mask_path) and os.path.exists(info_path)):
+        return None
+    with open(info_path, encoding="utf-8") as f:
+        info = json.load(f)
+    if info["source"] != mask_source(path, model, adjust):
+        return None
+    with Image.open(mask_path) as img:
+        return info["origin"][0], info["origin"][1], np.array(img)
+
+
+def save_mask(key, path, model, adjust, rx0, ry0, alpha):
+    os.makedirs(CUTOUT_DIR, exist_ok=True)
+    mask_path, info_path = mask_paths(key)
+    # 창이 도중에 멈춰도 반쪽 누끼를 쓰지 않도록 기록을 마지막에 남긴다
+    if os.path.exists(info_path):
+        os.remove(info_path)
+    Image.fromarray(alpha, "L").save(mask_path)
+    with open(info_path, "w", encoding="utf-8") as f:
+        json.dump({"source": mask_source(path, model, adjust), "origin": [rx0, ry0]}, f, ensure_ascii=False)
+
+
+def write_cutout(path, key, detector, segmenter, adjust):
+    """사진 위치 조정 창용 — 틀에 맞춰 자르기 전 누끼(cutout/키.png)와, 그 누끼가 지금 출력에서 차지하는 칸(cutout/키.json).
+    칸은 출력 비율(왼쪽 위 0, 0 · 오른쪽 아래 1, 1)이라 창은 얼굴 · 배율을 몰라도 된다"""
+    subject = cut_subject(path, key, detector, segmenter, adjust, CUTOUT_ROOM)
+    if subject is None:
+        sys.exit("얼굴을 찾지 못해 위치를 조정할 수 없습니다. 다른 사진으로 바꿔 주세요")
+    frame = find_frame(subject, adjust)
+    window = frame_window(subject, frame)
+    alpha = subject.alpha.copy()
+    erase_cells(alpha, widen(adjust.get("erase", [])), window)
+
+    rh, rw = alpha.shape
+    detail = min(1.0, frame.scale * CUTOUT_DETAIL, CUTOUT_MAX_SIDE / max(rh, rw))
+    size = (max(1, round(rw * detail)), max(1, round(rh * detail)))
+    rgb = cv2.resize(subject.region, size, interpolation=cv2.INTER_AREA)
+    alpha = cv2.resize(alpha, size, interpolation=cv2.INTER_AREA)
+    rgb = decontaminate(rgb, alpha)
+    os.makedirs(CUTOUT_DIR, exist_ok=True)
+    Image.fromarray(np.dstack([rgb, alpha]), "RGBA").save(os.path.join(CUTOUT_DIR, key + ".png"), compress_level=1)
+
+    x0, y0, w, h = window
+    cell = {"X": -x0 / w, "Y": -y0 / h, "Width": rw / w, "Height": rh / h}
+    with open(os.path.join(CUTOUT_DIR, key + ".json"), "w", encoding="utf-8") as f:
+        json.dump(cell, f)
+
+
+def widen(cells):
+    """출력 끝까지 지우던 칸은 틀 바깥까지 지운다. 사진을 줄이거나 옮겨도 지운 사람이 다시 나타나지 않는다"""
+    far = 4.0
+    return [[-far if x0 <= 0 else x0, -far if y0 <= 0 else y0, 1 + far if x1 >= 1 else x1, 1 + far if y1 >= 1 else y1]
+            for x0, y0, x1, y1 in cells]
+
+
+def move_adjust(path, key, detector, segmenter, adjust, zoom, right, down):
+    """지금 출력을 왼쪽 위 기준으로 zoom 배 키우고 (right, down) 만큼 옮긴 자리를 손으로 맞춘 값(hand)으로 바꾼다"""
+    subject = cut_subject(path, key, detector, segmenter, adjust, 0.0)
+    if subject is None:
+        sys.exit("얼굴을 찾지 못해 위치를 조정할 수 없습니다. 다른 사진으로 바꿔 주세요")
+    frame = find_frame(subject, adjust)
+    eye_x = (0.5 - frame.shift) * zoom + right
+    eye_y = (EYE_LINE + frame.down) * zoom + down
+    moved = {k: v for k, v in adjust.items() if k not in ("zoom", "down", "right", "erase", "hand")}
+    moved["zoom"] = round(frame.scale * zoom / subject.base_scale, 4)
+    moved["down"] = round(eye_y - EYE_LINE, 4)
+    moved["right"] = round(eye_x - 0.5, 4)
+    if adjust.get("erase"):
+        moved["erase"] = [[round(x0 * zoom + right, 4), round(y0 * zoom + down, 4),
+                           round(x1 * zoom + right, 4), round(y1 * zoom + down, 4)]
+                          for x0, y0, x1, y1 in widen(adjust["erase"])]
+    moved["hand"] = os.path.getsize(path)
+    return moved
 
 
 def save_thumb(image, path):
@@ -610,6 +820,9 @@ def parse_args():
     parser.add_argument("--adjusted", action="store_true", help=f"{ADJUST_FILE} 에 있는 사진만 다시 만든다")
     parser.add_argument("--install", action="store_true",
                         help="끝난 뒤 Unity Assets/Resources/Photos(+Thumb)로 복사한다")
+    parser.add_argument("--cutout", metavar="KEY", help="사진 위치 조정 창이 쓸 누끼를 cutout/ 에 만든다")
+    parser.add_argument("--move", nargs=4, metavar=("KEY", "ZOOM", "RIGHT", "DOWN"),
+                        help="지금 사진을 ZOOM 배 키우고 옮긴 자리를 조정표에 적고 다시 만들어 설치한다")
     parser.add_argument("--model", default="birefnet-portrait", help="rembg 모델 (기본 birefnet-portrait)")
     parser.add_argument("--input", default=os.path.join(ROOT, "input"))
     parser.add_argument("--output", default=os.path.join(ROOT, "output"))
@@ -630,14 +843,32 @@ def main():
             continue
         key = os.path.splitext(name)[0]
         if key in sources:
-            print(f"[건너뜀] 키 중복: {sources[key]} / {name}")
-            continue
+            # 확장자만 다른 새 사진을 올리면 이전 사진과 함께 남는다. 나중에 넣은 것을 쓴다
+            old, new = sorted((sources[key], name), key=lambda f: added_time(os.path.join(args.input, f)))
+            print(f"[알림] 키 중복: {old} 대신 나중에 넣은 {new} 를 씁니다")
+            name = new
         sources[key] = name
     if not sources:
         sys.exit(f"[중단] {args.input} 에 사진이 없습니다")
 
     report = {k: v for k, v in load_report(args.output).items() if k in sources}
     adjusts = load_adjust()
+    drop_stale_hand(adjusts, sources, args.input)
+    detector = FaceDetector()
+    segmenter = Segmenter(args.model)
+    target = args.cutout or (args.move[0] if args.move else None)
+    if target is not None and target not in sources:
+        sys.exit(f"{args.input} 에 {target} 원본 사진이 없습니다")
+    if args.cutout:
+        write_cutout(os.path.join(args.input, sources[target]), target, detector, segmenter, adjusts.get(target, {}))
+        return
+    if args.move:
+        zoom, right, down = (float(value) for value in args.move[1:])
+        adjusts[target] = move_adjust(os.path.join(args.input, sources[target]), target, detector, segmenter,
+                                      adjusts.get(target, {}), zoom, right, down)
+        save_adjust(target, adjusts[target])
+        args.only, args.install = [target], True
+
     unknown = sorted(k for k in adjusts if k not in sources)
     if unknown:
         print(f"[경고] {ADJUST_FILE} 에 원본이 없는 키: {', '.join(unknown)}")
@@ -657,8 +888,6 @@ def main():
 
     print(f"원본 {len(sources)}장 · 이번에 처리 {len(todo)}장 · 모델 {args.model}")
     if todo:
-        detector = FaceDetector()
-        segmenter = Segmenter(args.model)
         started = time.time()
         for i, key in enumerate(todo, 1):
             t = time.time()
