@@ -15,23 +15,30 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
     /// </summary>
     public int Count => _cards.Count;
     public int NextInstanceId => _nextInstanceId;
-    public int ExpandUnit => _expandUnit;
-    public int ExpandGoldCost => _expandGoldCost;
+    public int ExpandUnit => _settings.ExpandUnit;
+    public int ExpandGoldCost => _settings.ExpandGoldCost;
     public int MaxCapacity => _maxCapacity;
     public bool IsFull => Count >= _maxCapacity;
 
-    //변수
-    [SerializeField, Tooltip("기본 카드 보유 한도. 확장분은 여기에 더해진다")]
-    private int _maxCapacity = 200;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 인벤토리")]
+    private InventorySettings _settings;
 
-    [Header("보유 한도 확장")]
-    [SerializeField, Tooltip("1회 확장 시 늘어나는 칸 수")]
-    private int _expandUnit = 10;
-    [SerializeField, Tooltip("1회 확장에 드는 골드 (누진 곡선은 TBD)")]
-    private int _expandGoldCost = 1000;
-
+    //보유 한도. 깨어날 때 기본 한도로 시작하고 확장 · 세이브 복원으로 늘어난다
+    private int _maxCapacity;
     private int _nextInstanceId = 1;
     private readonly Dictionary<int, CardInstance> _cards = new Dictionary<int, CardInstance>();
+
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+        {
+            Debug.LogError("[InventoryManager] : 게임 설정 > 인벤토리가 연결되어 있지 않습니다");
+            return;
+        }
+
+        _maxCapacity = _settings.BaseCapacity;
+    }
 
     /// <summary>
     /// 인벤토리에 카드 추가. 발급된 instanceId 반환 (실패 시 -1)
@@ -138,10 +145,10 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
             return false;
         }
 
-        if (!CurrencyManager.Instance.Spend(CurrencyType.Gold, _expandGoldCost))
+        if (!CurrencyManager.Instance.Spend(CurrencyType.Gold, _settings.ExpandGoldCost))
             return false;
 
-        ExpandCapacity(_expandUnit);
+        ExpandCapacity(_settings.ExpandUnit);
         return true;
     }
 

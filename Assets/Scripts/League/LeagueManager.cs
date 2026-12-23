@@ -20,38 +20,15 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     public bool IsSeasonRunning => _runner != null && !_runner.Season.IsFinished;
     public PostSeasonRunner PostSeason { get; private set; }
 
-    [Header("티어 -> 경기 수 · 연전 수 테이블 (AiRosterManager와 같은 에셋)")]
-    [SerializeField]
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 리그 보상 · 운영")]
+    private LeagueSettings _settings;
+
+    [SerializeField, Tooltip("게임 설정 > 리그 티어 · 난이도 (AiRosterManager 와 같은 표)")]
+    private LeagueTierSettings _tierSettings;
+
+    //티어 표. 깨어날 때 리그 티어 설정에서 읽어 둔다
     private LeagueTierTable _tierTable;
-
-    [Header("투수 교체 점수 기준")]
-    [SerializeField]
-    private int _pullThreshold = 3;
-
-    [Header("리그 종료 보상")]
-    [SerializeField, Tooltip("이 순위 이내면 다음 티어 해금")]
-    private int _unlockRankThreshold = 2;
-    [SerializeField, Tooltip("우승 시 지급하는 골카 전용 카드 수")]
-    private int _goldenGloveEnhanceCardReward = 1;
-
-    [Header("경기당 강화 전용 카드 등급 분배 (%). 남은 확률이 5성 몫")]
-    [SerializeField, Range(0, 100)]
-    private int _star3RewardPercent = 60;
-    [SerializeField, Range(0, 100)]
-    private int _star4RewardPercent = 30;
-
-    [Header("포스트시즌 보상. 오른 가장 높은 단계 하나만 지급한다")]
-    [SerializeField, Tooltip("와일드카드 결정전 진출")]
-    private PostSeasonReward _wildCardReward;
-    [SerializeField, Tooltip("준플레이오프 진출")]
-    private PostSeasonReward _semiPlayOffReward;
-    [SerializeField, Tooltip("플레이오프 진출")]
-    private PostSeasonReward _playOffReward;
-    [SerializeField, Tooltip("한국시리즈 진출")]
-    private PostSeasonReward _koreanSeriesReward;
-    [SerializeField, Tooltip("한국시리즈 우승 (진출 보상 대신 이것을 지급)")]
-    private PostSeasonReward _championReward;
-
     private LeagueRunner _runner;
     private LeagueSaveService _saveService;
     private PostSeasonSaveService _postSeasonSaveService;
@@ -69,8 +46,16 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         _saveService = new LeagueSaveService(storage);
         _postSeasonSaveService = new PostSeasonSaveService(storage);
-        _rewardService = new LeagueRewardService(_tierTable, _unlockRankThreshold,
-            _goldenGloveEnhanceCardReward, _star3RewardPercent, _star4RewardPercent);
+
+        if (_settings == null || _tierSettings == null)
+        {
+            Debug.LogError("[LeagueManager]: 게임 설정 > 리그 보상 · 운영 / 리그 티어 · 난이도가 연결되어 있지 않습니다");
+            return;
+        }
+
+        _tierTable = _tierSettings.Table;
+        _rewardService = new LeagueRewardService(_tierTable, _settings.UnlockRankThreshold,
+            _settings.ChampionGoldenGloveEnhanceCard, _settings.EnhanceCardStar3Percent, _settings.EnhanceCardStar4Percent);
     }
 
     /// <summary>
@@ -138,7 +123,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         LeagueSeason season = new LeagueSeason(schedule, new LeagueStandings(allTeamNames));
 
-        _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _pullThreshold, _interruptHandler);
+        _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _settings.PitcherPullThreshold, _interruptHandler);
         _currentTier = tier;
         PostSeason = null;
 
@@ -157,7 +142,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!HasRunner())
             return false;
 
-        PostSeason = PostSeasonRunner.Create(_runner.Season, _runner.ContextFactory, _pullThreshold, _interruptHandler);
+        PostSeason = PostSeasonRunner.Create(_runner.Season, _runner.ContextFactory, _settings.PitcherPullThreshold, _interruptHandler);
 
         return PostSeason != null;
     }
@@ -218,7 +203,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         LeagueGameContextFactory contextFactory =
             new LeagueGameContextFactory(AiRosterManager.Instance.Rosters, saveData.PlayerTeamName);
 
-        PostSeason = PostSeasonRunner.Restore(saveData, contextFactory, _pullThreshold, _interruptHandler);
+        PostSeason = PostSeasonRunner.Restore(saveData, contextFactory, _settings.PitcherPullThreshold, _interruptHandler);
 
         if (PostSeason == null)
             return false;
@@ -331,7 +316,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!PlayerDataManager.Instance.SetPlayerTeam(season.PlayerTeamName))
             return false;
 
-        _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _pullThreshold, _interruptHandler);
+        _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _settings.PitcherPullThreshold, _interruptHandler);
         _currentTier = season.Tier;
         PostSeason = null;
 
@@ -405,14 +390,14 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     private PostSeasonReward GetPostSeasonReward(PostSeasonRound reachedRound, bool isChampion)
     {
         if (isChampion)
-            return _championReward;
+            return _settings.ChampionReward;
 
         return reachedRound switch
         {
-            PostSeasonRound.WildCard => _wildCardReward,
-            PostSeasonRound.SemiPlayOff => _semiPlayOffReward,
-            PostSeasonRound.PlayOff => _playOffReward,
-            PostSeasonRound.KoreanSeries => _koreanSeriesReward,
+            PostSeasonRound.WildCard => _settings.WildCardReward,
+            PostSeasonRound.SemiPlayOff => _settings.SemiPlayOffReward,
+            PostSeasonRound.PlayOff => _settings.PlayOffReward,
+            PostSeasonRound.KoreanSeries => _settings.KoreanSeriesReward,
             _ => default
         };
     }

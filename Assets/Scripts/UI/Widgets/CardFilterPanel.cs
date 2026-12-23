@@ -24,9 +24,9 @@ public class CardFilterPanel : UiWidgetBehaviour
     private const float CheckSize = 40f;
     private const float TeamTileHeight = 132f;
     private const int TeamColumns = 5;
-    //로고 중에는 검은 그림(KT 등)이 있어 어두운 타일에서 사라진다. 판 없이 흰 테두리(스티커)만 둘러 띄운다
-    private const float TeamLogoSize = 70f;
-    private const string StickerMaterialPath = "UI/Materials/StickerOutline";
+    private const float TeamLogoSize = 104f;
+    private const float TeamCheckSize = 32f;
+    private const float TeamCheckInset = 10f;
     private const float FooterHeight = 100f;
     private const string CheckOffSprite = "Common/checkbox_off";
     private const string CheckOnSprite = "Common/checkbox_on";
@@ -104,8 +104,7 @@ public class CardFilterPanel : UiWidgetBehaviour
 
             option.Check.sprite = UiSprites.Get(on ? CheckOnSprite : CheckOffSprite);
             option.Check.color = on ? Color.white : UiPalette.Text3;
-            option.Frame.color = on ? UiPalette.Text1 : UiPalette.LineBorder;
-            option.Label.color = on ? UiPalette.Text1 : UiPalette.Text2;
+            option.Paint(on);
         }
     }
 
@@ -174,18 +173,17 @@ public class CardFilterPanel : UiWidgetBehaviour
 
             UiBuilder.Place(chipRect, Padding + i * (chipWidth + ChipGap), chipTop, chipWidth, ChipHeight);
 
-            FilterOption option = CreateOption(chip, chipLabel, () => selected.Contains(value));
-            RectTransform check = option.Check.rectTransform;
+            Image check = AddOption(chip.transform, () => selected.Contains(value), on => PaintChip(chip, chipLabel, on));
 
-            UiBuilder.Place(check, 20f, (ChipHeight - CheckSize) * 0.5f, CheckSize, CheckSize);
-            UiBuilder.Place(option.Label.rectTransform, 20f + CheckSize + 12f, 0f, chipWidth - CheckSize - 40f, ChipHeight);
-            option.Label.alignment = TextAlignmentOptions.MidlineLeft;
+            UiBuilder.Place(check.rectTransform, 20f, (ChipHeight - CheckSize) * 0.5f, CheckSize, CheckSize);
+            UiBuilder.Place(chipLabel.rectTransform, 20f + CheckSize + 12f, 0f, chipWidth - CheckSize - 40f, ChipHeight);
+            chipLabel.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
         return chipTop + ChipHeight + SectionGap;
     }
 
-    //팀은 흰 원판 위 로고 + 이름 타일 5열 2줄. 왼쪽 위 체크박스
+    //팀 로고 칸 5열 2줄. 오른쪽 위 체크박스
     private float AddTeamSection(float top)
     {
         float tileTop = AddHeader("팀", top);
@@ -196,21 +194,15 @@ public class CardFilterPanel : UiWidgetBehaviour
             string team = TeamNames[i];
             float x = Padding + i % TeamColumns * (tileWidth + ChipGap);
             float y = tileTop + i / TeamColumns * (TeamTileHeight + ChipGap);
-            Button tile = UiBuilder.CreateButton(_window, "Team", team, 26f, false,
-                () => Toggle(_working.TeamNames, team), out TextMeshProUGUI teamLabel);
+            TeamLogoTileView tile = TeamLogoTileView.Create(_window, team, new Rect(x, y, tileWidth, TeamTileHeight),
+                TeamLogoSize, () => Toggle(_working.TeamNames, team));
 
-            UiBuilder.Place(tile.GetComponent<RectTransform>(), x, y, tileWidth, TeamTileHeight);
+            tile.LoadLogo();
 
-            FilterOption option = CreateOption(tile, teamLabel, () => _working.TeamNames.Contains(team));
+            Image check = AddOption(tile.Root, () => _working.TeamNames.Contains(team),
+                on => tile.SetSelected(on, UiPalette.Text1));
 
-            UiBuilder.Place(option.Check.rectTransform, 10f, 10f, 32f, 32f);
-            UiBuilder.Place(option.Label.rectTransform, 0f, TeamTileHeight - 46f, tileWidth, 38f);
-
-            Image logo = UiBuilder.CreateImage(tile.transform, "Logo", Color.white, UiSprites.TeamLogoPrefix + team);
-            UiBuilder.Place(logo.rectTransform, (tileWidth - TeamLogoSize) * 0.5f, 14f, TeamLogoSize, TeamLogoSize);
-            logo.preserveAspect = true;
-            logo.material = Resources.Load<Material>(StickerMaterialPath);
-            logo.gameObject.SetActive(logo.sprite != null);
+            UiBuilder.PlaceRight(check.rectTransform, TeamCheckInset, TeamCheckInset, TeamCheckSize, TeamCheckSize);
         }
 
         int rows = (TeamNames.Count + TeamColumns - 1) / TeamColumns;
@@ -228,17 +220,21 @@ public class CardFilterPanel : UiWidgetBehaviour
         return top + HeaderHeight + HeaderGap;
     }
 
-    //버튼 바탕(테두리) · 체크 그림 · 글자를 한 칸으로 묶는다. 바탕은 체크 상태에 따라 테두리 색만 바뀐다
-    private FilterOption CreateOption(Button button, TextMeshProUGUI label, Func<bool> isOn)
+    //칸에 체크 그림을 얹고, 켜졌는지 묻는 법 · 칠하는 법과 함께 기억한다
+    private Image AddOption(Transform tile, Func<bool> isOn, Action<bool> paint)
     {
-        Image frame = (Image)button.targetGraphic;
-        Image check = UiBuilder.CreateImage(button.transform, "Check", Color.white, CheckOffSprite);
+        Image check = UiBuilder.CreateImage(tile, "Check", Color.white, CheckOffSprite);
 
-        FilterOption option = new FilterOption { Frame = frame, Check = check, Label = label, IsOn = isOn };
+        _options.Add(new FilterOption { Check = check, IsOn = isOn, Paint = paint });
 
-        _options.Add(option);
+        return check;
+    }
 
-        return option;
+    //글자 칸의 테두리 · 글자색
+    private static void PaintChip(Button chip, TextMeshProUGUI label, bool on)
+    {
+        chip.targetGraphic.color = on ? UiPalette.Text1 : UiPalette.LineBorder;
+        label.color = on ? UiPalette.Text1 : UiPalette.Text2;
     }
 
     //체크 칸을 누르면 그 값을 넣었다 뺐다 한다
@@ -250,12 +246,11 @@ public class CardFilterPanel : UiWidgetBehaviour
         RefreshOptions();
     }
 
-    //체크박스 하나. 켜졌는지 묻고 · 바꾸는 동작을 함께 들고 있다
+    //체크박스 하나. 켜졌는지 묻고 · 켜짐에 맞춰 칸을 칠하는 동작을 함께 들고 있다
     private sealed class FilterOption
     {
-        public Image Frame;
         public Image Check;
-        public TextMeshProUGUI Label;
         public Func<bool> IsOn;
+        public Action<bool> Paint;
     }
 }

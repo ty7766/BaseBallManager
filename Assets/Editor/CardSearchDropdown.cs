@@ -3,17 +3,21 @@ using System.Collections.Generic;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 /// <summary>
-/// 카드 목록을 팀별로 묶어 보여주는 검색 드롭다운
+/// 카드 목록을 팀별로 묶어(또는 한 줄로 늘어놓아) 보여주는 검색 드롭다운
 /// </summary>
 public class CardSearchDropdown : AdvancedDropdown
 {
     private readonly IReadOnlyList<CardEntry> _entries;
     private readonly Action<int> _onSelected;
+    //false 면 팀 폴더 없이 받은 순서 그대로 늘어놓는다 (한 팀 카드만 넘길 때)
+    private readonly bool _groupByTeam;
 
-    public CardSearchDropdown(AdvancedDropdownState state, IReadOnlyList<CardEntry> entries, Action<int> onSelected) : base(state)
+    public CardSearchDropdown(AdvancedDropdownState state, IReadOnlyList<CardEntry> entries, Action<int> onSelected,
+                              bool groupByTeam = true) : base(state)
     {
         _entries = entries;
         _onSelected = onSelected;
+        _groupByTeam = groupByTeam;
         minimumSize = new Vector2(320f, 400f);
     }
 
@@ -28,6 +32,12 @@ public class CardSearchDropdown : AdvancedDropdown
 
         foreach (CardEntry entry in _entries)
         {
+            if (!_groupByTeam)
+            {
+                root.AddChild(new CardDropdownItem(entry.Label, entry.CardId));
+                continue;
+            }
+
             if (!teamNodes.TryGetValue(entry.TeamName, out AdvancedDropdownItem teamNode))
             {
                 teamNode = new AdvancedDropdownItem(entry.TeamName);

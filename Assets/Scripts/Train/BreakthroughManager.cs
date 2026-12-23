@@ -10,17 +10,15 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
     /// </summary>
     public const int InvalidCost = -1;
 
-    [Header("카드 종류·등급별 훈련돌파 카드 소모량")]
-    [SerializeField, Tooltip("골든글러브")]
-    private int _goldenGloveCost = 50;
-    [SerializeField, Tooltip("시그니쳐")]
-    private int _signatureCost = 20;
-    [SerializeField, Tooltip("노말 5성")]
-    private int _normalStar5Cost = 10;
-    [SerializeField, Tooltip("노말 4성")]
-    private int _normalStar4Cost = 5;
-    [SerializeField, Tooltip("노말 3성")]
-    private int _normalStar3Cost = 3;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 훈련 · 돌파")]
+    private TrainSettings _settings;
+
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[BreakthroughManager] : 게임 설정 > 훈련 · 돌파이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 해당 카드를 돌파할 수 있는지 검사한다 (미돌파 + 훈련 만렙)
@@ -110,8 +108,8 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
 
         return masterData.CardType switch
         {
-            CardType.GoldenGlove => _goldenGloveCost,
-            CardType.Signature => _signatureCost,
+            CardType.GoldenGlove => _settings.GoldenGloveBreakthroughCost,
+            CardType.Signature => _settings.SignatureBreakthroughCost,
             CardType.Normal => GetNormalBreakthroughCost(masterData.CardGrade),
             _ => InvalidCost
         };
@@ -122,9 +120,9 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
     {
         return cardGrade switch
         {
-            CardGrade.Star5 => _normalStar5Cost,
-            CardGrade.Star4 => _normalStar4Cost,
-            CardGrade.Star3 => _normalStar3Cost,
+            CardGrade.Star5 => _settings.NormalStar5BreakthroughCost,
+            CardGrade.Star4 => _settings.NormalStar4BreakthroughCost,
+            CardGrade.Star3 => _settings.NormalStar3BreakthroughCost,
             _ => InvalidCost
         };
     }

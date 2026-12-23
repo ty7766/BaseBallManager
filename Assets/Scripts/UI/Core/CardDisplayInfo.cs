@@ -117,6 +117,14 @@ public readonly struct CardDisplayInfo
     }
 
     /// <summary>
+    /// 매니저 없이 마스터 데이터만으로 만드는 표시 정보 (에디터 미리보기용)
+    /// </summary>
+    public static bool TryCreateFromMaster(CardMasterData master, out CardDisplayInfo info)
+    {
+        return TryCreate(master, UnownedCard, out info);
+    }
+
+    /// <summary>
     /// 경기 스냅샷 선수의 표시 정보. 내 카드는 보유 번호, AI 카드는 카드 번호가 스냅샷 번호다
     /// </summary>
     public static bool TryCreateForSnapshot(int snapshotId, bool isPlayerCard, out CardDisplayInfo info)
@@ -182,8 +190,13 @@ public readonly struct CardDisplayInfo
 
         CardMasterData master = CardDataManager.Instance.GetCardMasterData(cardId);
 
-        if (master == null)
-            return false;
+        return master != null && TryCreate(master, card, out info);
+    }
+
+    //마스터 + 카드 상태로 표시 정보를 만든다. 스탯 4개의 뜻은 타자 · 투수가 다르다
+    private static bool TryCreate(CardMasterData master, CardInstance card, out CardDisplayInfo info)
+    {
+        info = default;
 
         if (master is HitterMasterData hitter)
         {
@@ -199,7 +212,7 @@ public readonly struct CardDisplayInfo
             return true;
         }
 
-        Debug.LogError($"[CardDisplayInfo]: 타자도 투수도 아닌 카드입니다 (cardId {cardId})");
+        Debug.LogError($"[CardDisplayInfo]: 타자도 투수도 아닌 카드입니다 (cardId {master.CardId})");
 
         return false;
     }

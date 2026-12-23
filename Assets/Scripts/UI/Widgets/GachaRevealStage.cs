@@ -28,11 +28,12 @@ public sealed class GachaRevealStage
     private const float HazeRiseRatio = 0.15f;
     private const float HazePulseSeconds = 1.1f;
     private const float HazeInSeconds = 0.6f;
-    //소환: 빛이 모였다 터지는 플립북 크기 · 길이 (절반에서 터진다 — GachaRevealView.DealPause 와 짝)
+    //소환: 빛이 모였다 터지는 플립북 크기 · 길이 (절반에서 터진다 — GachaRevealView.DealPause 와 짝).
+    //7 × 7 칸이라 초당 56장꼴로 넘어간다. 마지막 칸은 비어 있다
     private const float SummonSize = 1100f;
     private const float SummonSeconds = 0.85f;
-    private const int FlipbookGrid = 4;
-    private const int FlipbookLastFrame = FlipbookGrid * FlipbookGrid - 1;
+    private const int SummonGrid = 7;
+    private const int SummonLastFrame = SummonGrid * SummonGrid - 1;
     //시그 · 골글이 뒤집히면 무대 전체가 잠깐 번쩍인다
     private const float ScreenFlashAlpha = 0.35f;
     private const float ScreenFlashSeconds = 0.4f;
@@ -237,11 +238,11 @@ public sealed class GachaRevealStage
     private void PlaySummon()
     {
         _summon.color = UiPalette.WithAlpha(_lightColor, 1f);
-        UiFlipbook.SetFrame(_summon, FlipbookGrid, FlipbookGrid, 0);
+        UiFlipbook.SetFrame(_summon, SummonGrid, SummonGrid, 0);
         _summon.gameObject.SetActive(true);
 
         _summonTween = UiAnimator.Play(SummonSeconds,
-            t => UiFlipbook.SetFrame(_summon, FlipbookGrid, FlipbookGrid, Mathf.Min(FlipbookLastFrame, (int)(t * FlipbookLastFrame))),
+            t => UiFlipbook.SetFrame(_summon, SummonGrid, SummonGrid, Mathf.Min(SummonLastFrame, (int)(t * SummonLastFrame))),
             () =>
             {
                 _summonTween = null;

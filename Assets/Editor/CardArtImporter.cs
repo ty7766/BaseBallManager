@@ -19,8 +19,8 @@ public class CardArtImporter : AssetPostprocessor
 
     //카드 한 장을 덮는 큰 그림. POT 캔버스에 담겨 있어 밉맵을 켠 채 ASTC 로 누를 수 있다
     private static readonly string[] FullCardPrefixes = { "card_base_", "card_fg_", "card_ov_", "card_back" };
-    //작은 메달 · 별. 줄여 그리므로 밉맵만 켠다
-    private static readonly string[] SmallArtPrefixes = { "badge_enhance_", "card_star_" };
+    //작은 메달 · 별 · 사진 자리에 서는 선수 실루엣. 줄여 그리므로 밉맵만 켠다
+    private static readonly string[] SmallArtPrefixes = { "badge_enhance_", "card_star_", "player_silhouette" };
 
     /// <summary>
     /// 카드 한 장을 덮는 큰 그림인지. MobileTextureFormatImporter 가 압축 형식을 고를 때 쓴다

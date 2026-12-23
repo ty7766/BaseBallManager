@@ -22,36 +22,16 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     /// <summary>
     /// 천장이 발동하는 뽑기 횟수 (화면 표기용)
     /// </summary>
-    public int PityLimit => _pityLimit;
+    public int PityLimit => _settings.PityLimit;
 
     /// <summary>
     /// 뽑기 기록 (오래된 순). 기록 보기 화면 · 세이브용
     /// </summary>
     public IReadOnlyList<GachaHistoryEntry> History => _history.Entries;
 
-    [Header("일반 뽑기 확률 구간 설정")]
-    [SerializeField, Tooltip("3성 확률")]
-    private float _grade3ProbabilityNor = 0.70f;
-    [SerializeField, Tooltip("4성 확률")]
-    private float _grade4ProbabilityNor = 0.25f;
-    [SerializeField, Tooltip("5성 확률. 판정은 나머지 전부라 합이 1이어야 이 값과 일치한다")]
-    private float _grade5ProbabilityNor = 0.05f;
-
-    [Header("시그니쳐 뽑기 확률 구간 설정")]
-    [SerializeField, Tooltip("4성 확률")]
-    private float _grade4ProbabilitySig = 0.80f;
-    [SerializeField, Tooltip("5성 확률. 판정은 나머지 전부라 합이 1이어야 이 값과 일치한다")]
-    private float _grade5ProbabilitySig = 0.20f;
-    [SerializeField, Tooltip("5성이 떴을 때 그것이 시그니쳐 카드일 확률")]
-    private float _signatureChanceOnStar5 = 0.15f;
-
-    [Header("천장")]
-    [SerializeField, Tooltip("천장이 발동하는 뽑기 횟수")]
-    private int _pityLimit = 50;
-
-    [Header("기록")]
-    [SerializeField, Tooltip("뽑기 기록 보관 개수 (기록 보기 10쪽 × 10줄). 넘으면 오래된 기록부터 지워 남기지 않는다")]
-    private int _historyLimit = 100;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 뽑기")]
+    private GachaSettings _settings;
 
     private int _normalPityCount;
     private int _signaturePityCount;
@@ -61,13 +41,10 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     private readonly Dictionary<(CardGrade, CardType), List<int>> _cardPools
         = new Dictionary<(CardGrade, CardType), List<int>>();
 
-    //인스펙터 값 변경 시 에디터가 호출
-    private void OnValidate()
+    protected override void OnSingletonAwake()
     {
-        WarnIfProbabilitySumInvalid("일반",
-            _grade3ProbabilityNor + _grade4ProbabilityNor + _grade5ProbabilityNor);
-        WarnIfProbabilitySumInvalid("시그니쳐",
-            _grade4ProbabilitySig + _grade5ProbabilitySig);
+        if (_settings == null)
+            Debug.LogError("[GachaManager] : 게임 설정 > 뽑기가 연결되어 있지 않습니다");
     }
 
     /// <summary>
@@ -149,7 +126,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     /// </summary>
     public void RestoreHistory(IReadOnlyList<GachaHistoryEntry> entries)
     {
-        _history.Restore(entries, _historyLimit);
+        _history.Restore(entries, _settings.HistoryLimit);
     }
 
     //뽑기 종류 -> 소모 뽑기권
@@ -232,8 +209,8 @@ public class GachaManager : SingletonBehaviour<GachaManager>
         }
 
         bool isNormal = gachaType == GachaType.Normal;
-        float star4 = isNormal ? _grade4ProbabilityNor : _grade4ProbabilitySig;
-        float star5 = isNormal ? _grade5ProbabilityNor : _grade5ProbabilitySig;
+        float star4 = isNormal ? _settings.NormalStar4Chance : _settings.SignatureStar4Chance;
+        float star5 = isNormal ? _settings.NormalStar5Chance : _settings.SignatureStar5Chance;
 
         float gradeSum = star4 + star5;
 
@@ -271,7 +248,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     //뽑은 카드를 기록에 남긴다. 시각은 UTC 로 두고 보여줄 때 현지 시간으로 바꾼다
     private void RecordHistory(int cardId, GachaType gachaType)
     {
-        _history.Add(new GachaHistoryEntry(cardId, gachaType, System.DateTime.UtcNow.Ticks), _historyLimit);
+        _history.Add(new GachaHistoryEntry(cardId, gachaType, System.DateTime.UtcNow.Ticks), _settings.HistoryLimit);
     }
 
     //뽑기 종류에 맞는 천장 카운터를 참조로 반환
@@ -286,10 +263,10 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     //이번 뽑기가 천장 회차인지 확인 (카운터는 직전까지의 횟수)
     private bool IsPityReached(GachaType gachaType)
     {
-        if (_pityLimit <= 0)
+        if (_settings.PityLimit <= 0)
             return false;
 
-        return GetPityCounter(gachaType) + 1 >= _pityLimit;
+        return GetPityCounter(gachaType) + 1 >= _settings.PityLimit;
     }
 
     //천장 시 자팀 5성 확정 카드 id를 반환
@@ -332,16 +309,16 @@ public class GachaManager : SingletonBehaviour<GachaManager>
 
         if (gachaType == GachaType.Normal)
         {
-            if (roll < _grade3ProbabilityNor)
+            if (roll < _settings.NormalStar3Chance)
                 return CardGrade.Star3;
 
-            if (roll < _grade3ProbabilityNor + _grade4ProbabilityNor)
+            if (roll < _settings.NormalStar3Chance + _settings.NormalStar4Chance)
                 return CardGrade.Star4;
 
             return CardGrade.Star5;
         }
 
-        if (roll < _grade4ProbabilitySig)
+        if (roll < _settings.SignatureStar4Chance)
             return CardGrade.Star4;
 
         return CardGrade.Star5;
@@ -353,7 +330,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
         CardType targetType = CardType.Normal;
 
         if (gachaType == GachaType.Signature && grade == CardGrade.Star5)
-            targetType = Random.value < _signatureChanceOnStar5 ? CardType.Signature : CardType.Normal;
+            targetType = Random.value < _settings.SignatureCardChanceOnStar5 ? CardType.Signature : CardType.Normal;
 
         List<int> pool = GetCardPool(grade, targetType);
 
@@ -390,12 +367,5 @@ public class GachaManager : SingletonBehaviour<GachaManager>
         _cardPools[(grade, cardType)] = pool;
 
         return pool;
-    }
-
-    //등급 확률 합이 1이 아니면 경고
-    private static void WarnIfProbabilitySumInvalid(string label, float sum)
-    {
-        if (Mathf.Abs(sum - 1f) > 0.0001f)
-            Debug.LogWarning($"[GachaManager] : {label} 뽑기 확률 합이 {sum:F3}입니다. 1이 되어야 인스펙터 값과 실제 확률이 일치합니다");
     }
 }

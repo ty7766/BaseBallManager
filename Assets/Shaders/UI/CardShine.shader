@@ -1,6 +1,7 @@
 // 카드 광택. 비스듬한 빛 띠가 주기마다 카드를 한 번 가로지른다 (더하기 합성).
 // 띠 폭은 카드 기준이고, 시작 시각만 카드의 화면 위치로 늦춰 목록이 왼쪽 위부터 차례로 반짝인다.
-// 카드 위치는 uv 미분으로 구하므로 카드마다 값을 넘기지 않고, CPU 갱신도 없다
+// 카드 위치는 uv 미분으로 구하므로 카드마다 값을 넘기지 않고, CPU 갱신도 없다.
+// _Sweep 이 0 이상이면 시간 대신 그 자리에 띠를 그린다 (제작 연출의 굵은 광택 CardGloss)
 Shader "BaseBallManager/UI/CardShine"
 {
     Properties
@@ -13,6 +14,7 @@ Shader "BaseBallManager/UI/CardShine"
         _Width ("Band Width (카드 폭 비율)", Float) = 0.06
         _Direction ("Band Normal (카드)", Vector) = (0.92, -0.38, 0, 0)
         _Stagger ("Stagger (화면 끝에서 끝까지 늦춰지는 주기 비율)", Range(0, 1)) = 0.45
+        _Sweep ("Sweep (띠 자리 0 ~ 1, 음수면 시간으로)", Float) = -1
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -57,6 +59,7 @@ Shader "BaseBallManager/UI/CardShine"
             float _Width;
             float4 _Direction;
             float _Stagger;
+            float _Sweep;
 
             struct ShineV2F
             {
@@ -97,7 +100,7 @@ Shader "BaseBallManager/UI/CardShine"
                 float across = (dot(local, direction) - min(0, direction.y) * cardPixels.y)
                     / dot(cardPixels, abs(direction));
 
-                float sweep = saturate(frac(_Time.y / _Period - delay) / _SweepPortion);
+                float sweep = _Sweep >= 0 ? _Sweep : saturate(frac(_Time.y / _Period - delay) / _SweepPortion);
                 float center = lerp(-0.3, 1.3, sweep);
                 float gap = (across - center) / _Width;
                 half shape = CardShapeAlpha(i.texcoord);

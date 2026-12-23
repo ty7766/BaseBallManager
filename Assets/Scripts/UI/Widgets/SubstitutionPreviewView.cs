@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 교체 미리보기 판 (중계 그래픽 B안). 왼쪽 나가는 선수(붉은 면) · 가운데 교체 화살표 · 오른쪽 들어오는 선수(청록 면).
-/// 아직 고르지 않은 쪽은 얼굴을 비우고 안내 문구를 띄운다
+/// 아직 고르지 않은 쪽은 얼굴과 글자를 비운다
 /// </summary>
 public class SubstitutionPreviewView : UiWidgetBehaviour
 {
@@ -18,7 +18,6 @@ public class SubstitutionPreviewView : UiWidgetBehaviour
     private const float TextGap = 22f;
     private const float ArrowSize = 76f;
     private const float NameFontSize = 50f;
-    private const float HintFontSize = 28f;
 
     [SerializeField] private PlayerFaceView[] _faces = new PlayerFaceView[2];
     [SerializeField] private TextMeshProUGUI[] _nameTexts = new TextMeshProUGUI[2];
@@ -42,11 +41,8 @@ public class SubstitutionPreviewView : UiWidgetBehaviour
     public void SetPlayer(bool isOutgoing, int snapshotId, string name, int year, string detail)
     {
         int side = isOutgoing ? OutgoingSide : IncomingSide;
-        TextMeshProUGUI nameText = _nameTexts[side];
 
-        nameText.text = PlayerLabelFormat.NameWithSmallYear(name, year);
-        nameText.fontSize = NameFontSize;
-        nameText.color = UiPalette.Text1;
+        _nameTexts[side].text = PlayerLabelFormat.NameWithSmallYear(name, year);
         _detailTexts[side].text = detail;
 
         if (CardDisplayInfo.TryCreateForSnapshot(snapshotId, true, out CardDisplayInfo info))
@@ -56,16 +52,13 @@ public class SubstitutionPreviewView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 한쪽을 비우고 무엇을 고를지 안내한다
+    /// 아직 고르지 않은 쪽을 비운다
     /// </summary>
-    public void SetHint(bool isOutgoing, string hint)
+    public void SetEmpty(bool isOutgoing)
     {
         int side = isOutgoing ? OutgoingSide : IncomingSide;
-        TextMeshProUGUI nameText = _nameTexts[side];
 
-        nameText.text = hint;
-        nameText.fontSize = HintFontSize;
-        nameText.color = UiPalette.Text3;
+        _nameTexts[side].text = string.Empty;
         _detailTexts[side].text = string.Empty;
         _faces[side].SetEmpty();
     }
@@ -90,8 +83,8 @@ public class SubstitutionPreviewView : UiWidgetBehaviour
 
         float textWidth = width * 0.5f - SideInset - FaceWidth - TextGap - ArrowSize * 0.5f - 12f;
 
-        BuildSide(panel, OutgoingSide, "OUT · 나가는 선수", UiPalette.StateOut, height, textWidth);
-        BuildSide(panel, IncomingSide, "IN · 들어오는 선수", UiPalette.StatePitching, height, textWidth);
+        BuildSide(panel, OutgoingSide, "OUT", UiPalette.StateOut, height, textWidth);
+        BuildSide(panel, IncomingSide, "IN", UiPalette.StatePitching, height, textWidth);
     }
 
     //한쪽: 바깥 끝 얼굴, 안쪽으로 꼬리표 · 이름 · 보조 줄. 들어오는 쪽은 거울처럼 뒤집는다

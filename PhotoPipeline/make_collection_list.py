@@ -26,6 +26,8 @@ TEAMS = ["기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키�
 GOLDEN_GLOVE = "GG"
 GOLDEN_GLOVE_SUFFIX = "_골글"
 SEVERE = 2
+ROLES = {"HitterCards.csv": "타자", "PitcherCards.csv": "투수"}
+SAME_NAME_MARKS = ("A", "B")
 
 HEADER = """# 선수 사진 수집 목록
 
@@ -38,6 +40,7 @@ PhotoPipeline/input/김도영_기아.jpg
 ```
 
 - **아래 줄이 곧 파일명이다.** 그대로 복사해 쓰면 된다 (확장자만 붙이면 끝)
+- 이름 뒤 `A` `B` 는 같은 팀 동명이인 구분이다. 옆 괄호 `(투수)` `(타자)` 는 누구인지 알려 주는 설명이라 **파일명에 넣지 않는다** (`김동주A_두산 (투수)` → `김동주A_두산.jpg`)
 - 확장자는 **`.jpg` 로 통일**한다 (`.jpeg` `.png` `.webp` `.bmp` 도 받지만 섞지 않는 편이 낫다)
 - ⚠️ **`.avif` 는 안 된다.** 저장할 때 AVIF 로 떨어지면 다른 출처에서 받는다
 - 원본은 **뉴스 경기 사진** (배트 든 장면 · 투구 장면 등). 정면 프로필 사진 아님
@@ -60,9 +63,10 @@ PhotoPipeline/input/김도영_기아.jpg
 
 
 def load_cards():
-    """(사진 키, 팀, 골글 여부) — 이름 없는 예약 줄은 건너뛴다"""
+    """(사진 키, 팀, 골글 여부, 동명이인이면 투수/타자 아니면 빈 값) — 이름 없는 예약 줄은 건너뛴다"""
     cards = []
     for path in CSV_FILES:
+        role = ROLES.get(os.path.basename(path), "")
         with open(path, encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f):
                 name, team, card_type = (row.get("name") or "").strip(), (row.get("team") or "").strip(), (row.get("cardType") or "").strip()
@@ -70,8 +74,13 @@ def load_cards():
                     continue
                 golden = card_type == GOLDEN_GLOVE
                 key = f"{name}_{team}" + (GOLDEN_GLOVE_SUFFIX if golden else "")
-                cards.append((key, team, golden))
+                cards.append((key, team, golden, role if name.endswith(SAME_NAME_MARKS) else ""))
     return cards
+
+
+def labeled(key, marks):
+    """동명이인 키 옆에 (투수) · (타자) 를 붙인다"""
+    return f"{key} ({' · '.join(sorted(marks[key]))})" if key in marks else key
 
 
 def existing_keys():
@@ -107,13 +116,13 @@ def review_recollect():
     return {k: v["recollect"] for k, v in data.items() if isinstance(v, dict) and v.get("recollect")}
 
 
-def team_sections(keys_by_team, title, note):
+def team_sections(keys_by_team, title, note, marks):
     lines = [f"## {title}", "", note, ""]
     for team in TEAMS + sorted(set(keys_by_team) - set(TEAMS)):
         keys = sorted(keys_by_team.get(team, []))
         if not keys:
             continue
-        lines += [f"### {team} — {len(keys)}장", ""] + [f"- {key}" for key in keys] + [""]
+        lines += [f"### {team} — {len(keys)}장", ""] + [f"- {labeled(key, marks)}" for key in keys] + [""]
     return lines
 
 
@@ -121,8 +130,11 @@ def main():
     cards = load_cards()
     have = existing_keys()
     needed = {False: defaultdict(set), True: defaultdict(set)}
-    for key, team, golden in cards:
+    marks = defaultdict(set)
+    for key, team, golden, role in cards:
         needed[golden][team].add(key)
+        if role:
+            marks[key].add(role)
 
     total = {g: sum(len(v) for v in needed[g].values()) for g in (False, True)}
     missing = {g: {team: {k for k in keys if k not in have} for team, keys in needed[g].items()} for g in (False, True)}
@@ -144,23 +156,23 @@ def main():
     if picked:
         lines += ["## 0-0. 다시 구해야 할 사진 — 검수에서 걸림", "",
                   "작성자 검수에서 바꾸기로 한 사진. 같은 이름으로 덮어쓴 뒤 photo_adjust.json 의 recollect 를 지운다.", ""]
-        lines += [f"- {key} — {why}" for key, why in sorted(picked.items())] + [""]
+        lines += [f"- {labeled(key, marks)} — {why}" for key, why in sorted(picked.items())] + [""]
     if failed:
         lines += ["## 0-1. 다시 구해야 할 사진 — 실패 (게임에 안 들어감)", "",
                   "파일은 있지만 처리에 실패했다. 다른 사진으로 같은 이름에 덮어쓴다.", ""]
-        lines += [f"- {key} — {why}" for key, why in sorted(failed.items())] + [""]
+        lines += [f"- {labeled(key, marks)} — {why}" for key, why in sorted(failed.items())] + [""]
     if severe:
         lines += ["## 0-2. 다시 구하면 좋은 사진 — 게임에는 들어갔지만 흐리거나 잘림", "",
                   "카드에 나오기는 한다. 더 큰 원본 · 머리 위 여백이 있는 사진으로 같은 이름에 덮어쓰면 좋아진다.", ""]
-        lines += [f"- {key} — {why}" for key, why in sorted(severe.items())] + [""]
+        lines += [f"- {labeled(key, marks)} — {why}" for key, why in sorted(severe.items())] + [""]
     if unused:
         lines += ["## ⚠️ 목록에 없는 파일 (이름 확인)", "",
                   "input/ 에 있지만 CSV 의 어떤 카드와도 이름이 맞지 않는다. 오타 · 팀 표기를 확인한다.", ""]
         lines += [f"- {key}" for key in unused] + [""]
 
-    lines += team_sections(missing[False], "1. 노말 · 시그니쳐 공용", "노말과 시그니쳐가 같은 사진을 쓴다.")
+    lines += team_sections(missing[False], "1. 노말 · 시그니쳐 공용", "노말과 시그니쳐가 같은 사진을 쓴다.", marks)
     lines += team_sections(missing[True], "2. 골든글러브 전용",
-                           "골든글러브 카드는 수상 사진을 따로 쓴다. 파일명 끝에 `_골글` 이 붙는다.")
+                           "골든글러브 카드는 수상 사진을 따로 쓴다. 파일명 끝에 `_골글` 이 붙는다.", marks)
 
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines).rstrip() + "\n")

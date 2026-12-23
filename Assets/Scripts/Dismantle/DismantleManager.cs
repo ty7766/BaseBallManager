@@ -8,38 +8,18 @@ public class DismantleManager : SingletonBehaviour<DismantleManager>
     /// <summary>
     /// 카드 1장 분해 때 훈련 카드가 나올 확률과 나오는 장수 (미리보기 안내용)
     /// </summary>
-    public float TrainCardDropChance => _trainCardDropChance;
-    public int TrainCardDropAmount => _trainCardDropAmount;
+    public float TrainCardDropChance => _settings.TrainCardDropChance;
+    public int TrainCardDropAmount => _settings.TrainCardDropAmount;
 
-    [Header("기본 포인트 보상 (카드 등급별)")]
-    [SerializeField]
-    private int _basePointStar3 = 100;
-    [SerializeField]
-    private int _basePointStar4 = 300;
-    [SerializeField]
-    private int _basePointStar5 = 800;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 분해")]
+    private DismantleSettings _settings;
 
-    [Header("카드 종류 배수 (시그·골글은 고보상)")]
-    [SerializeField]
-    private float _signatureMultiplier = 3f;
-    [SerializeField]
-    private float _goldenGloveMultiplier = 5f;
-
-    [Header("투자분 회수 (강화·훈련 레벨이 높을수록 증가)")]
-    [SerializeField, Tooltip("강화 1레벨당 추가 포인트")]
-    private int _pointPerEnhanceLevel = 100;
-    [SerializeField, Tooltip("훈련 1레벨당 추가 포인트")]
-    private int _pointPerTrainLevel = 20;
-
-    [Header("훈련 카드 확률 드랍")]
-    [SerializeField, Range(0f, 1f)]
-    private float _trainCardDropChance = 0.3f;
-    [SerializeField]
-    private int _trainCardDropAmount = 1;
-
-    [Header("골든글러브 포인트 (골글 카드 분해 시)")]
-    [SerializeField]
-    private int _goldenGlovePointReward = 50;
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[DismantleManager] : 게임 설정 > 분해이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 해당 카드를 분해할 수 있는지 (잠금·라인업 편성 카드는 불가)
@@ -119,7 +99,7 @@ public class DismantleManager : SingletonBehaviour<DismantleManager>
 
         int point = CalculatePoint(masterData, card);
         int goldenGlovePoint = GetGoldenGlovePoint(masterData);
-        int trainCard = Random.value < _trainCardDropChance ? _trainCardDropAmount : 0;
+        int trainCard = Random.value < _settings.TrainCardDropChance ? _settings.TrainCardDropAmount : 0;
 
         if (!InventoryManager.Instance.RemoveCard(instanceId))
             return null;
@@ -140,20 +120,20 @@ public class DismantleManager : SingletonBehaviour<DismantleManager>
     {
         int basePoint = masterData.CardGrade switch
         {
-            CardGrade.Star3 => _basePointStar3,
-            CardGrade.Star4 => _basePointStar4,
-            CardGrade.Star5 => _basePointStar5,
+            CardGrade.Star3 => _settings.BasePointStar3,
+            CardGrade.Star4 => _settings.BasePointStar4,
+            CardGrade.Star5 => _settings.BasePointStar5,
             _ => UnknownGradeBasePoint(masterData)
         };
 
         float typeMultiplier = masterData.CardType switch
         {
-            CardType.Signature => _signatureMultiplier,
-            CardType.GoldenGlove => _goldenGloveMultiplier,
+            CardType.Signature => _settings.SignatureMultiplier,
+            CardType.GoldenGlove => _settings.GoldenGloveMultiplier,
             _ => 1f
         };
 
-        int growthPoint = card.EnhanceLevel * _pointPerEnhanceLevel + (card.TrainLevel - 1) * _pointPerTrainLevel;
+        int growthPoint = card.EnhanceLevel * _settings.PointPerEnhanceLevel + (card.TrainLevel - 1) * _settings.PointPerTrainLevel;
 
         return Mathf.RoundToInt(basePoint * typeMultiplier) + growthPoint;
     }
@@ -163,12 +143,12 @@ public class DismantleManager : SingletonBehaviour<DismantleManager>
     {
         Debug.LogError($"[DismantleManager] : 등급을 알 수 없는 카드입니다 (cardId {masterData.CardId} / {masterData.CardGrade})");
 
-        return _basePointStar3;
+        return _settings.BasePointStar3;
     }
 
     //골든글러브 카드만 골글 포인트를 준다
     private int GetGoldenGlovePoint(CardMasterData masterData)
     {
-        return masterData.CardType == CardType.GoldenGlove ? _goldenGlovePointReward : 0;
+        return masterData.CardType == CardType.GoldenGlove ? _settings.GoldenGlovePointReward : 0;
     }
 }

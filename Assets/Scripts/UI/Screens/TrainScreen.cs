@@ -12,7 +12,7 @@ public class TrainScreen : TargetWorkScreen
     private const int CostChipCount = 2;
     //이름 · 단계 글자 · 단계 막대 · 스탯 2×2 · 비용 칩 · 안내 순으로 위에서 아래. 카드 높이 안에서 가운데쯤
     private const float NameTop = TargetTop + 56f;
-    private const float LevelTop = NameTop + 62f;
+    private const float LevelTop = NameTop + 68f;
     private const float LevelHeight = 48f;
     private const float BarWidth = 600f;
     private const float BarHeight = 16f;
@@ -62,7 +62,7 @@ public class TrainScreen : TargetWorkScreen
     //이름 · 단계 · 막대 · 스탯 2×2(이름 · 값 · 훈련 누적 · 이번 상승) · 비용 칩 2개 · 안내
     protected override void BuildTargetWork()
     {
-        _targetName = CreatePreviewText("TargetName", 40f, UiPalette.Text1, NameTop, 52f);
+        _targetName = CreatePreviewText("TargetName", 47f, UiPalette.Text1, NameTop, 60f);
         _levelText = CreatePreviewText("Level", 38f, UiPalette.Text1, LevelTop, LevelHeight);
         UiBuilder.CenterPivot(_levelText.rectTransform);
 

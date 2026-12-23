@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 로비 메뉴 칸 하나. 칸보다 큰 아이콘을 왼쪽 끝에 반쯤 걸쳐 흐리게 깔고, 이름은 왼쪽 아래에 둔다 (팀 선택 칸과 같은 짜임).
-/// 주 칸(리그 입장)은 흰 채움, 나머지는 바탕보다 한 단계 밝은 남색 채움. 리그 화면은 중계 그래픽 판과 같은 깎인 모양을 쓴다
+/// 주 칸(리그 입장)은 흰 채움에 굵은 글씨, 나머지는 바탕보다 한 단계 밝은 남색 채움. 리그 화면은 중계 그래픽 판과 같은 깎인 모양을 쓴다
 /// </summary>
 public class LobbyMenuTileView : UiWidgetBehaviour
 {
@@ -60,6 +60,7 @@ public class LobbyMenuTileView : UiWidgetBehaviour
             primary ? UiPalette.ButtonPrimaryText : UiPalette.Text1, TextAlignmentOptions.BottomLeft);
         UiBuilder.Stretch(text.rectTransform, LabelLeft, 0f, LabelLeft, LabelBottom);
         text.text = label;
+        text.fontStyle = primary && !cutShape ? FontStyles.Bold : FontStyles.Normal;
 
         view._button = view.gameObject.AddComponent<Button>();
         view._button.targetGraphic = fill;

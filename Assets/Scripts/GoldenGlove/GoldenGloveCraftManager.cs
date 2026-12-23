@@ -6,24 +6,18 @@ using UnityEngine;
 /// </summary>
 public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManager>
 {
-    [Header("일반 제작 - 전체 골글 풀에서 랜덤")]
-    [SerializeField]
-    private int _randomGoldenGlovePoint = 50000;
-    [SerializeField]
-    private int _randomPoint = 2000000;
-    [SerializeField]
-    private int _randomTrainCard = 100;
-
-    [Header("팀 선택 제작 - 팀만 지정 (더 비쌈)")]
-    [SerializeField]
-    private int _teamSelectGoldenGlovePoint = 100000;
-    [SerializeField]
-    private int _teamSelectPoint = 5000000;
-    [SerializeField]
-    private int _teamSelectTrainCard = 300;
+    [Header("게임 설정 연결")]
+    [SerializeField, Tooltip("게임 설정 > 골든글러브 제작")]
+    private GoldenGloveCraftSettings _settings;
 
     //제작 때마다 새 List를 만들지 않도록 재사용하는 후보 버퍼
     private readonly List<int> _candidateBuffer = new List<int>(64);
+
+    protected override void OnSingletonAwake()
+    {
+        if (_settings == null)
+            Debug.LogError("[GoldenGloveCraftManager] : 게임 설정 > 골든글러브 제작이(가) 연결되어 있지 않습니다");
+    }
 
     /// <summary>
     /// 제작 1회 비용 (UI 표기용)
@@ -34,17 +28,17 @@ public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManage
         {
             return new[]
             {
-                new CurrencyCost(CurrencyType.GoldenGlovePoint, _teamSelectGoldenGlovePoint),
-                new CurrencyCost(CurrencyType.Point, _teamSelectPoint),
-                new CurrencyCost(CurrencyType.TrainCard, _teamSelectTrainCard)
+                new CurrencyCost(CurrencyType.GoldenGlovePoint, _settings.TeamSelectGoldenGlovePoint),
+                new CurrencyCost(CurrencyType.Point, _settings.TeamSelectPoint),
+                new CurrencyCost(CurrencyType.TrainCard, _settings.TeamSelectTrainCard)
             };
         }
 
         return new[]
         {
-            new CurrencyCost(CurrencyType.GoldenGlovePoint, _randomGoldenGlovePoint),
-            new CurrencyCost(CurrencyType.Point, _randomPoint),
-            new CurrencyCost(CurrencyType.TrainCard, _randomTrainCard)
+            new CurrencyCost(CurrencyType.GoldenGlovePoint, _settings.RandomGoldenGlovePoint),
+            new CurrencyCost(CurrencyType.Point, _settings.RandomPoint),
+            new CurrencyCost(CurrencyType.TrainCard, _settings.RandomTrainCard)
         };
     }
 

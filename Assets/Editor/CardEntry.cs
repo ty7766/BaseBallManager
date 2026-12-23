@@ -7,15 +7,23 @@ public readonly struct CardEntry
     public int CardId { get; }
     public string Name { get; }
     public string TeamName { get; }
+    public int Year { get; }
+    public CardType CardType { get; }
     public string Position { get; }     //CSV 표기 그대로 ("LF", "1B", "SP" ...)
+    public int OVR { get; }
+    public string PhotoKey { get; }
     public string Label { get; }
 
-    public CardEntry (int  cardId, string name, string teamName, string position, string label)
+    public CardEntry(CardMasterData data, string label)
     {
-        CardId = cardId;
-        Name = name;
-        TeamName = teamName;
-        Position = position;
+        CardId = data.CardId;
+        Name = data.Name;
+        TeamName = data.TeamName;
+        Year = data.Year;
+        CardType = data.CardType;
+        Position = data.Position;
+        OVR = data.OVR;
+        PhotoKey = data.PhotoKey;
         Label = label;
     }
 }

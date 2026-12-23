@@ -99,7 +99,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _selectedOrderIndex = NoSelection;
         _selectedPitcherSlot = LiveGameController.NoPitcherSubstitution;
 
-        _titleText.text = _isPlayerAttacking ? "대타 교체" : "투수 교체";
+        _titleText.text = "교체";
         _situationText.text = BuildSituationText(state);
 
         RefreshLists();
@@ -456,7 +456,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         }
         else
         {
-            _preview.SetHint(true, "타순을 고르세요");
+            _preview.SetEmpty(true);
         }
 
         if (_selectedBenchIndex != NoSelection)
@@ -468,7 +468,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
             return;
         }
 
-        _preview.SetHint(false, "벤치에서 고르세요");
+        _preview.SetEmpty(false);
     }
 
     //투수 미리보기. 등판 중인 투수가 나가고 고른 대기 투수가 들어온다
@@ -485,7 +485,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         }
         else
         {
-            _preview.SetHint(true, "등판 중인 투수 없음");
+            _preview.SetEmpty(true);
         }
 
         if (_selectedPitcherSlot != LiveGameController.NoPitcherSubstitution)
@@ -497,7 +497,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
             return;
         }
 
-        _preview.SetHint(false, "올릴 투수를 고르세요");
+        _preview.SetEmpty(false);
     }
 
     //교체 적용. 예약이 받아들여졌을 때만 화면을 닫는다

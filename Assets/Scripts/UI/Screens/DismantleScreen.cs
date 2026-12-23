@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 카드 분해. 위 칸은 담은 카드 줄 + 반환 재화 미리보기, 아래는 보유 카드. 목록에서 누른 카드가 줄에 담긴다(최대 30장).
-/// 분해하면 담은 카드가 한꺼번에 터지며 사라지고, 뒤를 흐리게 깐 흰 창에 받은 재화가 뜬다
+/// 분해하면 담은 카드가 한꺼번에 작아지며 사라지고, 뒤를 흐리게 깐 흰 창에 받은 재화가 뜬다
 /// </summary>
 public class DismantleScreen : CardWorkScreen
 {
@@ -66,12 +66,19 @@ public class DismantleScreen : CardWorkScreen
     private readonly List<CardView> _trayCards = new List<CardView>(MaxBatchCount);
 
     private RewardPopupView _rewardPopup;
+    private ConfirmPopupView _confirmPopup;
 
     /// <summary>
-    /// 받은 재화 창이 열려 있으면 그것부터 닫는다
+    /// 분해 확인 창 · 받은 재화 창이 열려 있으면 그것부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
+        if (_confirmPopup != null && _confirmPopup.IsOpen)
+        {
+            _confirmPopup.Close();
+            return true;
+        }
+
         if (_rewardPopup != null && _rewardPopup.IsOpen)
         {
             _rewardPopup.Close();
@@ -144,9 +151,12 @@ public class DismantleScreen : CardWorkScreen
         _pickedIds.Clear();
     }
 
-    //떠나면 받은 재화 창도 닫는다
+    //떠나면 분해 확인 창 · 받은 재화 창도 닫는다
     protected override void OnHidden()
     {
+        if (_confirmPopup != null)
+            _confirmPopup.CloseImmediately();
+
         if (_rewardPopup != null)
             _rewardPopup.CloseImmediately();
 
@@ -169,12 +179,53 @@ public class DismantleScreen : CardWorkScreen
         return GetUnusableReason(info);
     }
 
-    //담은 카드를 한꺼번에 분해하고 받은 재화를 더한다
+    //시그니쳐 · 골든글러브가 섞여 있으면 한 번 더 묻고, 일반 카드뿐이면 바로 분해한다
     protected override void OnActionClicked()
     {
         if (DismantleManager.Instance == null || _pickedIds.Count == 0)
             return;
 
+        string rareNames = GetPickedRareNames();
+
+        if (rareNames == null)
+        {
+            DismantlePicked();
+            return;
+        }
+
+        if (_confirmPopup == null)
+            _confirmPopup = ConfirmPopupView.Create(Root);
+
+        _confirmPopup.Show($"{rareNames} 카드가 선택되었습니다", "분해하시겠습니까?", null, DismantlePicked);
+    }
+
+    //담은 카드에 섞인 시그니쳐 · 골든글러브 이름. 없으면 null
+    private string GetPickedRareNames()
+    {
+        bool hasSignature = false;
+        bool hasGoldenGlove = false;
+
+        foreach (int instanceId in _pickedIds)
+        {
+            if (!CardDisplayInfo.TryCreate(instanceId, out CardDisplayInfo info))
+                continue;
+
+            hasSignature |= info.CardType == CardType.Signature;
+            hasGoldenGlove |= info.CardType == CardType.GoldenGlove;
+        }
+
+        if (hasSignature && hasGoldenGlove)
+            return "시그니쳐 · 골든글러브";
+
+        if (hasSignature)
+            return "시그니쳐";
+
+        return hasGoldenGlove ? "골든글러브" : null;
+    }
+
+    //담은 카드를 한꺼번에 분해하고 받은 재화를 더한다
+    private void DismantlePicked()
+    {
         int[] received = new int[RewardCount];
         int done = 0;
 
@@ -318,16 +369,13 @@ public class DismantleScreen : CardWorkScreen
             ShowCardDetail(_pickedIds[slot]);
     }
 
-    //담은 카드가 한꺼번에 터지며 작아지고, 받은 재화 창이 뜬다
+    //담은 카드가 한꺼번에 작아지고, 받은 재화 창이 뜬다
     private IEnumerator PlayDismantle(int shownCards, int done, int[] received)
     {
         SetAction(false, ActionLabel);
 
         for (int i = 0; i < shownCards && i < _trayCards.Count; i++)
-        {
-            UiEffects.Burst(_trayCards[i].Root, UiEffectKind.Enhance);
             UiEffects.ShrinkAndHide(_trayCards[i].Root, ConsumeSeconds);
-        }
 
         yield return new WaitForSecondsRealtime(ConsumeSeconds + 0.1f);
 
