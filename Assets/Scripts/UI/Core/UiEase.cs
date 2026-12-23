@@ -32,6 +32,14 @@ public static class UiEase
     }
 
     /// <summary>
+    /// 천천히 시작해 천천히 멈춤 (큰 카드의 자리 이동)
+    /// </summary>
+    public static float InOutSine(float t)
+    {
+        return 0.5f - 0.5f * Mathf.Cos(t * Mathf.PI);
+    }
+
+    /// <summary>
     /// 목표를 살짝 넘어갔다 돌아옴 (배지·숫자 팝)
     /// </summary>
     public static float OutBack(float t)

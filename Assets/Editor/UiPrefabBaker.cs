@@ -85,6 +85,7 @@ public static class UiPrefabBaker
         Register<LiveGameScreen>(bakers);
         Register<PauseSubstitutionScreen>(bakers);
         Register<PostGameScreen>(bakers);
+        Register<ConsecutiveGameScreen>(bakers);
         Register<PostSeasonScreen>(bakers);
         Register<InventoryScreen>(bakers);
         Register<GachaScreen>(bakers);
@@ -94,6 +95,7 @@ public static class UiPrefabBaker
         Register<CombineScreen>(bakers);
         Register<DismantleScreen>(bakers);
         Register<GoldenGloveCraftScreen>(bakers);
+        Register<AchievementScreen>(bakers);
         Register<CardPickerScreen>(bakers);
         Register<CardDetailScreen>(bakers);
 

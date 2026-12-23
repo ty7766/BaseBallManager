@@ -62,6 +62,7 @@ public class CardGridView : UiWidgetBehaviour
     //칸에 넘길 누름 동작. 칸을 빌릴 때마다 대리자를 새로 만들지 않도록 한 번만 만든다
     private Action<int> _cellClickAction;
     private Func<CardDisplayInfo, string> _blockedReason;
+    private Func<CardDisplayInfo, string> _note;
     private Action<int> _onCardLongPressed;
     private Scrollbar _scrollbar;
     private ScrollRect _scroll;
@@ -124,6 +125,14 @@ public class CardGridView : UiWidgetBehaviour
     public void SetBlockedReason(Func<CardDisplayInfo, string> blockedReason)
     {
         _blockedReason = blockedReason;
+    }
+
+    /// <summary>
+    /// 고를 수 있는 카드에 얹을 쪽지를 돌려주는 함수. null 이나 빈 문자열이면 얹지 않는다
+    /// </summary>
+    public void SetNote(Func<CardDisplayInfo, string> note)
+    {
+        _note = note;
     }
 
     /// <summary>
@@ -461,6 +470,7 @@ public class CardGridView : UiWidgetBehaviour
             _layoutCellWidth, _offsetX, _offsetY);
         cell.SetSelected(_selected.Contains(info.InstanceId));
         cell.SetBlocked(_blockedReason == null ? null : _blockedReason(info));
+        cell.SetNote(_note == null ? null : _note(info));
         _cellSlots[cellIndex] = slot;
     }
 

@@ -27,6 +27,11 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     public const float PhotoWidth = 1512f;
     public const float PhotoHeight = 1891f;
 
+    /// <summary>
+    /// 길게 누르기로 치는 시간. 카드가 아닌 칸도 같은 시간을 쓴다
+    /// </summary>
+    public const float LongPressSeconds = 0.95f;
+
     private const int MaxStars = 5;
     private const int StatCount = 4;
     //별 그림 한 칸(그림자 자리 포함) · 보이는 별 · 별 사이 간격 · 칸 윗변
@@ -59,7 +64,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //조합 결과 자리에 띄우는 물음표 크기 (카드 좌표계)
     private const float UnknownMarkSize = 520f;
     //이만큼 누르고 있으면 상세 보기로 넘긴다. 보통 터치(0.3초 안쪽)에는 게이지가 뜨지 않도록 그 뒤부터 채운다
-    private const float LongPressSeconds = 0.95f;
     private const float PressGaugeDelay = 0.4f;
     //게이지 지름 (카드 폭 비율)
     private const float PressGaugeRatio = 0.42f;

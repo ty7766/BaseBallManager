@@ -39,7 +39,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const float TeamTileWidth = 188f;
     private const float TeamTileHeight = 136f;
     private const float TeamTileGap = 14f;
-    private const float TeamLogoSize = 112f;
+    private const float TeamLogoSize = 170f;
     private const float CostChipWidth = 320f;
     private const float CostChipGap = 18f;
     private const float CostIconSize = 52f;
@@ -69,6 +69,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     [SerializeField] private RectTransform _teamContent;
     [SerializeField] private TeamLogoTileView[] _teamTiles = new TeamLogoTileView[TeamNames.Count];
     [SerializeField] private Image[] _costIcons = new Image[CostCount];
+    [SerializeField] private CurrencyInfoTrigger[] _costInfos = new CurrencyInfoTrigger[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costAmounts = new TextMeshProUGUI[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costOwned = new TextMeshProUGUI[CostCount];
     [SerializeField] private RectTransform[] _costChips = new RectTransform[CostCount];
@@ -205,7 +206,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _slotFlash = UiBuilder.CreateImage(stage, "Flash", UiPalette.WithAlpha(Color.white, 0f), CardMaskSprite);
         PlaceCentered(_slotFlash.rectTransform, SlotWidth, SlotHeight, 0f);
 
-        _resultLabel = UiBuilder.CreateText(stage, "ResultLabel", 34f, UiPalette.Text3, TextAlignmentOptions.Center);
+        _resultLabel = UiBuilder.CreateText(stage, "ResultLabel", 34f, UiPalette.AccentGold, TextAlignmentOptions.Center);
         PlaceCentered(_resultLabel.rectTransform, RowWidth, 52f, -(SlotHeight * 0.5f + 40f));
     }
 
@@ -283,6 +284,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             Image plate = UiBuilder.CreateImage(row, "CostChip", UiPalette.BgRow, UiSprites.ButtonPrimary, Image.Type.Sliced);
             _costChips[i] = plate.rectTransform;
             UiBuilder.Place(_costChips[i], left + i * (CostChipWidth + CostChipGap), 0f, CostChipWidth, CostHeight);
+            _costInfos[i] = CurrencyInfoTrigger.Attach(_costChips[i]);
 
             _costIcons[i] = UiBuilder.CreateImage(plate.transform, "Icon", Color.white);
             UiBuilder.Place(_costIcons[i].rectTransform, 14f, (CostHeight - CostIconSize) * 0.5f, CostIconSize, CostIconSize);
@@ -368,6 +370,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             bool enough = owned >= costs[i].Amount;
 
             _costIcons[i].sprite = UiSprites.Get(CurrencyIcons.GetPath(costs[i].Type));
+            _costInfos[i].SetType(costs[i].Type);
             _costAmounts[i].text = costs[i].Amount.ToString("N0");
             _costAmounts[i].color = enough ? UiPalette.Text1 : UiPalette.StateOut;
             _costOwned[i].text = $"보유 {owned:N0}";
@@ -377,7 +380,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return affordable;
     }
 
-    //방금 만든 카드가 있으면 그 카드와 이름을, 없으면 실루엣 카드와 안내
+    //방금 만든 카드가 있으면 그 카드와 이름을, 없으면 실루엣 카드만
     private void RefreshResult()
     {
         bool hasResult = CardDisplayInfo.TryCreate(_resultInstanceId, out CardDisplayInfo info);
@@ -385,16 +388,14 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _previewCard.Root.gameObject.SetActive(!hasResult);
         _resultCard.Root.gameObject.SetActive(hasResult);
 
-        if (hasResult)
+        if (!hasResult)
         {
-            _resultCard.SetCard(info);
-            _resultLabel.text = $"{info.TeamName}  {PlayerLabelFormat.NameWithYear(info.Name, info.Year)}";
-            _resultLabel.color = UiPalette.AccentGold;
+            _resultLabel.text = string.Empty;
             return;
         }
 
-        _resultLabel.text = "골든글러브 카드 1장을 만듭니다";
-        _resultLabel.color = UiPalette.Text3;
+        _resultCard.SetCard(info);
+        _resultLabel.text = $"{info.TeamName}  {PlayerLabelFormat.NameWithYear(info.Name, info.Year)}";
     }
 
     //랜덤 탭

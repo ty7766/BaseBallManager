@@ -249,6 +249,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     private void RecordHistory(int cardId, GachaType gachaType)
     {
         _history.Add(new GachaHistoryEntry(cardId, gachaType, System.DateTime.UtcNow.Ticks), _settings.HistoryLimit);
+        PlayRecordManager.Add(PlayRecordType.CardRolled);
     }
 
     //뽑기 종류에 맞는 천장 카운터를 참조로 반환

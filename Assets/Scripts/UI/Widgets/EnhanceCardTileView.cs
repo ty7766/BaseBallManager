@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 강화 재료 목록 맨 앞의 강화 전용 카드 칸. 누를 때마다 1묶음(+1)씩 넣고, 왼쪽 위 − 로 하나씩 뺀다.
+/// 강화 재료 목록 맨 앞의 강화 전용 카드 칸. 누를 때마다 1묶음(+1)씩 넣고, 왼쪽 위 − 로 하나씩 뺀다. 길게 누르면 설명 창이 뜬다.
 /// 카드 타일(CardCellView)과 같은 규격으로 조립해 카드 목록 칸에 그대로 끼운다
 /// </summary>
 public class EnhanceCardTileView
@@ -35,6 +35,7 @@ public class EnhanceCardTileView
     private readonly Image _checkMark;
     private readonly TextMeshProUGUI _selectedText;
     private readonly GameObject _minusButton;
+    private readonly CurrencyInfoTrigger _info;
 
     private Action _onAdd;
     private Action _onRemove;
@@ -53,6 +54,7 @@ public class EnhanceCardTileView
         addButton.transition = Selectable.Transition.None;
         addButton.onClick.AddListener(OnAddClicked);
         plate.gameObject.AddComponent<UiPressFeedback>();
+        _info = CurrencyInfoTrigger.AttachForHold(plate.rectTransform);
 
         _frame = UiBuilder.CreateImage(plate.transform, "Frame", Color.white, UiSprites.CardFrame, Image.Type.Sliced);
         UiBuilder.Stretch(_frame.rectTransform, 0f, 0f, 0f, 0f);
@@ -100,6 +102,7 @@ public class EnhanceCardTileView
         string rarityLabel = known ? CardStyle.GetRarityLabel(cardType, cardGrade) : string.Empty;
 
         _icon.sprite = UiSprites.Get(CurrencyIcons.GetPath(enhanceCardType));
+        _info.SetType(enhanceCardType);
         _frame.color = UiPalette.WithAlpha(rarityColor, 0.9f);
         _nameText.text = $"{rarityLabel} 강화 카드";
         _ownedText.text = $"보유 {owned}장";

@@ -51,6 +51,7 @@ public class TrainScreen : TargetWorkScreen
     [SerializeField] private TextMeshProUGUI[] _statGains = new TextMeshProUGUI[StatCount];
     [SerializeField] private RectTransform[] _costChips = new RectTransform[CostChipCount];
     [SerializeField] private Image[] _costIcons = new Image[CostChipCount];
+    [SerializeField] private CurrencyInfoTrigger[] _costInfos = new CurrencyInfoTrigger[CostChipCount];
     [SerializeField] private TextMeshProUGUI[] _costAmounts = new TextMeshProUGUI[CostChipCount];
     [SerializeField] private TextMeshProUGUI[] _costOwned = new TextMeshProUGUI[CostChipCount];
     [SerializeField] private TextMeshProUGUI _noteText;
@@ -181,6 +182,7 @@ public class TrainScreen : TargetWorkScreen
         Image plate = UiBuilder.CreateImage(WorkPanel, "CostChip", UiPalette.BgRow, UiSprites.ButtonPrimary, Image.Type.Sliced);
         _costChips[index] = plate.rectTransform;
         UiBuilder.Place(_costChips[index], 0f, CostTop, CostChipWidth, CostChipHeight);
+        _costInfos[index] = CurrencyInfoTrigger.Attach(_costChips[index]);
 
         _costIcons[index] = UiBuilder.CreateImage(plate.transform, "Icon", Color.white);
         UiBuilder.Place(_costIcons[index].rectTransform, 12f, (CostChipHeight - CostIconSize) * 0.5f, CostIconSize, CostIconSize);
@@ -238,6 +240,7 @@ public class TrainScreen : TargetWorkScreen
         bool enough = owned >= cost;
 
         _costIcons[index].sprite = UiSprites.Get(CurrencyIcons.GetPath(type));
+        _costInfos[index].SetType(type);
         _costAmounts[index].text = cost.ToString("N0");
         _costAmounts[index].color = enough ? UiPalette.Text1 : UiPalette.StateOut;
         _costOwned[index].text = $"보유 {owned:N0}";
@@ -258,7 +261,7 @@ public class TrainScreen : TargetWorkScreen
             _costChips[i].gameObject.SetActive(shown);
 
             if (shown)
-                _costChips[i].anchoredPosition = new Vector2(left + i * (CostChipWidth + CostChipGap), -CostTop);
+                UiBuilder.Place(_costChips[i], left + i * (CostChipWidth + CostChipGap), CostTop, CostChipWidth, CostChipHeight);
         }
     }
 

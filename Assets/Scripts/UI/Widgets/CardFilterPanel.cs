@@ -24,7 +24,7 @@ public class CardFilterPanel : UiWidgetBehaviour
     private const float CheckSize = 40f;
     private const float TeamTileHeight = 132f;
     private const int TeamColumns = 5;
-    private const float TeamLogoSize = 104f;
+    private const float TeamLogoSize = 158f;
     private const float TeamCheckSize = 32f;
     private const float TeamCheckInset = 10f;
     private const float FooterHeight = 100f;

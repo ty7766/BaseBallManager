@@ -30,14 +30,12 @@ public class DismantleScreen : CardWorkScreen
     private const float NoteTop = CountTop + 56f;
     private const float ConsumeSeconds = 0.36f;
 
-    private static readonly string[] RewardIconPaths =
+    private static readonly CurrencyType[] RewardTypes =
     {
-        CurrencyIcons.GetPath(CurrencyType.Point),
-        CurrencyIcons.GetPath(CurrencyType.TrainCard),
-        CurrencyIcons.GetPath(CurrencyType.GoldenGlovePoint)
+        CurrencyType.Point,
+        CurrencyType.TrainCard,
+        CurrencyType.GoldenGlovePoint
     };
-
-    private static readonly string[] RewardLabels = { "포인트", "훈련 카드", "골글 포인트" };
 
     /// <summary>
     /// 화면 제목 · 실행 버튼
@@ -260,8 +258,9 @@ public class DismantleScreen : CardWorkScreen
     {
         Image plate = UiBuilder.CreateImage(WorkArea, "RewardChip", UiPalette.BgRow, UiSprites.ButtonPrimary, Image.Type.Sliced);
         UiBuilder.Place(plate.rectTransform, left, RewardTop, RewardChipWidth, RewardChipHeight);
+        CurrencyInfoTrigger.Attach(plate.rectTransform, RewardTypes[index]);
 
-        Image icon = UiBuilder.CreateImage(plate.transform, "Icon", Color.white, RewardIconPaths[index]);
+        Image icon = UiBuilder.CreateImage(plate.transform, "Icon", Color.white, CurrencyIcons.GetPath(RewardTypes[index]));
         UiBuilder.Place(icon.rectTransform, 14f, (RewardChipHeight - RewardIconSize) * 0.5f, RewardIconSize, RewardIconSize);
         icon.preserveAspect = true;
 
@@ -270,7 +269,7 @@ public class DismantleScreen : CardWorkScreen
 
         TextMeshProUGUI label = UiBuilder.CreateText(plate.transform, "Label", 22f, UiPalette.Text3);
         UiBuilder.Place(label.rectTransform, 80f, 44f, RewardChipWidth - 92f, 26f);
-        label.text = RewardLabels[index];
+        label.text = CurrencyNames.Get(RewardTypes[index]);
     }
 
     //담은 카드를 가로 한 줄로 깐다. 칸은 필요한 만큼만 만들고 재사용한다
@@ -400,7 +399,7 @@ public class DismantleScreen : CardWorkScreen
         RewardLine[] lines = new RewardLine[RewardCount];
 
         for (int i = 0; i < RewardCount; i++)
-            lines[i] = new RewardLine(RewardIconPaths[i], received[i]);
+            lines[i] = new RewardLine(CurrencyIcons.GetPath(RewardTypes[i]), received[i]);
 
         _rewardPopup.Show($"{done}장 분해 완료", lines);
     }

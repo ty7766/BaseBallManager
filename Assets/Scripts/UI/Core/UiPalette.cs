@@ -77,6 +77,21 @@ public static class UiPalette
         Hex("#094699")  //롯데
     };
 
+    //팀 로고 칸 그라데이션 색. 큰 로고가 왼쪽 반을 가려도 어느 팀이나 비슷한 세기로 보이게, 어두운 색은 올리고 주황 · 회색은 눌러 밝기를 맞췄다
+    private static readonly Color[] TeamTileColors =
+    {
+        Hex("#CA102E"), //기아
+        Hex("#2267BC"), //삼성
+        Hex("#C90455"), //LG
+        Hex("#BC4900"), //한화
+        Hex("#3C51CC"), //두산
+        Hex("#CB0E2C"), //SSG
+        Hex("#757575"), //KT
+        Hex("#00749D"), //NC
+        Hex("#CA0C2F"), //키움
+        Hex("#0D5FD0")  //롯데
+    };
+
     //배경 붓질에 곱할 팀 색. 가는 결이라 칸 바탕보다 밝아야 묻히지 않는다
     private static readonly Color[] TeamBrushColors =
     {
@@ -122,6 +137,16 @@ public static class UiPalette
         int index = IndexOfTeam(teamName);
 
         return index >= 0 ? TeamColorsOnDark[index] : BgPanel;
+    }
+
+    /// <summary>
+    /// 팀 로고 칸 그라데이션 색 (팀끼리 밝기를 맞춘 색). 모르는 팀명이면 패널색을 돌려준다
+    /// </summary>
+    public static Color GetTeamTileColor(string teamName)
+    {
+        int index = IndexOfTeam(teamName);
+
+        return index >= 0 ? TeamTileColors[index] : BgPanel;
     }
 
     /// <summary>

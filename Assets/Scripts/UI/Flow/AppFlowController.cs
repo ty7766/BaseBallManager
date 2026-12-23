@@ -11,10 +11,14 @@ public class AppFlowController : MonoBehaviour
 {
     private UiRouter _router;
     private GamePlaybackDriver _driver;
+    private ConsecutiveGameDriver _consecutiveDriver;
     private LiveGameController _interruptController;
+    private RectTransform _canvasRoot;
     private ToastView _toast;
     private UiEffectLayer _effectLayer;
     private AppBackdrop _backdrop;
+    //재화 설명 창. 어느 화면에서 눌러도 이것 하나를 띄운다. 처음 누를 때 만든다
+    private CurrencyInfoPopupView _currencyInfoPopup;
 
     private TitleScreen _titleScreen;
     private TeamSelectScreen _teamSelectScreen;
@@ -25,6 +29,7 @@ public class AppFlowController : MonoBehaviour
     private LiveGameScreen _liveGameScreen;
     private PauseSubstitutionScreen _pauseScreen;
     private PostGameScreen _postGameScreen;
+    private ConsecutiveGameScreen _consecutiveGameScreen;
     private PostSeasonScreen _postSeasonScreen;
     private InventoryScreen _inventoryScreen;
     private GachaScreen _gachaScreen;
@@ -34,6 +39,7 @@ public class AppFlowController : MonoBehaviour
     private CombineScreen _combineScreen;
     private DismantleScreen _dismantleScreen;
     private GoldenGloveCraftScreen _goldenGloveCraftScreen;
+    private AchievementScreen _achievementScreen;
     private CardPickerScreen _cardPickerScreen;
     private CardDetailScreen _cardDetailScreen;
 
@@ -63,21 +69,27 @@ public class AppFlowController : MonoBehaviour
         _driver.StealLogAdded -= OnStealLogAdded;
         _driver.Paused -= OnPlaybackPaused;
         _driver.Finished -= OnPlaybackFinished;
+        _consecutiveDriver.Progressed -= OnConsecutiveProgressed;
+        _consecutiveDriver.Finished -= OnConsecutiveFinished;
+        CurrencyInfoTrigger.Requested -= ShowCurrencyInfo;
     }
 
     /// <summary>
     /// 캔버스와 진행 드라이버를 받아 모든 화면을 조립하고 타이틀을 띄운다
     /// </summary>
-    public void Initialize(RectTransform canvasRoot, GamePlaybackDriver driver, LiveGameController interruptController)
+    public void Initialize(RectTransform canvasRoot, GamePlaybackDriver driver, ConsecutiveGameDriver consecutiveDriver,
+        LiveGameController interruptController)
     {
-        if (canvasRoot == null || driver == null || interruptController == null)
+        if (canvasRoot == null || driver == null || consecutiveDriver == null || interruptController == null)
         {
             Debug.LogError("[AppFlowController]: 초기화 인자가 비어 있습니다");
             return;
         }
 
         _driver = driver;
+        _consecutiveDriver = consecutiveDriver;
         _interruptController = interruptController;
+        _canvasRoot = canvasRoot;
         _router = new UiRouter(canvasRoot);
 
         _backdrop = new AppBackdrop(canvasRoot);
@@ -92,6 +104,9 @@ public class AppFlowController : MonoBehaviour
         _driver.StealLogAdded += OnStealLogAdded;
         _driver.Paused += OnPlaybackPaused;
         _driver.Finished += OnPlaybackFinished;
+        _consecutiveDriver.Progressed += OnConsecutiveProgressed;
+        _consecutiveDriver.Finished += OnConsecutiveFinished;
+        CurrencyInfoTrigger.Requested += ShowCurrencyInfo;
 
         ShowTitle();
     }
@@ -102,9 +117,15 @@ public class AppFlowController : MonoBehaviour
         return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
     }
 
-    //덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
+    //재화 설명 창 → 덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
     private void GoBack()
     {
+        if (_currencyInfoPopup != null && _currencyInfoPopup.IsOpen)
+        {
+            _currencyInfoPopup.Close();
+            return;
+        }
+
         if (_cardDetailScreen.gameObject.activeSelf)
         {
             CloseCardDetail();
@@ -159,6 +180,7 @@ public class AppFlowController : MonoBehaviour
         _preGameScreen = _router.Create<PreGameScreen>("PreGameScreen");
         _liveGameScreen = _router.Create<LiveGameScreen>("LiveGameScreen");
         _postGameScreen = _router.Create<PostGameScreen>("PostGameScreen");
+        _consecutiveGameScreen = _router.Create<ConsecutiveGameScreen>("ConsecutiveGameScreen");
         _postSeasonScreen = _router.Create<PostSeasonScreen>("PostSeasonScreen");
         _inventoryScreen = _router.Create<InventoryScreen>("InventoryScreen");
         _gachaScreen = _router.Create<GachaScreen>("GachaScreen");
@@ -168,6 +190,7 @@ public class AppFlowController : MonoBehaviour
         _combineScreen = _router.Create<CombineScreen>("CombineScreen");
         _dismantleScreen = _router.Create<DismantleScreen>("DismantleScreen");
         _goldenGloveCraftScreen = _router.Create<GoldenGloveCraftScreen>("GoldenGloveCraftScreen");
+        _achievementScreen = _router.Create<AchievementScreen>("AchievementScreen");
         _pauseScreen = _router.Create<PauseSubstitutionScreen>("PauseSubstitutionScreen");
         _cardPickerScreen = _router.Create<CardPickerScreen>("CardPickerScreen");
         _cardDetailScreen = _router.Create<CardDetailScreen>("CardDetailScreen");
@@ -187,15 +210,16 @@ public class AppFlowController : MonoBehaviour
             () => ShowScreen(_combineScreen),
             () => ShowScreen(_dismantleScreen),
             () => ShowScreen(_goldenGloveCraftScreen),
-            QuickStart
+            () => ShowScreen(_achievementScreen)
         });
 
-        _leagueScreen.Initialize(OnStartGameRequested, OnToggleSubstitutionMode,
+        _leagueScreen.Initialize(OnStartGameRequested, OnConsecutiveGamesRequested, OnToggleSubstitutionMode,
             OnClaimSeasonRewards, ShowLobby, () => ShowScreen(_postSeasonScreen));
         _preGameScreen.Initialize(OnPreGameStart);
-        _liveGameScreen.Initialize(OnPauseRequested);
+        _liveGameScreen.Initialize(OnPauseRequested, OnSpeedRequested, OnSkipRequested);
         _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
         _postGameScreen.Initialize(ShowLeague);
+        _consecutiveGameScreen.Initialize(ShowLeague);
         _postSeasonScreen.Initialize(ShowLobby, ShowToast);
 
         _inventoryScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
@@ -206,6 +230,7 @@ public class AppFlowController : MonoBehaviour
         _combineScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _dismantleScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _goldenGloveCraftScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
+        _achievementScreen.Initialize(ShowLobby);
 
         _cardPickerScreen.Initialize(CloseCardPicker);
         _cardDetailScreen.Initialize(CloseCardDetail, ShowToast);
@@ -217,7 +242,7 @@ public class AppFlowController : MonoBehaviour
         bool hasSave = GameFlowManager.Instance != null && GameFlowManager.Instance.HasSave();
         string notice = hasSave
             ? "저장된 진행이 있습니다"
-            : "새 게임을 시작하면 팀을 고르고 뽑기권을 받습니다";
+            : "새 게임을 시작하면 팀을 고르고 선수단과 뽑기권을 받습니다";
 
         _titleScreen.SetSaveAvailable(hasSave, notice);
         _backdrop.ResetBrushColor();
@@ -244,7 +269,9 @@ public class AppFlowController : MonoBehaviour
     //이어하기. 플레이어 · 리그 · 포스트시즌 저장을 불러오고 로비로
     private void OnContinueRequested()
     {
-        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.ContinueGame())
+        int filledSlotCount = 0;
+
+        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.ContinueGame(out filledSlotCount))
         {
             ShowToast("저장된 진행을 불러오지 못했습니다", false);
             return;
@@ -264,7 +291,7 @@ public class AppFlowController : MonoBehaviour
         if (PlayerDataManager.Instance != null)
             _backdrop.SetTeam(PlayerDataManager.Instance.PlayerTeamName);
 
-        ShowToast("이어하기", true);
+        ShowToast(filledSlotCount > 0 ? $"비어 있던 라인업 {filledSlotCount}칸을 채웠습니다" : "이어하기", true);
         ShowLobby();
     }
 
@@ -287,7 +314,7 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_startingSignatureScreen);
     }
 
-    //팀 · 시작 카드로 새 게임을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
+    //팀 · 시작 카드로 새 게임(라인업이 찬 선수단)을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
     private void StartNewGame(string teamName, int startingCardId)
     {
         if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName, startingCardId))
@@ -299,7 +326,7 @@ public class AppFlowController : MonoBehaviour
         GameFlowManager.Instance.CompleteTutorial();
         _backdrop.SetTeam(teamName);
 
-        ShowToast("뽑기권을 받았습니다. 뽑기 → 라인업 순서로 준비하세요", true);
+        ShowToast("시작 선수단과 뽑기권을 받았습니다", true);
         ShowLobby();
     }
 
@@ -319,19 +346,13 @@ public class AppFlowController : MonoBehaviour
         _router.Show(screen);
     }
 
-    //뽑기와 라인업을 한 번에 처리해 바로 리그에 들어갈 수 있게 한다
-    private void QuickStart()
+    //누른 재화의 설명 창을 지금 화면 위에 띄운다
+    private void ShowCurrencyInfo(CurrencyType type)
     {
-        if (!RosterBootstrapper.Prepare())
-        {
-            ShowToast("뽑기권이 모자라 라인업을 다 채우지 못했습니다", false);
-            _lobbyScreen.Refresh();
-            return;
-        }
+        if (_currencyInfoPopup == null)
+            _currencyInfoPopup = CurrencyInfoPopupView.Create(_canvasRoot);
 
-        AutoSave();
-        ShowToast("자동 뽑기와 라인업 편성을 마쳤습니다", true);
-        _lobbyScreen.Refresh();
+        _currencyInfoPopup.Show(type);
     }
 
     //카드 · 재화를 바꾸는 화면은 모두 로비에서 들어가고 로비로 나오므로 로비 복귀가 저장 시점이다
@@ -349,7 +370,7 @@ public class AppFlowController : MonoBehaviour
 
         if (LineUpManager.Instance == null || !LineUpManager.Instance.IsLineupComplete())
         {
-            ShowToast("라인업을 먼저 채워야 리그에 입장할 수 있습니다", false);
+            ShowToast("라인업을 완성해야 리그에 입장할 수 있습니다", false);
             return;
         }
 
@@ -408,6 +429,44 @@ public class AppFlowController : MonoBehaviour
             PlayerDataManager.Instance.PlayerTeamName);
 
         _router.Show(_preGameScreen);
+    }
+
+    //고른 수만큼 이어서 치른다. 남아 있던 교체 예약이 첫 경기에 끼어들지 않게 비운다
+    private void OnConsecutiveGamesRequested(int gameCount)
+    {
+        if (LeagueManager.Instance == null)
+            return;
+
+        _interruptController.ClearReservations();
+
+        if (!_consecutiveDriver.Play(gameCount))
+        {
+            ShowToast("연속 경기를 시작하지 못했습니다", false);
+            return;
+        }
+
+        _consecutiveGameScreen.BeginProgress(LeagueTierNames.Get(LeagueManager.Instance.CurrentSeason.Tier), gameCount);
+        _router.Show(_consecutiveGameScreen);
+    }
+
+    //연속 경기 진행률
+    private void OnConsecutiveProgressed(int playedCount, float ratio)
+    {
+        _consecutiveGameScreen.SetProgress(playedCount, ratio);
+    }
+
+    //연속 경기 끝. 저장하고 결과를 보인다. 한 경기도 치르지 못했으면 리그 화면으로 돌아간다
+    private void OnConsecutiveFinished(ConsecutiveGameResult result)
+    {
+        if (result == null)
+        {
+            ShowToast("경기를 진행하지 못했습니다", false);
+            ShowLeague();
+            return;
+        }
+
+        SaveLeagueProgress();
+        _consecutiveGameScreen.ShowResult(result);
     }
 
     //교체 모드 수동 ↔ 자동
@@ -477,6 +536,9 @@ public class AppFlowController : MonoBehaviour
             _session.Context.IsPlayerHome);
         _liveGameScreen.SetPauseState(IsManualMode(), false);
 
+        _driver.SetSecondsPerAtBat(LeagueManager.Instance.SecondsPerAtBat);
+        ApplyPlaybackSpeed();
+
         _router.Show(_liveGameScreen);
 
         _driver.Play(_session);
@@ -502,9 +564,39 @@ public class AppFlowController : MonoBehaviour
             _liveGameScreen.SetPauseState(IsManualMode(), true);
     }
 
+    //배속 버튼. 다음 단계로 넘기고 지금 보여 주는 타석부터 적용한다
+    private void OnSpeedRequested()
+    {
+        if (PlayerDataManager.Instance == null || LeagueManager.Instance == null)
+            return;
+
+        int next = LeagueManager.Instance.GetNextPlaybackSpeed(PlayerDataManager.Instance.PlaybackSpeed);
+
+        PlayerDataManager.Instance.SetPlaybackSpeed(next);
+        ApplyPlaybackSpeed();
+    }
+
+    //건너뛰기 버튼. 남은 타석을 한 번에 돌리면 OnPlaybackFinished 가 바로 온다
+    private void OnSkipRequested()
+    {
+        _driver.SkipToEnd();
+    }
+
+    //고른 배속을 진행 드라이버와 버튼 아이콘에 맞춘다
+    private void ApplyPlaybackSpeed()
+    {
+        int speed = PlayerDataManager.Instance == null
+            ? PlayerDataManager.NormalPlaybackSpeed
+            : PlayerDataManager.Instance.PlaybackSpeed;
+
+        _driver.SetSpeedMultiplier(speed);
+        _liveGameScreen.SetPlaybackSpeedStep(LeagueManager.Instance.GetPlaybackSpeedStep(speed));
+    }
+
     //멈췄을 때 교체 화면을 덮어 띄운다
     private void OnPlaybackPaused()
     {
+        _liveGameScreen.StopRunningEffects();
         _pauseScreen.Open(_session, _interruptController, _session.Context.IsPlayerHome);
         _router.ShowOverlay(_pauseScreen);
     }
@@ -540,24 +632,30 @@ public class AppFlowController : MonoBehaviour
         BoxScore boxScore = BoxScoreBuilder.Build(result.BatterLogs, result.StealLogs);
 
         LeagueGame game = _currentGame.Value;
-
-        _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName,
-            _session.Context.IsPlayerHome);
+        bool isPlayerHome = _session.Context.IsPlayerHome;
 
         _router.Show(_postGameScreen);
+        _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName, isPlayerHome);
+        _postGameScreen.ShowMvp(LeagueManager.Instance.SelectMvp(boxScore, isPlayerHome));
 
-        LeagueManager.Instance.SaveLeague();
-        GameFlowManager.Instance.SaveGame();
+        SaveLeagueProgress();
 
         _session = null;
         _currentGame = null;
     }
 
-    //카드 선택 모달. 선택이 끝나면 모달을 닫고 콜백을 넘긴다
-    private void OpenCardPicker(string title, int count,
-        Func<CardDisplayInfo, bool> canSelect, Action<List<int>> onPicked)
+    //치른 경기와 경기당 보상을 함께 저장한다. 시즌 마지막 경기 뒤에도 저장해야 해서 자동 저장을 쓰지 않는다
+    private static void SaveLeagueProgress()
     {
-        _cardPickerScreen.Open(title, count, canSelect, ids =>
+        LeagueManager.Instance.SaveLeague();
+        GameFlowManager.Instance.SaveGame();
+    }
+
+    //카드 선택 모달. 선택이 끝나면 모달을 닫고 콜백을 넘긴다
+    private void OpenCardPicker(string title, int count, Func<CardDisplayInfo, bool> canSelect,
+        Func<CardDisplayInfo, string> getNote, Action<List<int>> onPicked)
+    {
+        _cardPickerScreen.Open(title, count, canSelect, getNote, ids =>
         {
             _router.HideOverlay(_cardPickerScreen);
             onPicked?.Invoke(ids);

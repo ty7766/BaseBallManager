@@ -70,6 +70,7 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
             return false;
 
         cardInstance.ApplyBreakthrough();
+        PlayRecordManager.Add(PlayRecordType.CardBrokenThrough);
 
         return true;
     }

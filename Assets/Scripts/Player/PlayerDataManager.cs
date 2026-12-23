@@ -1,10 +1,15 @@
 ﻿using UnityEngine;
 
 /// <summary>
-/// 플레이어 팀, 해금 티어, 튜토리얼, 교체 방식 같은 진행 정보를 들고 있는다
+/// 플레이어 팀, 해금 티어, 튜토리얼, 교체 방식, 경기 배속 같은 진행 정보를 들고 있는다
 /// </summary>
 public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
 {
+    /// <summary>
+    /// 처음 시작할 때의 경기 배속
+    /// </summary>
+    public const int NormalPlaybackSpeed = 1;
+
     public string PlayerTeamName { get; private set; }
 
     /// <summary>
@@ -21,6 +26,11 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
     /// 경기 중 교체 방식. 수동이어야 일시정지 인터럽트를 쓸 수 있다
     /// </summary>
     public SubstitutionMode CurrentSubstitutionMode { get; private set; } = SubstitutionMode.Auto;
+
+    /// <summary>
+    /// 경기 중계 배속. 다음 경기와 다음 실행까지 유지된다
+    /// </summary>
+    public int PlaybackSpeed { get; private set; } = NormalPlaybackSpeed;
 
     public bool SetPlayerTeam(string teamName)
     {
@@ -71,6 +81,21 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
     }
 
     /// <summary>
+    /// 경기 배속 변경. 진행 중인 경기에도 바로 적용된다
+    /// </summary>
+    public bool SetPlaybackSpeed(int speed)
+    {
+        if (speed < NormalPlaybackSpeed)
+        {
+            Debug.LogWarning($"[PlayerDataManager] : 배속은 {NormalPlaybackSpeed} 이상이어야 합니다 ({speed})");
+            return false;
+        }
+
+        PlaybackSpeed = speed;
+        return true;
+    }
+
+    /// <summary>
     /// 튜토리얼 완료 표시. 이미 완료된 상태면 false (보상 중복 지급 차단)
     /// </summary>
     public bool CompleteTutorial()
@@ -83,10 +108,10 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
     }
 
     /// <summary>
-    /// 세이브 복원용 일괄 주입
+    /// 세이브 복원용 일괄 주입. 배속이 없던 시절의 세이브(0)는 1배속으로 읽는다
     /// </summary>
     public bool Restore(string teamName, LeagueTier highestUnlockedTier, bool tutorialCompleted,
-        SubstitutionMode substitutionMode)
+        SubstitutionMode substitutionMode, int playbackSpeed)
     {
         if (!LeagueTierTable.IsValidTier(highestUnlockedTier))
         {
@@ -106,6 +131,7 @@ public class PlayerDataManager : SingletonBehaviour<PlayerDataManager>
         HighestUnlockedTier = highestUnlockedTier;
         TutorialCompleted = tutorialCompleted;
         CurrentSubstitutionMode = substitutionMode;
+        PlaybackSpeed = Mathf.Max(NormalPlaybackSpeed, playbackSpeed);
         return true;
     }
 

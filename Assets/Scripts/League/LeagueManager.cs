@@ -18,7 +18,17 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueGame? NextPlayerGame => _runner?.Season.CurrentDay?.PlayerGame;
     public bool IsSeasonRunning => _runner != null && !_runner.Season.IsFinished;
+
+    /// <summary>
+    /// 이번 시즌에 남은 내 경기 수. 시작된 리그가 없으면 0
+    /// </summary>
+    public int RemainingGameCount => _runner == null ? 0 : _runner.Season.TotalDayCount - _runner.Season.CurrentDayIndex;
     public PostSeasonRunner PostSeason { get; private set; }
+
+    /// <summary>
+    /// 1배속에서 타석 하나를 보여 주는 시간(초)
+    /// </summary>
+    public float SecondsPerAtBat => _settings.SecondsPerAtBat;
 
     [Header("게임 설정 연결")]
     [SerializeField, Tooltip("게임 설정 > 리그 보상 · 운영")]
@@ -56,6 +66,28 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         _tierTable = _tierSettings.Table;
         _rewardService = new LeagueRewardService(_tierTable, _settings.UnlockRankThreshold,
             _settings.ChampionGoldenGloveEnhanceCard, _settings.EnhanceCardStar3Percent, _settings.EnhanceCardStar4Percent);
+    }
+
+    /// <summary>
+    /// 배속 버튼을 눌렀을 때 다음 배속. 가장 빠른 단계 다음은 1배속이다
+    /// </summary>
+    public int GetNextPlaybackSpeed(int currentSpeed)
+    {
+        if (currentSpeed < _settings.FastSpeed)
+            return _settings.FastSpeed;
+
+        return currentSpeed < _settings.FastestSpeed ? _settings.FastestSpeed : PlayerDataManager.NormalPlaybackSpeed;
+    }
+
+    /// <summary>
+    /// 배속이 몇 번째 단계인지 (1배속 = 1, 빠른 배속 = 2, 가장 빠른 배속 = 3). 배속 버튼의 옆세모 수다
+    /// </summary>
+    public int GetPlaybackSpeedStep(int speed)
+    {
+        if (speed < _settings.FastSpeed)
+            return 1;
+
+        return speed < _settings.FastestSpeed ? 2 : 3;
     }
 
     /// <summary>
@@ -128,6 +160,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         PostSeason = null;
 
         _postSeasonSaveService.Delete();
+        PlayRecordManager.RaiseTo(PlayRecordType.LeagueEntered, (int)tier);
 
         Debug.Log($"[LeagueManager]: {tier} 리그 시작 - {schedule.PlayerGameCount}경기 / 참가 {allTeamNames.Count}팀");
 
@@ -155,7 +188,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!HasPostSeason())
             return null;
 
-        return PostSeason.SimulateNextGame();
+        LeagueGameScore? score = PostSeason.SimulateNextGame();
+
+        if (score.HasValue)
+            RecordPlayerGame(score.Value);
+
+        return score;
     }
 
     /// <summary>
@@ -189,15 +227,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         PostSeasonSaveData saveData = _postSeasonSaveService.Load();
 
-        if (saveData == null)
+        if (saveData == null || !IsPlayerTeamSave(saveData.PlayerTeamName))
             return false;
 
         LeagueTier tier = (LeagueTier)saveData.Tier;
 
         if (!AiRosterManager.Instance.BuildRosters(tier))
-            return false;
-
-        if (!PlayerDataManager.Instance.SetPlayerTeam(saveData.PlayerTeamName))
             return false;
 
         LeagueGameContextFactory contextFactory =
@@ -235,7 +270,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         LeagueDayResult result = _runner.SimulateNextGame();
 
         if (result != null)
-            _rewardService.GrantPerGameRewards(_currentTier);
+            OnPlayerGameFinished(result);
 
         return result;
     }
@@ -273,9 +308,17 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         LeagueDayResult result = _runner.CommitPlayerGame(playerGameResult);
 
         if (result != null)
-            _rewardService.GrantPerGameRewards(_currentTier);
+            OnPlayerGameFinished(result);
 
         return result;
+    }
+
+    /// <summary>
+    /// 이긴 내 경기의 MVP. 지거나 비긴 경기면 null
+    /// </summary>
+    public GameMvp SelectMvp(BoxScore boxScore, bool isPlayerHome)
+    {
+        return GameMvpSelector.Select(boxScore, isPlayerHome, _settings.MvpWeights);
     }
 
     /// <summary>
@@ -307,18 +350,16 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         LeagueSeason season = _saveService.Load();
 
-        if (season == null)
+        if (season == null || !IsPlayerTeamSave(season.PlayerTeamName))
             return false;
 
         if (!AiRosterManager.Instance.BuildRosters(season.Tier))
             return false;
 
-        if (!PlayerDataManager.Instance.SetPlayerTeam(season.PlayerTeamName))
-            return false;
-
         _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _settings.PitcherPullThreshold, _interruptHandler);
         _currentTier = season.Tier;
         PostSeason = null;
+        PlayRecordManager.RaiseTo(PlayRecordType.LeagueEntered, (int)season.Tier);
 
         Debug.Log($"[LeagueManager]: {season.Tier} 리그 이어하기 - {season.CurrentDayIndex}/{season.TotalDayCount}경기");
 
@@ -345,7 +386,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!HasRunner())
             return null;
 
-        return _rewardService.Grant(_runner.Season);
+        LeagueRewardResult result = _rewardService.Grant(_runner.Season);
+
+        if (result != null && result.Rank == 1)
+            PlayRecordManager.Add(PlayRecordType.RegularSeasonWon);
+
+        return result;
     }
 
     /// <summary>
@@ -372,7 +418,13 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         bool isChampion = PostSeason.ChampionTeamName == playerTeamName;
 
-        return _rewardService.GrantPostSeason(PostSeason, playerTeamName, GetPostSeasonReward(reachedRound, isChampion));
+        PostSeasonRewardResult result =
+            _rewardService.GrantPostSeason(PostSeason, playerTeamName, GetPostSeasonReward(reachedRound, isChampion));
+
+        if (result != null && result.IsChampion)
+            PlayRecordManager.Add(PlayRecordType.ChampionshipWon);
+
+        return result;
     }
 
     /// <summary>
@@ -384,6 +436,50 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return System.Array.Empty<LeagueStandingRow>();
 
         return _runner.Season.Standings.GetRanking();
+    }
+
+    /// <summary>
+    /// 지금 내 순위. 아직 한 경기도 치르지 않았으면 ConsecutiveGameResult.NoRank
+    /// </summary>
+    public int GetPlayerRank()
+    {
+        if (!HasRunner() || _runner.Season.CurrentDayIndex == 0)
+            return ConsecutiveGameResult.NoRank;
+
+        foreach (LeagueStandingRow row in _runner.Season.Standings.GetRanking())
+        {
+            if (row.Record.TeamName == _runner.Season.PlayerTeamName)
+                return row.Rank;
+        }
+
+        return ConsecutiveGameResult.NoRank;
+    }
+
+    //정규시즌 내 경기 1건을 마쳤을 때 (관전 · 연속 경기 공통). 하루 결과의 0번이 내 경기다
+    private void OnPlayerGameFinished(LeagueDayResult result)
+    {
+        _rewardService.GrantPerGameRewards(_currentTier);
+        RecordPlayerGame(result.Scores[0]);
+    }
+
+    //내 팀이 낀 경기만 누적 기록에 더한다 (포스트시즌에는 AI 끼리의 경기도 있다)
+    private static void RecordPlayerGame(LeagueGameScore score)
+    {
+        if (PlayerDataManager.Instance == null)
+            return;
+
+        string playerTeamName = PlayerDataManager.Instance.PlayerTeamName;
+        bool isPlayerHome = score.Game.HomeTeamName == playerTeamName;
+
+        if (!isPlayerHome && score.Game.AwayTeamName != playerTeamName)
+            return;
+
+        PlayRecordManager.Add(PlayRecordType.GamePlayed);
+
+        int runDifference = score.HomeScore - score.AwayScore;
+
+        if (isPlayerHome ? runDifference > 0 : runDifference < 0)
+            PlayRecordManager.Add(PlayRecordType.GameWon);
     }
 
     //도달 단계별 보상 수량. 우승은 한국시리즈 진출 보상을 대체한다
@@ -419,6 +515,16 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return true;
 
         Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        return false;
+    }
+
+    //지금 플레이어 구단의 저장인지. 다른 구단이면 이전 게임이 남긴 것이라 불러오지 않는다
+    private static bool IsPlayerTeamSave(string savedTeamName)
+    {
+        if (savedTeamName == PlayerDataManager.Instance.PlayerTeamName)
+            return true;
+
+        Debug.LogWarning($"[LeagueManager]: 이전 게임({savedTeamName})의 리그 저장이라 불러오지 않습니다");
         return false;
     }
 

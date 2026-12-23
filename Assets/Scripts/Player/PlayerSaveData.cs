@@ -66,6 +66,11 @@ public class PlayerSaveData
     public int SubstitutionMode;
 
     /// <summary>
+    /// 경기 배속. 배속이 생기기 전 세이브는 0 이다
+    /// </summary>
+    public int PlaybackSpeed;
+
+    /// <summary>
     /// 아래 2개 배열은 같은 길이이며 인덱스가 서로 대응한다 (Dictionary 직렬화 불가 회피)
     /// </summary>
     public int[] CurrencyTypes;          //(int)CurrencyType
@@ -74,6 +79,18 @@ public class PlayerSaveData
     public CardInstanceSaveData[] Cards;
     public int NextInstanceId;
     public int MaxCapacity;
+
+    /// <summary>
+    /// 누적 기록. 아래 2개 배열은 인덱스가 서로 대응한다. 기록이 생기기 전 세이브는 비어 있다
+    /// </summary>
+    public int[] PlayRecordTypes;        //(int)PlayRecordType
+    public int[] PlayRecordValues;
+
+    /// <summary>
+    /// 업적 수령 기록. 표의 줄 순서가 바뀌어도 되도록 id 로 적는다. 아래 2개 배열은 인덱스가 서로 대응한다
+    /// </summary>
+    public string[] AchievementIds;
+    public int[] AchievementClaimedSteps;
 
     /// <summary>
     /// 천장 카운터는 세션을 넘어가도 유지
