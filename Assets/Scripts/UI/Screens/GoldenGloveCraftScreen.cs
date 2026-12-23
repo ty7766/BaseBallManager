@@ -69,6 +69,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     [SerializeField] private RectTransform _teamContent;
     [SerializeField] private TeamLogoTileView[] _teamTiles = new TeamLogoTileView[TeamNames.Count];
     [SerializeField] private Image[] _costIcons = new Image[CostCount];
+    [SerializeField] private CurrencyInfoTrigger[] _costInfos = new CurrencyInfoTrigger[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costAmounts = new TextMeshProUGUI[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costOwned = new TextMeshProUGUI[CostCount];
     [SerializeField] private RectTransform[] _costChips = new RectTransform[CostCount];
@@ -283,6 +284,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             Image plate = UiBuilder.CreateImage(row, "CostChip", UiPalette.BgRow, UiSprites.ButtonPrimary, Image.Type.Sliced);
             _costChips[i] = plate.rectTransform;
             UiBuilder.Place(_costChips[i], left + i * (CostChipWidth + CostChipGap), 0f, CostChipWidth, CostHeight);
+            _costInfos[i] = CurrencyInfoTrigger.Attach(_costChips[i]);
 
             _costIcons[i] = UiBuilder.CreateImage(plate.transform, "Icon", Color.white);
             UiBuilder.Place(_costIcons[i].rectTransform, 14f, (CostHeight - CostIconSize) * 0.5f, CostIconSize, CostIconSize);
@@ -368,6 +370,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             bool enough = owned >= costs[i].Amount;
 
             _costIcons[i].sprite = UiSprites.Get(CurrencyIcons.GetPath(costs[i].Type));
+            _costInfos[i].SetType(costs[i].Type);
             _costAmounts[i].text = costs[i].Amount.ToString("N0");
             _costAmounts[i].color = enough ? UiPalette.Text1 : UiPalette.StateOut;
             _costOwned[i].text = $"보유 {owned:N0}";

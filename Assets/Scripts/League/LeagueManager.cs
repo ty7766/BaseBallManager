@@ -160,6 +160,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         PostSeason = null;
 
         _postSeasonSaveService.Delete();
+        PlayRecordManager.RaiseTo(PlayRecordType.LeagueEntered, (int)tier);
 
         Debug.Log($"[LeagueManager]: {tier} 리그 시작 - {schedule.PlayerGameCount}경기 / 참가 {allTeamNames.Count}팀");
 
@@ -187,7 +188,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!HasPostSeason())
             return null;
 
-        return PostSeason.SimulateNextGame();
+        LeagueGameScore? score = PostSeason.SimulateNextGame();
+
+        if (score.HasValue)
+            RecordPlayerGame(score.Value);
+
+        return score;
     }
 
     /// <summary>
@@ -267,7 +273,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         LeagueDayResult result = _runner.SimulateNextGame();
 
         if (result != null)
-            _rewardService.GrantPerGameRewards(_currentTier);
+            OnPlayerGameFinished(result);
 
         return result;
     }
@@ -305,7 +311,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         LeagueDayResult result = _runner.CommitPlayerGame(playerGameResult);
 
         if (result != null)
-            _rewardService.GrantPerGameRewards(_currentTier);
+            OnPlayerGameFinished(result);
 
         return result;
     }
@@ -359,6 +365,7 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _settings.PitcherPullThreshold, _interruptHandler);
         _currentTier = season.Tier;
         PostSeason = null;
+        PlayRecordManager.RaiseTo(PlayRecordType.LeagueEntered, (int)season.Tier);
 
         Debug.Log($"[LeagueManager]: {season.Tier} 리그 이어하기 - {season.CurrentDayIndex}/{season.TotalDayCount}경기");
 
@@ -385,7 +392,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!HasRunner())
             return null;
 
-        return _rewardService.Grant(_runner.Season);
+        LeagueRewardResult result = _rewardService.Grant(_runner.Season);
+
+        if (result != null && result.Rank == 1)
+            PlayRecordManager.Add(PlayRecordType.RegularSeasonWon);
+
+        return result;
     }
 
     /// <summary>
@@ -412,7 +424,13 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         bool isChampion = PostSeason.ChampionTeamName == playerTeamName;
 
-        return _rewardService.GrantPostSeason(PostSeason, playerTeamName, GetPostSeasonReward(reachedRound, isChampion));
+        PostSeasonRewardResult result =
+            _rewardService.GrantPostSeason(PostSeason, playerTeamName, GetPostSeasonReward(reachedRound, isChampion));
+
+        if (result != null && result.IsChampion)
+            PlayRecordManager.Add(PlayRecordType.ChampionshipWon);
+
+        return result;
     }
 
     /// <summary>
@@ -441,6 +459,33 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         }
 
         return ConsecutiveGameResult.NoRank;
+    }
+
+    //정규시즌 내 경기 1건을 마쳤을 때 (관전 · 연속 경기 공통). 하루 결과의 0번이 내 경기다
+    private void OnPlayerGameFinished(LeagueDayResult result)
+    {
+        _rewardService.GrantPerGameRewards(_currentTier);
+        RecordPlayerGame(result.Scores[0]);
+    }
+
+    //내 팀이 낀 경기만 누적 기록에 더한다 (포스트시즌에는 AI 끼리의 경기도 있다)
+    private static void RecordPlayerGame(LeagueGameScore score)
+    {
+        if (PlayerDataManager.Instance == null)
+            return;
+
+        string playerTeamName = PlayerDataManager.Instance.PlayerTeamName;
+        bool isPlayerHome = score.Game.HomeTeamName == playerTeamName;
+
+        if (!isPlayerHome && score.Game.AwayTeamName != playerTeamName)
+            return;
+
+        PlayRecordManager.Add(PlayRecordType.GamePlayed);
+
+        int runDifference = score.HomeScore - score.AwayScore;
+
+        if (isPlayerHome ? runDifference > 0 : runDifference < 0)
+            PlayRecordManager.Add(PlayRecordType.GameWon);
     }
 
     //도달 단계별 보상 수량. 우승은 한국시리즈 진출 보상을 대체한다

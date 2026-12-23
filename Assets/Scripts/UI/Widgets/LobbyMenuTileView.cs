@@ -18,6 +18,8 @@ public class LobbyMenuTileView : UiWidgetBehaviour
     private const float DisabledAlpha = 0.45f;
     private const float LabelLeft = 28f;
     private const float LabelBottom = 18f;
+    private const float BadgeSize = 28f;
+    private const float BadgeInset = 22f;
 
     //선형 색 공간에서 흰색 저알파는 어두운 바탕 위로 생각보다 밝게 뜬다. 흰 채움 위 어두운 아이콘은 반대로 묻힌다
     private static readonly Color IconTint = new Color(1f, 1f, 1f, 0.05f);
@@ -30,6 +32,8 @@ public class LobbyMenuTileView : UiWidgetBehaviour
 
     [SerializeField] private Button _button;
     [SerializeField] private CanvasGroup _group;
+    //받을 것이 있음을 알리는 점. AddBadge 를 부른 칸에만 있다
+    [SerializeField] private Image _badge;
 
     /// <summary>
     /// 칸을 만든다. 아이콘 크기를 칸 높이로 정하므로 크기를 함께 받고, 위치는 호출부가 정한다.
@@ -80,6 +84,30 @@ public class LobbyMenuTileView : UiWidgetBehaviour
     {
         _button.interactable = interactable;
         _group.alpha = interactable ? 1f : DisabledAlpha;
+    }
+
+    /// <summary>
+    /// 오른쪽 위에 빨간 알림 점을 단다 (조립할 때 한 번). 처음엔 꺼져 있다
+    /// </summary>
+    public void AddBadge()
+    {
+        _badge = UiBuilder.CreateImage(Root, "Badge", UiPalette.StateOut, UiSprites.Disc);
+
+        RectTransform rect = _badge.rectTransform;
+
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+        rect.anchoredPosition = new Vector2(-BadgeInset, -BadgeInset);
+        rect.sizeDelta = new Vector2(BadgeSize, BadgeSize);
+        _badge.enabled = false;
+    }
+
+    /// <summary>
+    /// 알림 점을 켜고 끈다. 점을 달지 않은 칸이면 아무 일도 하지 않는다
+    /// </summary>
+    public void SetBadgeVisible(bool visible)
+    {
+        if (_badge != null)
+            _badge.enabled = visible;
     }
 
     //칸 높이보다 크게, 왼쪽 밖으로 밀어 너비의 IconVisibleRatio 만 보이게 한다

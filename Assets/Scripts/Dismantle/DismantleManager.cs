@@ -112,6 +112,8 @@ public class DismantleManager : SingletonBehaviour<DismantleManager>
         if (goldenGlovePoint > 0)
             CurrencyManager.Instance.Add(CurrencyType.GoldenGlovePoint, goldenGlovePoint);
 
+        PlayRecordManager.Add(PlayRecordType.CardDismantled);
+
         return new DismantleResult(point, trainCard, goldenGlovePoint);
     }
 

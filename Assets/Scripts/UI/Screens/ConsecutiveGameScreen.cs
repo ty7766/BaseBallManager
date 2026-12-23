@@ -22,6 +22,7 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
     private const float GainTextGap = 10f;
     private const float GainAmountOffset = 22f;
     private const float GainNameOffset = -62f;
+    private const float GainCellHeight = 190f;
     private const float ReturnHeight = 120f;
     private const float ReturnBottom = 32f;
     private const float MoveSeconds = 0.45f;
@@ -59,6 +60,7 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _rankText;
     [SerializeField] private TextMeshProUGUI _streakText;
     [SerializeField] private TextMeshProUGUI _runsText;
+    [SerializeField] private CurrencyInfoTrigger[] _gainCells = new CurrencyInfoTrigger[MaxGainItems];
     [SerializeField] private Image[] _gainIcons = new Image[MaxGainItems];
     [SerializeField] private TextMeshProUGUI[] _gainAmounts = new TextMeshProUGUI[MaxGainItems];
     [SerializeField] private TextMeshProUGUI[] _gainNames = new TextMeshProUGUI[MaxGainItems];
@@ -284,11 +286,14 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
 
         for (int i = 0; i < MaxGainItems; i++)
         {
-            _gainIcons[i] = UiBuilder.CreateImage(items, "GainIcon", Color.white);
+            RectTransform cell = UiBuilder.CreateRect(items, "GainCell");
+            _gainCells[i] = CurrencyInfoTrigger.Attach(cell);
+
+            _gainIcons[i] = UiBuilder.CreateImage(cell, "GainIcon", Color.white);
             _gainIcons[i].preserveAspect = true;
 
-            _gainAmounts[i] = BroadcastPanel.CreateNumber(items, "GainAmount", 44f, UiPalette.Text1, TextAlignmentOptions.MidlineLeft);
-            _gainNames[i] = UiBuilder.CreateText(items, "GainName", 26f, UiPalette.Text2, TextAlignmentOptions.Center);
+            _gainAmounts[i] = BroadcastPanel.CreateNumber(cell, "GainAmount", 44f, UiPalette.Text1, TextAlignmentOptions.MidlineLeft);
+            _gainNames[i] = UiBuilder.CreateText(cell, "GainName", 26f, UiPalette.Text2, TextAlignmentOptions.Center);
         }
 
         return group;
@@ -386,24 +391,24 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
         {
             bool used = i < shown;
 
-            _gainIcons[i].gameObject.SetActive(used);
-            _gainAmounts[i].gameObject.SetActive(used);
-            _gainNames[i].gameObject.SetActive(used);
+            _gainCells[i].gameObject.SetActive(used);
 
             if (!used)
                 continue;
 
+            _gainCells[i].SetType(gains[i].Type);
             _gainIcons[i].sprite = UiSprites.Get(CurrencyIcons.GetPath(gains[i].Type));
             _gainAmounts[i].text = $"x{gains[i].Amount}";
             _gainNames[i].text = CurrencyNames.Get(gains[i].Type);
 
             float columnWidth = PanelWidth / shown;
             float amountWidth = _gainAmounts[i].GetPreferredValues(_gainAmounts[i].text).x;
-            float itemLeft = columnWidth * (i + 0.5f) - (GainIconSize + GainTextGap + amountWidth) * 0.5f;
+            float itemLeft = columnWidth * 0.5f - (GainIconSize + GainTextGap + amountWidth) * 0.5f;
 
+            UiBuilder.PlaceMiddle((RectTransform)_gainCells[i].transform, columnWidth * i, 0f, columnWidth, GainCellHeight);
             UiBuilder.PlaceMiddle(_gainIcons[i].rectTransform, itemLeft, GainAmountOffset, GainIconSize, GainIconSize);
             UiBuilder.PlaceMiddle(_gainAmounts[i].rectTransform, itemLeft + GainIconSize + GainTextGap, GainAmountOffset, amountWidth, 60f);
-            UiBuilder.PlaceMiddle(_gainNames[i].rectTransform, columnWidth * i, GainNameOffset, columnWidth, 36f);
+            UiBuilder.PlaceMiddle(_gainNames[i].rectTransform, 0f, GainNameOffset, columnWidth, 36f);
         }
     }
 

@@ -36,6 +36,7 @@ ICONS = {
     "draw": "shield-equal",
     "streak": "flame",
     "rank": "podium",
+    "achievement": "medal",
 }
 
 

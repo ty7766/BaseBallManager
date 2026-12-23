@@ -81,6 +81,18 @@ public class PlayerSaveData
     public int MaxCapacity;
 
     /// <summary>
+    /// 누적 기록. 아래 2개 배열은 인덱스가 서로 대응한다. 기록이 생기기 전 세이브는 비어 있다
+    /// </summary>
+    public int[] PlayRecordTypes;        //(int)PlayRecordType
+    public int[] PlayRecordValues;
+
+    /// <summary>
+    /// 업적 수령 기록. 표의 줄 순서가 바뀌어도 되도록 id 로 적는다. 아래 2개 배열은 인덱스가 서로 대응한다
+    /// </summary>
+    public string[] AchievementIds;
+    public int[] AchievementClaimedSteps;
+
+    /// <summary>
     /// 천장 카운터는 세션을 넘어가도 유지
     /// </summary>
     public int NormalPityCount;

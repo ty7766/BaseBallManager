@@ -54,6 +54,8 @@ public class PlayerSaveService
         };
 
         WriteCurrencies(saveData);
+        WritePlayRecords(saveData);
+        WriteAchievements(saveData);
 
         int cardIndex = 0;
 
@@ -102,6 +104,9 @@ public class PlayerSaveService
         GachaManager.Instance.RestorePityCounts(saveData.NormalPityCount, saveData.SignaturePityCount);
         GachaManager.Instance.RestoreHistory(ToHistoryEntries(saveData.GachaHistory));
 
+        PlayRecordManager.Instance.Restore(saveData.PlayRecordTypes, saveData.PlayRecordValues);
+        AchievementManager.Instance.Restore(saveData.AchievementIds, saveData.AchievementClaimedSteps);
+
         RestoreLineUp(saveData.LineUp);
 
         return true;
@@ -149,7 +154,31 @@ public class PlayerSaveService
             return false;
         }
 
-        return ValidateCurrencies(saveData) && ValidateCards(saveData);
+        return ValidateCurrencies(saveData)
+               && ValidateCounts("누적 기록", saveData.PlayRecordTypes?.Length ?? 0, saveData.PlayRecordValues)
+               && ValidateCounts("업적 수령 기록", saveData.AchievementIds?.Length ?? 0, saveData.AchievementClaimedSteps)
+               && ValidateCards(saveData);
+    }
+
+    //이름표 배열과 짝인 횟수 배열 - 길이 대응과 음수. 기록이 생기기 전 세이브는 둘 다 비어 있다
+    private static bool ValidateCounts(string label, int labelCount, int[] counts)
+    {
+        if (labelCount != (counts?.Length ?? 0))
+        {
+            Debug.LogError($"[PlayerSaveService]: 세이브의 {label} 배열 길이가 어긋납니다");
+            return false;
+        }
+
+        for (int i = 0; i < labelCount; i++)
+        {
+            if (counts[i] >= 0)
+                continue;
+
+            Debug.LogError($"[PlayerSaveService]: 세이브의 {label}에 음수가 있습니다 ({i}번째 {counts[i]})");
+            return false;
+        }
+
+        return true;
     }
 
     //재화 - 두 배열의 길이 대응과 음수 보유량
@@ -214,9 +243,10 @@ public class PlayerSaveService
     {
         if (PlayerDataManager.Instance == null || InventoryManager.Instance == null
             || CurrencyManager.Instance == null || GachaManager.Instance == null
-            || LineUpManager.Instance == null)
+            || LineUpManager.Instance == null || PlayRecordManager.Instance == null
+            || AchievementManager.Instance == null)
         {
-            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp)");
+            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp / PlayRecord / Achievement)");
             return false;
         }
 
@@ -239,6 +269,37 @@ public class PlayerSaveService
             saveData.CurrencyAmounts[index] = pair.Value;
             index++;
         }
+    }
+
+    //누적 기록을 나란한 배열 2개로 펴서 담는다. 아직 0 인 기록은 뺀다
+    private static void WritePlayRecords(PlayerSaveData saveData)
+    {
+        IReadOnlyList<int> values = PlayRecordManager.Instance.Values;
+        List<int> recordTypes = new List<int>(values.Count);
+        List<int> recordValues = new List<int>(values.Count);
+
+        for (int type = 0; type < values.Count; type++)
+        {
+            if (values[type] == 0)
+                continue;
+
+            recordTypes.Add(type);
+            recordValues.Add(values[type]);
+        }
+
+        saveData.PlayRecordTypes = recordTypes.ToArray();
+        saveData.PlayRecordValues = recordValues.ToArray();
+    }
+
+    //업적 수령 기록을 나란한 배열 2개로 펴서 담는다
+    private static void WriteAchievements(PlayerSaveData saveData)
+    {
+        Dictionary<string, int> claims = AchievementManager.Instance.GetClaimRecords();
+
+        saveData.AchievementIds = new string[claims.Count];
+        saveData.AchievementClaimedSteps = new int[claims.Count];
+        claims.Keys.CopyTo(saveData.AchievementIds, 0);
+        claims.Values.CopyTo(saveData.AchievementClaimedSteps, 0);
     }
 
     //나란한 배열 2개 -> 재화

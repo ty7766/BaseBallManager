@@ -104,6 +104,7 @@ public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManage
         }
 
         InventoryManager.Instance.SetLocked(instanceId, true);
+        PlayRecordManager.Add(PlayRecordType.GoldenGloveCrafted);
 
         CardMasterData masterData = CardDataManager.Instance.GetCardMasterData(cardId);
 

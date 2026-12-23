@@ -178,6 +178,8 @@ public class CombineManager : SingletonBehaviour<CombineManager>
             return null;
         }
 
+        PlayRecordManager.Add(PlayRecordType.CardCombined);
+
         return new CombineResult(resultInstanceId, resultCardId, cardType, baseGrade, resultGrade);
     }
 

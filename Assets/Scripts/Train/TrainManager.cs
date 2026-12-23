@@ -80,6 +80,8 @@ public class TrainManager : SingletonBehaviour<TrainManager>
             return false;
         }
 
+        PlayRecordManager.Add(PlayRecordType.CardTrained);
+
         return true;
     }
 

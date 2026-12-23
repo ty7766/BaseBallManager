@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 화면 상단 재화 표시 줄. 로비와 수급·육성 화면이 공유한다.
-/// 화면마다 보여 줄 재화를 고른다 (로비는 뽑기권을 빼고, 뽑기 화면은 모두)
+/// 화면마다 보여 줄 재화를 고른다 (로비는 뽑기권을 빼고, 뽑기 화면은 모두). 재화를 누르면 설명 창이 뜬다
 /// </summary>
 public class CurrencyBarView : UiWidgetBehaviour
 {
@@ -85,6 +85,7 @@ public class CurrencyBarView : UiWidgetBehaviour
         {
             RectTransform cell = UiBuilder.CreateRect(Root, "Cell");
             UiBuilder.Place(cell, i * cellWidth, 0f, cellWidth, BarHeight);
+            CurrencyInfoTrigger.Attach(cell, _shownTypes[i]);
 
             Image icon = UiBuilder.CreateImage(cell, "Icon", Color.white, GetIconPath(_shownTypes[i]));
             UiBuilder.Place(icon.rectTransform, 8f, 22f, 44f, 44f);

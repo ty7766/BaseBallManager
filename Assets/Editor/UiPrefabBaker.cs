@@ -95,6 +95,7 @@ public static class UiPrefabBaker
         Register<CombineScreen>(bakers);
         Register<DismantleScreen>(bakers);
         Register<GoldenGloveCraftScreen>(bakers);
+        Register<AchievementScreen>(bakers);
         Register<CardPickerScreen>(bakers);
         Register<CardDetailScreen>(bakers);
 

@@ -11,8 +11,9 @@ using UnityEngine.UI;
 /// </summary>
 public class LobbyScreen : UiScreenBehaviour
 {
-    private const int MenuCount = 10;
+    private const int MenuCount = 11;
     private const int LeagueIndex = 0;
+    private const int AchievementIndex = 10;
     //칸 배치: 좌우 여백 · 칸 사이 · 바닥 여백
     private const float SideMargin = 32f;
     private const float Gap = 16f;
@@ -42,13 +43,15 @@ public class LobbyScreen : UiScreenBehaviour
         new MenuSlot("카드 조합", "combine", 2, 0, 3),
         new MenuSlot("카드 분해", "dismantle", 2, 1, 3),
         new MenuSlot("골든글러브 제작", "goldenglove", 2, 2, 3),
-        new MenuSlot("빠른 시작", "quickstart", 1, 0, 1)
+        new MenuSlot("빠른 시작", "quickstart", 1, 1, 2),
+        new MenuSlot("업적", "achievement", 1, 0, 2)
     };
 
     [SerializeField] private TextMeshProUGUI _lineupText;
     [SerializeField] private CurrencyBarView _currencyBar;
     [SerializeField] private TeamEmblemTokenView _emblemToken;
     [SerializeField] private LobbyMenuTileView _leagueTile;
+    [SerializeField] private LobbyMenuTileView _achievementTile;
     [SerializeField] private List<Button> _menuButtons = new List<Button>(MenuCount);
 
     private Action[] _menuActions;
@@ -62,7 +65,7 @@ public class LobbyScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 라인업 상태 · 재화 · 입체 엠블럼을 다시 읽는다
+    /// 라인업 상태 · 재화 · 업적 알림 점 · 입체 엠블럼을 다시 읽는다
     /// </summary>
     public void Refresh()
     {
@@ -74,6 +77,7 @@ public class LobbyScreen : UiScreenBehaviour
         _lineupText.text = lineupReady ? "라인업 준비 완료" : "라인업에 빈 자리가 있습니다 (리그 입장 불가)";
         _lineupText.color = lineupReady ? UiPalette.StatePitching : UiPalette.StateOut;
         _leagueTile.SetInteractable(lineupReady);
+        _achievementTile.SetBadgeVisible(AchievementManager.Instance != null && AchievementManager.Instance.HasClaimable());
 
         _currencyBar.Refresh();
     }
@@ -108,7 +112,12 @@ public class LobbyScreen : UiScreenBehaviour
 
             if (i == LeagueIndex)
                 _leagueTile = tile;
+
+            if (i == AchievementIndex)
+                _achievementTile = tile;
         }
+
+        _achievementTile.AddBadge();
     }
 
     protected override void OnShown()

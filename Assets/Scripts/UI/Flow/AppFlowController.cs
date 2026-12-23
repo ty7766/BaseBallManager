@@ -13,9 +13,12 @@ public class AppFlowController : MonoBehaviour
     private GamePlaybackDriver _driver;
     private ConsecutiveGameDriver _consecutiveDriver;
     private LiveGameController _interruptController;
+    private RectTransform _canvasRoot;
     private ToastView _toast;
     private UiEffectLayer _effectLayer;
     private AppBackdrop _backdrop;
+    //재화 설명 창. 어느 화면에서 눌러도 이것 하나를 띄운다. 처음 누를 때 만든다
+    private CurrencyInfoPopupView _currencyInfoPopup;
 
     private TitleScreen _titleScreen;
     private TeamSelectScreen _teamSelectScreen;
@@ -36,6 +39,7 @@ public class AppFlowController : MonoBehaviour
     private CombineScreen _combineScreen;
     private DismantleScreen _dismantleScreen;
     private GoldenGloveCraftScreen _goldenGloveCraftScreen;
+    private AchievementScreen _achievementScreen;
     private CardPickerScreen _cardPickerScreen;
     private CardDetailScreen _cardDetailScreen;
 
@@ -67,6 +71,7 @@ public class AppFlowController : MonoBehaviour
         _driver.Finished -= OnPlaybackFinished;
         _consecutiveDriver.Progressed -= OnConsecutiveProgressed;
         _consecutiveDriver.Finished -= OnConsecutiveFinished;
+        CurrencyInfoTrigger.Requested -= ShowCurrencyInfo;
     }
 
     /// <summary>
@@ -84,6 +89,7 @@ public class AppFlowController : MonoBehaviour
         _driver = driver;
         _consecutiveDriver = consecutiveDriver;
         _interruptController = interruptController;
+        _canvasRoot = canvasRoot;
         _router = new UiRouter(canvasRoot);
 
         _backdrop = new AppBackdrop(canvasRoot);
@@ -100,6 +106,7 @@ public class AppFlowController : MonoBehaviour
         _driver.Finished += OnPlaybackFinished;
         _consecutiveDriver.Progressed += OnConsecutiveProgressed;
         _consecutiveDriver.Finished += OnConsecutiveFinished;
+        CurrencyInfoTrigger.Requested += ShowCurrencyInfo;
 
         ShowTitle();
     }
@@ -110,9 +117,15 @@ public class AppFlowController : MonoBehaviour
         return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
     }
 
-    //덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
+    //재화 설명 창 → 덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
     private void GoBack()
     {
+        if (_currencyInfoPopup != null && _currencyInfoPopup.IsOpen)
+        {
+            _currencyInfoPopup.Close();
+            return;
+        }
+
         if (_cardDetailScreen.gameObject.activeSelf)
         {
             CloseCardDetail();
@@ -177,6 +190,7 @@ public class AppFlowController : MonoBehaviour
         _combineScreen = _router.Create<CombineScreen>("CombineScreen");
         _dismantleScreen = _router.Create<DismantleScreen>("DismantleScreen");
         _goldenGloveCraftScreen = _router.Create<GoldenGloveCraftScreen>("GoldenGloveCraftScreen");
+        _achievementScreen = _router.Create<AchievementScreen>("AchievementScreen");
         _pauseScreen = _router.Create<PauseSubstitutionScreen>("PauseSubstitutionScreen");
         _cardPickerScreen = _router.Create<CardPickerScreen>("CardPickerScreen");
         _cardDetailScreen = _router.Create<CardDetailScreen>("CardDetailScreen");
@@ -196,7 +210,8 @@ public class AppFlowController : MonoBehaviour
             () => ShowScreen(_combineScreen),
             () => ShowScreen(_dismantleScreen),
             () => ShowScreen(_goldenGloveCraftScreen),
-            QuickStart
+            QuickStart,
+            () => ShowScreen(_achievementScreen)
         });
 
         _leagueScreen.Initialize(OnStartGameRequested, OnConsecutiveGamesRequested, OnToggleSubstitutionMode,
@@ -216,6 +231,7 @@ public class AppFlowController : MonoBehaviour
         _combineScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _dismantleScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _goldenGloveCraftScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
+        _achievementScreen.Initialize(ShowLobby);
 
         _cardPickerScreen.Initialize(CloseCardPicker);
         _cardDetailScreen.Initialize(CloseCardDetail, ShowToast);
@@ -327,6 +343,15 @@ public class AppFlowController : MonoBehaviour
     private void ShowScreen(UiScreenBehaviour screen)
     {
         _router.Show(screen);
+    }
+
+    //누른 재화의 설명 창을 지금 화면 위에 띄운다
+    private void ShowCurrencyInfo(CurrencyType type)
+    {
+        if (_currencyInfoPopup == null)
+            _currencyInfoPopup = CurrencyInfoPopupView.Create(_canvasRoot);
+
+        _currencyInfoPopup.Show(type);
     }
 
     //뽑기와 라인업을 한 번에 처리해 바로 리그에 들어갈 수 있게 한다
