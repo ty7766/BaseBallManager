@@ -13,6 +13,8 @@ public class BaseDiamondView : UiWidgetBehaviour
     [SerializeField] private Image _third;
     [SerializeField] private Image _runnerDot;
 
+    private UiTween _stealTween;
+
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
     /// </summary>
@@ -39,7 +41,7 @@ public class BaseDiamondView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 도루 연출. 주자 점이 출발 베이스에서 도착 베이스로 움직인다
+    /// 도루 연출. 주자 점이 출발 베이스에서 도착 베이스로 움직인다. 앞 도루가 아직 움직이는 중이면 끊고 새로 시작한다
     /// </summary>
     public void PlaySteal(int fromBase, bool isSuccess)
     {
@@ -56,11 +58,22 @@ public class BaseDiamondView : UiWidgetBehaviour
         _runnerDot.color = isSuccess ? UiPalette.StatePitching : UiPalette.StateOut;
         _runnerDot.rectTransform.anchoredPosition = start;
 
-        UiAnimator.Play(0.45f,
+        UiAnimator.Cancel(_stealTween);
+        _stealTween = UiAnimator.Play(0.45f,
             t => _runnerDot.rectTransform.anchoredPosition =
                 new Vector2(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t),
             () => OnStealAnimationEnded(destination, isSuccess),
             UiEase.OutCubic);
+    }
+
+    /// <summary>
+    /// 움직이던 도루를 끊는다. 도착할 때 터지는 빛이 다른 화면 위에 나타나지 않게 한다
+    /// </summary>
+    public void StopSteal()
+    {
+        UiAnimator.Cancel(_stealTween);
+        _stealTween = null;
+        _runnerDot.gameObject.SetActive(false);
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다

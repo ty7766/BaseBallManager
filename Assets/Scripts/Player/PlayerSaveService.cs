@@ -40,6 +40,7 @@ public class PlayerSaveService
             HighestUnlockedTier = (int)PlayerDataManager.Instance.HighestUnlockedTier,
             TutorialCompleted = PlayerDataManager.Instance.TutorialCompleted,
             SubstitutionMode = (int)PlayerDataManager.Instance.CurrentSubstitutionMode,
+            PlaybackSpeed = PlayerDataManager.Instance.PlaybackSpeed,
 
             NextInstanceId = InventoryManager.Instance.NextInstanceId,
             MaxCapacity = InventoryManager.Instance.MaxCapacity,
@@ -90,7 +91,7 @@ public class PlayerSaveService
 
         if (!PlayerDataManager.Instance.Restore(saveData.PlayerTeamName,
                 (LeagueTier)saveData.HighestUnlockedTier, saveData.TutorialCompleted,
-                (SubstitutionMode)saveData.SubstitutionMode)
+                (SubstitutionMode)saveData.SubstitutionMode, saveData.PlaybackSpeed)
             || !RestoreCurrencies(saveData)
             || !InventoryManager.Instance.Restore(cards, saveData.NextInstanceId, saveData.MaxCapacity))
         {

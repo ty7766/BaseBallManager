@@ -20,6 +20,11 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     public bool IsSeasonRunning => _runner != null && !_runner.Season.IsFinished;
     public PostSeasonRunner PostSeason { get; private set; }
 
+    /// <summary>
+    /// 1배속에서 타석 하나를 보여 주는 시간(초)
+    /// </summary>
+    public float SecondsPerAtBat => _settings.SecondsPerAtBat;
+
     [Header("게임 설정 연결")]
     [SerializeField, Tooltip("게임 설정 > 리그 보상 · 운영")]
     private LeagueSettings _settings;
@@ -56,6 +61,28 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         _tierTable = _tierSettings.Table;
         _rewardService = new LeagueRewardService(_tierTable, _settings.UnlockRankThreshold,
             _settings.ChampionGoldenGloveEnhanceCard, _settings.EnhanceCardStar3Percent, _settings.EnhanceCardStar4Percent);
+    }
+
+    /// <summary>
+    /// 배속 버튼을 눌렀을 때 다음 배속. 가장 빠른 단계 다음은 1배속이다
+    /// </summary>
+    public int GetNextPlaybackSpeed(int currentSpeed)
+    {
+        if (currentSpeed < _settings.FastSpeed)
+            return _settings.FastSpeed;
+
+        return currentSpeed < _settings.FastestSpeed ? _settings.FastestSpeed : PlayerDataManager.NormalPlaybackSpeed;
+    }
+
+    /// <summary>
+    /// 배속이 몇 번째 단계인지 (1배속 = 1, 빠른 배속 = 2, 가장 빠른 배속 = 3). 배속 버튼의 옆세모 수다
+    /// </summary>
+    public int GetPlaybackSpeedStep(int speed)
+    {
+        if (speed < _settings.FastSpeed)
+            return 1;
+
+        return speed < _settings.FastestSpeed ? 2 : 3;
     }
 
     /// <summary>

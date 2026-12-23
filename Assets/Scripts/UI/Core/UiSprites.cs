@@ -53,6 +53,8 @@ public static class UiSprites
     public const string CardFrame = "Card/card_frame";
     public const string Spinner = "Common/spinner_00";
     public const string ScrollHandle = "Common/scroll_handle";
+    //배속 단계 아이콘 경로 앞부분 (뒤에 옆세모 수 1 ~ 3)
+    public const string IconSpeedPrefix = "Common/icon_speed_";
     //팀 로고 · 엠블럼 그림 경로 앞부분 (뒤에 팀 이름). 둘 다 공개 저장소에 없는 로컬 파일이다
     public const string TeamLogoPrefix = "Team/logo_";
     public const string TeamEmblemPrefix = "Emblems/emblem_";

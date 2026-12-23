@@ -39,18 +39,36 @@ public class GamePlaybackDriver : MonoBehaviour
     /// </summary>
     public bool IsPauseRequested { get; private set; }
 
-    [SerializeField, Tooltip("타석 하나를 보여주고 다음으로 넘어가기까지의 시간(초)")]
-    private float _secondsPerAtBat = 1.2f;
+    /// <summary>
+    /// 지금 배속. 경기가 끝나도 유지된다
+    /// </summary>
+    public int SpeedMultiplier { get; private set; } = 1;
 
+    //1배속에서 타석 하나를 보여 주는 시간(초)
+    private float _secondsPerAtBat = 1.2f;
     private Coroutine _loop;
-    private WaitForSeconds _atBatDelay;
 
     /// <summary>
-    /// 타석 간격을 바꾼다. 다음 Play부터 적용된다
+    /// 1배속 타석 간격을 바꾼다. 타석을 기다리는 중이어도 바로 적용된다
     /// </summary>
     public void SetSecondsPerAtBat(float seconds)
     {
         _secondsPerAtBat = Mathf.Max(0f, seconds);
+    }
+
+    /// <summary>
+    /// 배속을 바꾼다. 타석을 기다리는 중이어도 바로 적용된다
+    /// </summary>
+    public bool SetSpeedMultiplier(int multiplier)
+    {
+        if (multiplier < 1)
+        {
+            Debug.LogWarning($"[GamePlaybackDriver]: 배속은 1 이상이어야 합니다 ({multiplier})");
+            return false;
+        }
+
+        SpeedMultiplier = multiplier;
+        return true;
     }
 
     /// <summary>
@@ -79,7 +97,6 @@ public class GamePlaybackDriver : MonoBehaviour
         Session = session;
         IsPaused = false;
         IsPauseRequested = false;
-        _atBatDelay = new WaitForSeconds(Mathf.Max(0f, _secondsPerAtBat));
         _loop = StartCoroutine(PlayLoop());
 
         return true;
@@ -110,6 +127,24 @@ public class GamePlaybackDriver : MonoBehaviour
     }
 
     /// <summary>
+    /// 남은 타석을 화면에 흘리지 않고 끝까지 진행한 뒤 바로 경기 종료를 알린다. 예약한 일시정지는 버린다
+    /// </summary>
+    public bool SkipToEnd()
+    {
+        if (!IsPlaying || IsPaused)
+            return false;
+
+        StopCoroutine(_loop);
+
+        while (Session.StepAtBat())
+        {
+        }
+
+        EndPlayback();
+        return true;
+    }
+
+    /// <summary>
     /// 관전만 중단한다. 경기 상태는 그대로 남아 이어서 재생할 수 있다
     /// </summary>
     public void Stop()
@@ -122,7 +157,8 @@ public class GamePlaybackDriver : MonoBehaviour
         IsPauseRequested = false;
     }
 
-    //타석을 하나씩 전진시키며 로그를 흘린다
+    //타석을 하나씩 전진시키며 로그를 흘린다. 도중에 바뀐 배속이 바로 먹도록 보여 준 시간을 직접 잰다.
+    //간격이 0이어도 타석마다 한 프레임은 쉰다 (경기가 Play 안에서 끝나 버리지 않게)
     private IEnumerator PlayLoop()
     {
         while (!Session.IsGameOver)
@@ -138,11 +174,24 @@ public class GamePlaybackDriver : MonoBehaviour
 
             PublishLastStep();
 
-            yield return _atBatDelay;
+            float shownSeconds = 0f;
+
+            do
+            {
+                yield return null;
+                shownSeconds += Time.deltaTime * SpeedMultiplier;
+            }
+            while (shownSeconds < _secondsPerAtBat);
 
             ApplyPauseRequest();
         }
 
+        EndPlayback();
+    }
+
+    //관전 상태를 비우고 경기 종료를 알린다
+    private void EndPlayback()
+    {
         _loop = null;
         IsPaused = false;
         IsPauseRequested = false;

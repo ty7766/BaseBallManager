@@ -45,6 +45,8 @@ public class ScoreboardView : UiWidgetBehaviour
     private int _lastHomeScore = -1;
     private int _lastInning = -1;
     private bool _lastIsTopInning;
+    private UiTween _awayFlashTween;
+    private UiTween _homeFlashTween;
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
@@ -87,12 +89,9 @@ public class ScoreboardView : UiWidgetBehaviour
         if (state == null)
             return;
 
-        RefreshScore(_awayScoreText, state.AwayScore, ref _lastAwayScore);
-        RefreshScore(_homeScoreText, state.HomeScore, ref _lastHomeScore);
+        RefreshScore(_awayScoreText, state.AwayScore, state.HomeScore, ref _lastAwayScore, ref _awayFlashTween);
+        RefreshScore(_homeScoreText, state.HomeScore, state.AwayScore, ref _lastHomeScore, ref _homeFlashTween);
         RefreshInning(state);
-
-        _awayScoreText.color = state.AwayScore >= state.HomeScore ? UiPalette.Text1 : UiPalette.Text3;
-        _homeScoreText.color = state.HomeScore >= state.AwayScore ? UiPalette.Text1 : UiPalette.Text3;
 
         _awayAttackTag.gameObject.SetActive(state.IsTopInning);
         _homeAttackTag.gameObject.SetActive(!state.IsTopInning);
@@ -203,18 +202,28 @@ public class ScoreboardView : UiWidgetBehaviour
         _homeMyTeamTag = myTeam;
         _homeNameText = teamName;
     }
-    
-    //점수가 바뀐 쪽만 글자를 새로 쓴다
-    private static void RefreshScore(TextMeshProUGUI scoreText, int score, ref int lastScore)
-    {
-        if (score == lastScore)
-            return;
 
-        if (lastScore >= 0 && score > lastScore)
-            PlayScoreEffect(scoreText);
+    //이기고 있으면 밝은 글자, 지고 있으면 흐린 글자. 점수가 바뀐 쪽만 글자를 새로 쓴다.
+    //번쩍임은 시작할 때의 색으로 돌아오므로 앞 번쩍임을 끊고 새 색을 칠한 뒤에 시작한다
+    private static void RefreshScore(TextMeshProUGUI scoreText, int score, int opponentScore,
+        ref int lastScore, ref UiTween flashTween)
+    {
+        bool isChanged = score != lastScore;
+        bool isScored = lastScore >= 0 && score > lastScore;
+
+        if (isChanged)
+            UiAnimator.Cancel(flashTween);
+
+        scoreText.color = score >= opponentScore ? UiPalette.Text1 : UiPalette.Text3;
+
+        if (!isChanged)
+            return;
 
         lastScore = score;
         scoreText.text = score.ToString();
+
+        if (isScored)
+            flashTween = PlayScoreEffect(scoreText);
     }
 
     //초, 말이 바뀔 때만 이닝 칩 글자를 새로 쓴다
@@ -228,11 +237,12 @@ public class ScoreboardView : UiWidgetBehaviour
         _inningText.text = PlayLogTextProvider.GetInningChipText(state.Inning, state.IsTopInning);
     }
 
-    //점수가 오른 쪽만 튀어오르고 금색으로 번쩍이며 빛이 터진다
-    private static void PlayScoreEffect(TextMeshProUGUI scoreText)
+    //점수가 오른 쪽만 튀어오르고 금색으로 번쩍이며 빛이 터진다. 돌려주는 값은 번쩍임
+    private static UiTween PlayScoreEffect(TextMeshProUGUI scoreText)
     {
         UiEffects.Pop(scoreText.transform, 0.84f, 0.26f);
-        UiEffects.Flash(scoreText, UiPalette.AccentGold, 0.4f);
         UiEffects.Burst(scoreText.rectTransform, UiEffectKind.Score);
+
+        return UiEffects.Flash(scoreText, UiPalette.AccentGold, 0.4f);
     }
 }

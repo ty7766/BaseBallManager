@@ -16,9 +16,6 @@ public class GameUiBootstrap : MonoBehaviour
     [SerializeField, Tooltip("씬에 미리 깔아 둔 UI 캔버스. 비워 두면 실행할 때 만든다")]
     private Canvas _sceneCanvas;
 
-    [SerializeField, Tooltip("타석 하나를 보여주고 다음으로 넘어가기까지의 시간(초)")]
-    private float _secondsPerAtBat = 1.2f;
-
     //캔버스 · 입력 · 진행 드라이버를 만들고 흐름 제어기에 넘긴다
     private void Start()
     {
@@ -27,9 +24,6 @@ public class GameUiBootstrap : MonoBehaviour
         EnsureEventSystem();
 
         GamePlaybackDriver driver = gameObject.AddComponent<GamePlaybackDriver>();
-
-        driver.SetSecondsPerAtBat(_secondsPerAtBat);
-
         LiveGameController interruptController = gameObject.AddComponent<LiveGameController>();
         AppFlowController flow = gameObject.AddComponent<AppFlowController>();
 

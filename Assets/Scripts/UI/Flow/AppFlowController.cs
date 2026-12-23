@@ -193,7 +193,7 @@ public class AppFlowController : MonoBehaviour
         _leagueScreen.Initialize(OnStartGameRequested, OnToggleSubstitutionMode,
             OnClaimSeasonRewards, ShowLobby, () => ShowScreen(_postSeasonScreen));
         _preGameScreen.Initialize(OnPreGameStart);
-        _liveGameScreen.Initialize(OnPauseRequested);
+        _liveGameScreen.Initialize(OnPauseRequested, OnSpeedRequested, OnSkipRequested);
         _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
         _postGameScreen.Initialize(ShowLeague);
         _postSeasonScreen.Initialize(ShowLobby, ShowToast);
@@ -477,6 +477,9 @@ public class AppFlowController : MonoBehaviour
             _session.Context.IsPlayerHome);
         _liveGameScreen.SetPauseState(IsManualMode(), false);
 
+        _driver.SetSecondsPerAtBat(LeagueManager.Instance.SecondsPerAtBat);
+        ApplyPlaybackSpeed();
+
         _router.Show(_liveGameScreen);
 
         _driver.Play(_session);
@@ -502,9 +505,39 @@ public class AppFlowController : MonoBehaviour
             _liveGameScreen.SetPauseState(IsManualMode(), true);
     }
 
+    //배속 버튼. 다음 단계로 넘기고 지금 보여 주는 타석부터 적용한다
+    private void OnSpeedRequested()
+    {
+        if (PlayerDataManager.Instance == null || LeagueManager.Instance == null)
+            return;
+
+        int next = LeagueManager.Instance.GetNextPlaybackSpeed(PlayerDataManager.Instance.PlaybackSpeed);
+
+        PlayerDataManager.Instance.SetPlaybackSpeed(next);
+        ApplyPlaybackSpeed();
+    }
+
+    //건너뛰기 버튼. 남은 타석을 한 번에 돌리면 OnPlaybackFinished 가 바로 온다
+    private void OnSkipRequested()
+    {
+        _driver.SkipToEnd();
+    }
+
+    //고른 배속을 진행 드라이버와 버튼 아이콘에 맞춘다
+    private void ApplyPlaybackSpeed()
+    {
+        int speed = PlayerDataManager.Instance == null
+            ? PlayerDataManager.NormalPlaybackSpeed
+            : PlayerDataManager.Instance.PlaybackSpeed;
+
+        _driver.SetSpeedMultiplier(speed);
+        _liveGameScreen.SetPlaybackSpeedStep(LeagueManager.Instance.GetPlaybackSpeedStep(speed));
+    }
+
     //멈췄을 때 교체 화면을 덮어 띄운다
     private void OnPlaybackPaused()
     {
+        _liveGameScreen.StopRunningEffects();
         _pauseScreen.Open(_session, _interruptController, _session.Context.IsPlayerHome);
         _router.ShowOverlay(_pauseScreen);
     }
