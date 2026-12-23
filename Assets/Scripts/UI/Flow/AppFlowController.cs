@@ -11,6 +11,7 @@ public class AppFlowController : MonoBehaviour
 {
     private UiRouter _router;
     private GamePlaybackDriver _driver;
+    private ConsecutiveGameDriver _consecutiveDriver;
     private LiveGameController _interruptController;
     private ToastView _toast;
     private UiEffectLayer _effectLayer;
@@ -25,6 +26,7 @@ public class AppFlowController : MonoBehaviour
     private LiveGameScreen _liveGameScreen;
     private PauseSubstitutionScreen _pauseScreen;
     private PostGameScreen _postGameScreen;
+    private ConsecutiveGameScreen _consecutiveGameScreen;
     private PostSeasonScreen _postSeasonScreen;
     private InventoryScreen _inventoryScreen;
     private GachaScreen _gachaScreen;
@@ -63,20 +65,24 @@ public class AppFlowController : MonoBehaviour
         _driver.StealLogAdded -= OnStealLogAdded;
         _driver.Paused -= OnPlaybackPaused;
         _driver.Finished -= OnPlaybackFinished;
+        _consecutiveDriver.Progressed -= OnConsecutiveProgressed;
+        _consecutiveDriver.Finished -= OnConsecutiveFinished;
     }
 
     /// <summary>
     /// 캔버스와 진행 드라이버를 받아 모든 화면을 조립하고 타이틀을 띄운다
     /// </summary>
-    public void Initialize(RectTransform canvasRoot, GamePlaybackDriver driver, LiveGameController interruptController)
+    public void Initialize(RectTransform canvasRoot, GamePlaybackDriver driver, ConsecutiveGameDriver consecutiveDriver,
+        LiveGameController interruptController)
     {
-        if (canvasRoot == null || driver == null || interruptController == null)
+        if (canvasRoot == null || driver == null || consecutiveDriver == null || interruptController == null)
         {
             Debug.LogError("[AppFlowController]: 초기화 인자가 비어 있습니다");
             return;
         }
 
         _driver = driver;
+        _consecutiveDriver = consecutiveDriver;
         _interruptController = interruptController;
         _router = new UiRouter(canvasRoot);
 
@@ -92,6 +98,8 @@ public class AppFlowController : MonoBehaviour
         _driver.StealLogAdded += OnStealLogAdded;
         _driver.Paused += OnPlaybackPaused;
         _driver.Finished += OnPlaybackFinished;
+        _consecutiveDriver.Progressed += OnConsecutiveProgressed;
+        _consecutiveDriver.Finished += OnConsecutiveFinished;
 
         ShowTitle();
     }
@@ -159,6 +167,7 @@ public class AppFlowController : MonoBehaviour
         _preGameScreen = _router.Create<PreGameScreen>("PreGameScreen");
         _liveGameScreen = _router.Create<LiveGameScreen>("LiveGameScreen");
         _postGameScreen = _router.Create<PostGameScreen>("PostGameScreen");
+        _consecutiveGameScreen = _router.Create<ConsecutiveGameScreen>("ConsecutiveGameScreen");
         _postSeasonScreen = _router.Create<PostSeasonScreen>("PostSeasonScreen");
         _inventoryScreen = _router.Create<InventoryScreen>("InventoryScreen");
         _gachaScreen = _router.Create<GachaScreen>("GachaScreen");
@@ -190,12 +199,13 @@ public class AppFlowController : MonoBehaviour
             QuickStart
         });
 
-        _leagueScreen.Initialize(OnStartGameRequested, OnToggleSubstitutionMode,
+        _leagueScreen.Initialize(OnStartGameRequested, OnConsecutiveGamesRequested, OnToggleSubstitutionMode,
             OnClaimSeasonRewards, ShowLobby, () => ShowScreen(_postSeasonScreen));
         _preGameScreen.Initialize(OnPreGameStart);
         _liveGameScreen.Initialize(OnPauseRequested, OnSpeedRequested, OnSkipRequested);
         _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
         _postGameScreen.Initialize(ShowLeague);
+        _consecutiveGameScreen.Initialize(ShowLeague);
         _postSeasonScreen.Initialize(ShowLobby, ShowToast);
 
         _inventoryScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
@@ -410,6 +420,44 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_preGameScreen);
     }
 
+    //고른 수만큼 이어서 치른다. 남아 있던 교체 예약이 첫 경기에 끼어들지 않게 비운다
+    private void OnConsecutiveGamesRequested(int gameCount)
+    {
+        if (LeagueManager.Instance == null)
+            return;
+
+        _interruptController.ClearReservations();
+
+        if (!_consecutiveDriver.Play(gameCount))
+        {
+            ShowToast("연속 경기를 시작하지 못했습니다", false);
+            return;
+        }
+
+        _consecutiveGameScreen.BeginProgress(LeagueTierNames.Get(LeagueManager.Instance.CurrentSeason.Tier), gameCount);
+        _router.Show(_consecutiveGameScreen);
+    }
+
+    //연속 경기 진행률
+    private void OnConsecutiveProgressed(int playedCount, float ratio)
+    {
+        _consecutiveGameScreen.SetProgress(playedCount, ratio);
+    }
+
+    //연속 경기 끝. 저장하고 결과를 보인다. 한 경기도 치르지 못했으면 리그 화면으로 돌아간다
+    private void OnConsecutiveFinished(ConsecutiveGameResult result)
+    {
+        if (result == null)
+        {
+            ShowToast("경기를 진행하지 못했습니다", false);
+            ShowLeague();
+            return;
+        }
+
+        SaveLeagueProgress();
+        _consecutiveGameScreen.ShowResult(result);
+    }
+
     //교체 모드 수동 ↔ 자동
     private void OnToggleSubstitutionMode()
     {
@@ -573,17 +621,23 @@ public class AppFlowController : MonoBehaviour
         BoxScore boxScore = BoxScoreBuilder.Build(result.BatterLogs, result.StealLogs);
 
         LeagueGame game = _currentGame.Value;
-
-        _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName,
-            _session.Context.IsPlayerHome);
+        bool isPlayerHome = _session.Context.IsPlayerHome;
 
         _router.Show(_postGameScreen);
+        _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName, isPlayerHome);
+        _postGameScreen.ShowMvp(LeagueManager.Instance.SelectMvp(boxScore, isPlayerHome));
 
-        LeagueManager.Instance.SaveLeague();
-        GameFlowManager.Instance.SaveGame();
+        SaveLeagueProgress();
 
         _session = null;
         _currentGame = null;
+    }
+
+    //치른 경기와 경기당 보상을 함께 저장한다. 시즌 마지막 경기 뒤에도 저장해야 해서 자동 저장을 쓰지 않는다
+    private static void SaveLeagueProgress()
+    {
+        LeagueManager.Instance.SaveLeague();
+        GameFlowManager.Instance.SaveGame();
     }
 
     //카드 선택 모달. 선택이 끝나면 모달을 닫고 콜백을 넘긴다

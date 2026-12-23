@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// ③ 경기 후 화면. FINAL · 라인스코어 · 타자/투수 기록 (명세 ③)
+/// ③ 경기 후 화면. FINAL · 라인스코어 · 타자/투수 기록 (명세 ③). 이긴 경기면 잠시 뒤 MVP 창을 덮어 띄운다
 /// </summary>
 public class PostGameScreen : UiScreenBehaviour
 {
@@ -30,6 +30,8 @@ public class PostGameScreen : UiScreenBehaviour
     private const float NameColumnWidth = 300f;
     private const float ReturnHeight = 120f;
     private const float ReturnBottom = 32f;
+    //스코어와 승리 연출을 먼저 보여 주고 MVP 창을 띄우기까지의 시간
+    private const float MvpDelaySeconds = 1.1f;
 
     [SerializeField] private TextMeshProUGUI _resultText;
     [SerializeField] private TextMeshProUGUI _scoreText;
@@ -48,6 +50,9 @@ public class PostGameScreen : UiScreenBehaviour
     private string _homeTeamName = string.Empty;
     private bool _showPitchers;
     private bool _showHome;
+    //MVP 창. 처음 이긴 경기에서 만든다
+    private GameMvpPopupView _mvpPopup;
+    private UiTween _mvpDelayTween;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -87,6 +92,34 @@ public class PostGameScreen : UiScreenBehaviour
         PlayResultEffect(playerRuns, opponentRuns);
     }
 
+    /// <summary>
+    /// 잠시 뒤 MVP 창을 띄운다. null(지거나 비긴 경기)이면 아무것도 하지 않는다
+    /// </summary>
+    public void ShowMvp(GameMvp mvp)
+    {
+        if (mvp == null)
+            return;
+
+        if (_mvpPopup == null)
+            _mvpPopup = GameMvpPopupView.Create(Root);
+
+        UiAnimator.Cancel(_mvpDelayTween);
+        _mvpDelayTween = UiAnimator.Play(MvpDelaySeconds, null, () => _mvpPopup.Show(mvp), UiEase.Linear);
+    }
+
+    /// <summary>
+    /// 열려 있는 MVP 창을 먼저 닫는다
+    /// </summary>
+    public override bool HandleBack()
+    {
+        if (_mvpPopup == null || !_mvpPopup.IsOpen)
+            return false;
+
+        _mvpPopup.Close();
+
+        return true;
+    }
+
     protected override void BindEvents()
     {
         Bind(_hitterTabButton, ShowHitters);
@@ -101,6 +134,12 @@ public class PostGameScreen : UiScreenBehaviour
         _showPitchers = false;
         _hitterTable.ResetScroll();
         _pitcherTable.ResetScroll();
+
+        UiAnimator.Cancel(_mvpDelayTween);
+        _mvpDelayTween = null;
+
+        if (_mvpPopup != null)
+            _mvpPopup.CloseImmediately();
     }
 
     protected override void Build()

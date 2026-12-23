@@ -24,10 +24,11 @@ public class GameUiBootstrap : MonoBehaviour
         EnsureEventSystem();
 
         GamePlaybackDriver driver = gameObject.AddComponent<GamePlaybackDriver>();
+        ConsecutiveGameDriver consecutiveDriver = gameObject.AddComponent<ConsecutiveGameDriver>();
         LiveGameController interruptController = gameObject.AddComponent<LiveGameController>();
         AppFlowController flow = gameObject.AddComponent<AppFlowController>();
 
-        flow.Initialize(canvasRoot, driver, interruptController);
+        flow.Initialize(canvasRoot, driver, consecutiveDriver, interruptController);
     }
 
     /// <summary>

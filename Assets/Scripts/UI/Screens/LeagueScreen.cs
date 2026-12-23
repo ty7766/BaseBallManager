@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 리그 화면. 다음 경기 · 순위표 · 교체 모드를 보여주고 경기로 넘긴다 (명세 5장 · 중계 그래픽 B안).
-/// 버튼은 로비와 같은 아이콘 칸으로 아래에 모으고, 경기 시작(시즌 보상)은 맨 아래 한 줄을 통째로 쓴다
+/// 버튼은 로비와 같은 아이콘 칸으로 아래에 모으고, 맨 아래 줄은 경기 시작 + 연속 경기, 시즌이 끝나면 시즌 보상이 통째로 쓴다
 /// </summary>
 public class LeagueScreen : UiScreenBehaviour
 {
@@ -15,6 +15,8 @@ public class LeagueScreen : UiScreenBehaviour
     private const float BottomMargin = 40f;
     private const float StartHeight = 168f;
     private const float StartFontSize = 46f;
+    private const float ConsecutiveWidth = 360f;
+    private const float ConsecutiveFontSize = 42f;
     private const float MenuHeight = 150f;
     private const float MenuFontSize = 36f;
     private const float ModeHeight = 120f;
@@ -39,23 +41,29 @@ public class LeagueScreen : UiScreenBehaviour
     [SerializeField] private ModeSwitchView _modeSwitch;
     [SerializeField] private TextMeshProUGUI _modeHintText;
     [SerializeField] private LobbyMenuTileView _startTile;
+    [SerializeField] private LobbyMenuTileView _consecutiveTile;
     [SerializeField] private LobbyMenuTileView _claimTile;
     [SerializeField] private LobbyMenuTileView _lobbyTile;
     [SerializeField] private LobbyMenuTileView _postSeasonTile;
 
     private Action _onStartGame;
+    private Action<int> _onStartConsecutive;
     private Action _onToggleMode;
     private Action _onClaimRewards;
     private Action _onBackToLobby;
     private Action _onOpenPostSeason;
+    //연속 경기 수를 고르는 창. 처음 열 때 만든다
+    private ConsecutiveGamePopupView _consecutivePopup;
+    private int _remainingGameCount;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
     /// </summary>
-    public void Initialize(Action onStartGame, Action onToggleMode, Action onClaimRewards,
-        Action onBackToLobby, Action onOpenPostSeason)
+    public void Initialize(Action onStartGame, Action<int> onStartConsecutive, Action onToggleMode,
+        Action onClaimRewards, Action onBackToLobby, Action onOpenPostSeason)
     {
         _onStartGame = onStartGame;
+        _onStartConsecutive = onStartConsecutive;
         _onToggleMode = onToggleMode;
         _onClaimRewards = onClaimRewards;
         _onBackToLobby = onBackToLobby;
@@ -72,14 +80,14 @@ public class LeagueScreen : UiScreenBehaviour
         RefreshMode(substitutionMode);
         _standings.Fill(ranking, playerTeamName);
 
+        _remainingGameCount = season == null ? 0 : season.TotalDayCount - season.CurrentDayIndex;
+
         if (season == null)
         {
             _tierText.text = "리그";
             _progressText.text = string.Empty;
             ShowNextGameMessage("리그", "진행 중인 리그가 없습니다", string.Empty);
-            _startTile.SetVisible(true);
-            _claimTile.SetVisible(false);
-            _startTile.SetInteractable(false);
+            ShowPlayTiles(true, false);
             return;
         }
 
@@ -88,9 +96,7 @@ public class LeagueScreen : UiScreenBehaviour
 
         bool finished = season.IsFinished;
 
-        _startTile.SetVisible(!finished);
-        _startTile.SetInteractable(true);
-        _claimTile.SetVisible(finished);
+        ShowPlayTiles(!finished, true);
 
         if (finished)
         {
@@ -119,9 +125,29 @@ public class LeagueScreen : UiScreenBehaviour
             : "자동 교체만 · 경기 중에는 멈출 수 없음";
     }
 
+    /// <summary>
+    /// 열려 있는 경기 수 창을 먼저 닫는다
+    /// </summary>
+    public override bool HandleBack()
+    {
+        if (_consecutivePopup == null || !_consecutivePopup.IsOpen)
+            return false;
+
+        _consecutivePopup.Close();
+
+        return true;
+    }
+
+    protected override void OnHidden()
+    {
+        if (_consecutivePopup != null)
+            _consecutivePopup.CloseImmediately();
+    }
+
     protected override void BindEvents()
     {
         Bind(_startTile.Button, OnStartClicked);
+        Bind(_consecutiveTile.Button, OnConsecutiveClicked);
         Bind(_claimTile.Button, OnClaimClicked);
         Bind(_lobbyTile.Button, OnBackClicked);
         Bind(_postSeasonTile.Button, OnPostSeasonClicked);
@@ -154,9 +180,15 @@ public class LeagueScreen : UiScreenBehaviour
         _lobbyTile = CreateTile("LobbyButton", "로비로", "lobby", 0, menuWidth, menuBottom, OnBackClicked);
         _postSeasonTile = CreateTile("PostSeasonButton", "포스트시즌", "postseason", 1, menuWidth, menuBottom, OnPostSeasonClicked);
 
+        float startWidth = PanelWidth - ConsecutiveWidth - Gap;
+
         _startTile = LobbyMenuTileView.Create(Root, "StartButton", "경기 시작", "league",
-            new Vector2(PanelWidth, StartHeight), StartFontSize, true, OnStartClicked, true);
-        PlaceBottom(_startTile.Root, SideMargin, startBottom, PanelWidth, StartHeight);
+            new Vector2(startWidth, StartHeight), StartFontSize, true, OnStartClicked, true);
+        PlaceBottom(_startTile.Root, SideMargin, startBottom, startWidth, StartHeight);
+
+        _consecutiveTile = LobbyMenuTileView.Create(Root, "ConsecutiveButton", "연속 경기", "consecutive",
+            new Vector2(ConsecutiveWidth, StartHeight), ConsecutiveFontSize, false, OnConsecutiveClicked, true);
+        PlaceBottom(_consecutiveTile.Root, SideMargin + startWidth + Gap, startBottom, ConsecutiveWidth, StartHeight);
 
         _claimTile = LobbyMenuTileView.Create(Root, "ClaimButton", "시즌 보상 받기", "goldenglove",
             new Vector2(PanelWidth, StartHeight), StartFontSize, true, OnClaimClicked, true);
@@ -229,6 +261,16 @@ public class LeagueScreen : UiScreenBehaviour
         rect.sizeDelta = new Vector2(width, height);
     }
 
+    //맨 아래 줄: 경기 시작 · 연속 경기를 보이거나, 그 자리에 시즌 보상을 보인다
+    private void ShowPlayTiles(bool playVisible, bool interactable)
+    {
+        _startTile.SetVisible(playVisible);
+        _startTile.SetInteractable(interactable);
+        _consecutiveTile.SetVisible(playVisible);
+        _consecutiveTile.SetInteractable(interactable);
+        _claimTile.SetVisible(!playVisible);
+    }
+
     //다음 경기 판에 상대 팀 로고,색,홈/원정을 채운다
     private void ShowNextGame(LeagueGame game, string playerTeamName)
     {
@@ -261,6 +303,15 @@ public class LeagueScreen : UiScreenBehaviour
     private void OnStartClicked()
     {
         _onStartGame?.Invoke();
+    }
+
+    //연속 경기 칸. 몇 경기를 치를지 먼저 고른다
+    private void OnConsecutiveClicked()
+    {
+        if (_consecutivePopup == null)
+            _consecutivePopup = ConsecutiveGamePopupView.Create(Root);
+
+        _consecutivePopup.Show(_remainingGameCount, count => _onStartConsecutive?.Invoke(count));
     }
 
     //교체 모드 스위치

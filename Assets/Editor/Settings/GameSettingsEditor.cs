@@ -18,6 +18,8 @@ public class GameSettingsEditor : Editor
     private const float NumberFieldWidth = 56f;
     private const float MinSliderWidth = 24f;
     private const float TableHeaderHeight = 20f;
+    //표로 그리는 묶음의 최대 칸 수. 넘으면 값마다 한 줄씩 펼친다
+    private const int MaxTableColumns = 6;
 
     //펼쳐 그리는 표마다 만들어 둔 인스펙터 (필드 경로 → 인스펙터)
     private readonly Dictionary<string, Editor> _inlineEditors = new Dictionary<string, Editor>();
@@ -101,7 +103,12 @@ public class GameSettingsEditor : Editor
             if (field.Property.propertyType == SerializedPropertyType.Generic)
             {
                 int last = FindLastSameStruct(fields, index);
-                DrawStructTable(fields, index, last);
+
+                if (index == last && GetChildNames(field.Property).Count > MaxTableColumns)
+                    DrawStructRows(field);
+                else
+                    DrawStructTable(fields, index, last);
+
                 index = last + 1;
                 continue;
             }
@@ -330,6 +337,17 @@ public class GameSettingsEditor : Editor
                 GUI.Label(segmentRect, text, SettingsEditorStyle.BarLabel);
 
             x += width;
+        }
+    }
+
+    //값이 많은 묶음 하나는 표로 그리면 칸이 너무 좁아 값마다 한 줄씩 펼친다
+    private void DrawStructRows(SettingsField field)
+    {
+        foreach (string childName in GetChildNames(field.Property))
+        {
+            FieldInfo childField = SettingsReflection.FindField(field.Field.FieldType, childName);
+
+            DrawRow(new SettingsField(field.Property.FindPropertyRelative(childName), childField));
         }
     }
 

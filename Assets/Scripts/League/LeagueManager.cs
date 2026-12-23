@@ -18,6 +18,11 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     /// </summary>
     public LeagueGame? NextPlayerGame => _runner?.Season.CurrentDay?.PlayerGame;
     public bool IsSeasonRunning => _runner != null && !_runner.Season.IsFinished;
+
+    /// <summary>
+    /// 이번 시즌에 남은 내 경기 수. 시작된 리그가 없으면 0
+    /// </summary>
+    public int RemainingGameCount => _runner == null ? 0 : _runner.Season.TotalDayCount - _runner.Season.CurrentDayIndex;
     public PostSeasonRunner PostSeason { get; private set; }
 
     /// <summary>
@@ -306,6 +311,14 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     }
 
     /// <summary>
+    /// 이긴 내 경기의 MVP. 지거나 비긴 경기면 null
+    /// </summary>
+    public GameMvp SelectMvp(BoxScore boxScore, bool isPlayerHome)
+    {
+        return GameMvpSelector.Select(boxScore, isPlayerHome, _settings.MvpWeights);
+    }
+
+    /// <summary>
     /// 저장된 리그가 있는지 (이어하기 버튼 노출 판단용)
     /// </summary>
     public bool HasSavedLeague()
@@ -411,6 +424,23 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return System.Array.Empty<LeagueStandingRow>();
 
         return _runner.Season.Standings.GetRanking();
+    }
+
+    /// <summary>
+    /// 지금 내 순위. 아직 한 경기도 치르지 않았으면 ConsecutiveGameResult.NoRank
+    /// </summary>
+    public int GetPlayerRank()
+    {
+        if (!HasRunner() || _runner.Season.CurrentDayIndex == 0)
+            return ConsecutiveGameResult.NoRank;
+
+        foreach (LeagueStandingRow row in _runner.Season.Standings.GetRanking())
+        {
+            if (row.Record.TeamName == _runner.Season.PlayerTeamName)
+                return row.Rank;
+        }
+
+        return ConsecutiveGameResult.NoRank;
     }
 
     //도달 단계별 보상 수량. 우승은 한국시리즈 진출 보상을 대체한다

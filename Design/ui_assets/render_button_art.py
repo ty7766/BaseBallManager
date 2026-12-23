@@ -19,6 +19,8 @@
     Assets/Resources/UI/Common/icon_plus.png        더하기 (빈 카드 자리 가운데, Image 색으로 틴트) 48 → 2배
     Assets/Resources/UI/Common/icon_speed_1~3.png   배속 단계 — 살짝 겹친 옆세모 1 · 2 · 3개 (Image 색으로 틴트) 72×48 → 2배
 
+    Assets/Resources/UI/Common/progress_ring.png    굵은 고리 (진행률 · 승률 고리, Image Filled 로 잘라 쓴다) 256 → 2배
+
     중계 그래픽 판 (리그 화면 공용) — 카드와 같이 오른쪽 위 · 왼쪽 아래를 사선으로 깎는다
     Assets/Resources/UI/Match/cut_panel.png         어두운 판 + 윗변 빛줄 (96 → 2배 · 9-슬라이스 64px)
     Assets/Resources/UI/Match/cut_fill.png          흰 채움 (Image 색으로 틴트 · 마스크 모양) 96 → 2배 · 9-슬라이스 64px
@@ -117,6 +119,11 @@ def icon_plus():
             '<rect x="21" y="8" width="6" height="32" rx="3" fill="#FFFFFF"/>')
 
 
+def progress_ring():
+    """굵기 28 고리. 한 바퀴를 Image 의 Radial 채우기로 잘라 쓴다"""
+    return '<circle cx="128" cy="128" r="112" fill="none" stroke="#FFFFFF" stroke-width="28"/>'
+
+
 def icon_speed(count):
     """옆세모 count 개. 왼쪽 세모의 끝이 다음 세모를 살짝 덮고, 겹친 둘레는 비워 낱개로 읽히게 한다"""
     width, half, step, gap, middle = 22, 15, 16, 3, 24
@@ -142,6 +149,7 @@ ICONS = {
     "check_circle": (check_circle(), 96, 96),
     "icon_minus": (icon_minus(), 48, 48),
     "icon_plus": (icon_plus(), 48, 48),
+    "progress_ring": (progress_ring(), 256, 256),
     "icon_speed_1": (icon_speed(1), 72, 48),
     "icon_speed_2": (icon_speed(2), 72, 48),
     "icon_speed_3": (icon_speed(3), 72, 48),
@@ -174,7 +182,7 @@ def render(name, body, folder="Match", width=SIZE, height=SIZE):
         shot.unlink()
     subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                     f"--user-data-dir={WORK / 'profile'}", "--default-background-color=00000000",
-                    f"--force-device-scale-factor={SCALE}", "--window-size=200,200",
+                    f"--force-device-scale-factor={SCALE}", "--window-size=300,300",
                     f"--screenshot={shot}", html.as_uri()],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
     for _ in range(100):

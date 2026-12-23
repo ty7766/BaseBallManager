@@ -14,6 +14,9 @@ public static class UiBuilder
     /// </summary>
     public static readonly Vector2 DesignSize = new Vector2(1080f, 1920f);
 
+    //슬라이더 바탕 줄. 판 위에서 옅게 보인다
+    private static readonly Color WhiteTrack = new Color(1f, 1f, 1f, 0.12f);
+
     /// <summary>
     /// RectTransform만 가진 빈 노드
     /// </summary>
@@ -347,6 +350,87 @@ public static class UiBuilder
     }
 
     /// <summary>
+    /// 가로 슬라이더 (얇은 바 + 채움 + 둥근 손잡이). 바깥 사각형 전체가 끌기를 받아 손가락으로 잡기 쉽다
+    /// </summary>
+    public static Slider CreateSlider(Transform parent, string name, Color fillColor, float barHeight, float handleSize)
+    {
+        Image touchArea = CreateImage(parent, name, Color.clear);
+        touchArea.raycastTarget = true;
+
+        float radius = handleSize * 0.5f;
+        RectTransform root = touchArea.rectTransform;
+
+        Image track = CreateImage(root, "Track", WhiteTrack, UiSprites.ScrollHandle, Image.Type.Sliced);
+        StretchBar(track.rectTransform, barHeight);
+
+        RectTransform fillArea = CreateRect(root, "FillArea");
+        StretchBar(fillArea, barHeight);
+        fillArea.offsetMin += new Vector2(radius, 0f);
+        fillArea.offsetMax -= new Vector2(radius, 0f);
+
+        Image fill = CreateImage(fillArea, "Fill", fillColor, UiSprites.ScrollHandle, Image.Type.Sliced);
+        Stretch(fill.rectTransform, -radius, 0f, 0f, 0f);
+
+        RectTransform handleArea = CreateRect(root, "HandleArea");
+        Stretch(handleArea, radius, 0f, radius, 0f);
+
+        Image handle = CreateImage(handleArea, "Handle", Color.white, UiSprites.Disc);
+        handle.preserveAspect = true;
+        handle.rectTransform.sizeDelta = new Vector2(handleSize, 0f);
+
+        Slider slider = touchArea.gameObject.AddComponent<Slider>();
+
+        slider.transition = Selectable.Transition.None;
+        slider.navigation = new Navigation { mode = Navigation.Mode.None };
+        slider.targetGraphic = handle;
+        slider.fillRect = fill.rectTransform;
+        slider.handleRect = handle.rectTransform;
+
+        return slider;
+    }
+
+    /// <summary>
+    /// 0 이상 정수만 받는 입력 칸 (숫자 자판). 누르면 전체가 선택돼 바로 새 숫자를 칠 수 있다
+    /// </summary>
+    public static TMP_InputField CreateNumberInput(Transform parent, string name, float fontSize, int maxDigits)
+    {
+        Image background = CreateImage(parent, name, UiPalette.BgApp, UiSprites.CutFill, Image.Type.Sliced);
+        background.raycastTarget = true;
+        background.gameObject.SetActive(false);
+
+        RectTransform viewport = CreateRect(background.transform, "Viewport");
+        Stretch(viewport, 12f, 0f, 12f, 0f);
+        viewport.gameObject.AddComponent<RectMask2D>();
+
+        TextMeshProUGUI text = BroadcastPanel.CreateNumber(viewport, "Text", fontSize, UiPalette.Text1);
+        Stretch(text.rectTransform, 0f, 0f, 0f, 0f);
+
+        TMP_InputField input = background.gameObject.AddComponent<TMP_InputField>();
+
+        input.transition = Selectable.Transition.None;
+        input.navigation = new Navigation { mode = Navigation.Mode.None };
+        input.targetGraphic = background;
+        input.textViewport = viewport;
+        input.textComponent = text;
+        input.fontAsset = text.font;
+        input.pointSize = fontSize;
+        input.lineType = TMP_InputField.LineType.SingleLine;
+        input.characterValidation = TMP_InputField.CharacterValidation.Digit;
+        input.keyboardType = TouchScreenKeyboardType.NumberPad;
+        input.characterLimit = maxDigits;
+        input.shouldHideMobileInput = true;
+        input.onFocusSelectAll = true;
+        input.customCaretColor = true;
+        input.caretColor = UiPalette.AccentGold;
+        input.caretWidth = 4;
+        input.selectionColor = UiPalette.WithAlpha(UiPalette.AccentGold, 0.35f);
+
+        background.gameObject.SetActive(true);
+
+        return input;
+    }
+
+    /// <summary>
     /// 가로·세로 둘 다 스크롤되는 영역 (박스스코어 표)
     /// </summary>
     public static ScrollRect CreateTableScroll(Transform parent, string name, out RectTransform content)
@@ -359,5 +443,15 @@ public static class UiBuilder
         content.pivot = new Vector2(0f, 1f);
 
         return scroll;
+    }
+
+    //부모 폭을 채우고 세로 가운데에 놓이는 얇은 바
+    private static void StretchBar(RectTransform rect, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(0f, height);
     }
 }
