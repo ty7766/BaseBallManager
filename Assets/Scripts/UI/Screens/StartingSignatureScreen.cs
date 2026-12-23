@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 시작 시그니쳐 선택 화면. 팀을 고른 뒤 그 팀 후보 카드(최대 3장) 중 1장을 고르면 새 게임이 시작된다.
-/// 후보는 한 장씩 내려찍듯 나오고, 고른 카드는 가운데 크게 올라가고 나머지는 그 아래로 작게 내려간다. 다시 고르면 두 카드가 자리를 맞바꾼다
+/// 후보는 함께 부드럽게 떠오르고, 고른 카드는 가운데 크게 올라가고 나머지는 그 아래로 작게 내려간다. 다시 고르면 두 카드가 자리를 맞바꾼다
 /// </summary>
 public class StartingSignatureScreen : UiScreenBehaviour
 {
@@ -17,17 +18,15 @@ public class StartingSignatureScreen : UiScreenBehaviour
     private const float SideMargin = 40f;
     //고른 뒤 배치: 고른 카드 폭 · 나머지 카드 배율 · 위아래 간격 · 나머지끼리의 간격
     private const float SelectedWidth = 640f;
-    private const float RestScale = 0.85f;
-    private const float RestTopGap = 44f;
-    private const float RestSideGap = 36f;
-    private const float MoveSeconds = 0.36f;
-    //등장: 카드 사이 간격 · 한 장이 내려찍는 시간 · 처음 배율 · 찍힌 뒤 살짝 눌렸다 돌아오는 시간과 깊이
-    private const float DealInterval = 0.24f;
-    private const float DealDelay = 0.15f;
-    private const float DealSeconds = 0.17f;
-    private const float DealStartScale = 1.55f;
-    private const float SettleSeconds = 0.14f;
-    private const float SettleDepth = 0.05f;
+    private const float RestScale = 0.68f;
+    private const float RestTopGap = 60f;
+    private const float RestSideGap = 64f;
+    private const float MoveSeconds = 0.55f;
+    //등장: 모두 함께 이만큼 아래에서 떠오르며 제 크기로 커진다. 또렷해지는 것은 앞쪽 구간에서 끝낸다
+    private const float EnterSeconds = 0.7f;
+    private const float EnterRise = 70f;
+    private const float EnterStartScale = 0.92f;
+    private const float EnterFadeRatio = 0.6f;
     //두 버튼 경계 (화면 폭 비율). 왼쪽이 팀 다시 고르기, 오른쪽이 시작
     private const float ButtonSplit = 0.38f;
 
@@ -104,8 +103,7 @@ public class StartingSignatureScreen : UiScreenBehaviour
         _guideText.text = $"{_teamName} 시그니쳐 {_candidateCardIds.Count}장 중 1장을 받습니다";
         _confirmButton.interactable = _selectedIndex >= 0;
 
-        for (int i = 0; i < _cells.Count; i++)
-            PlayDeal(i);
+        StartCoroutine(EnterAfterLoading());
     }
 
     protected override void OnHidden()
@@ -175,27 +173,40 @@ public class StartingSignatureScreen : UiScreenBehaviour
             _slots[i] = i == selectedIndex ? 0 : nextSlot++;
     }
 
-    //크게 떠 있던 카드가 제자리에 내려찍히고 살짝 눌렸다 돌아온다. 차례마다 DealInterval 씩 늦다
-    private void PlayDeal(int index)
+    //카드를 투명하게 깔아 두고 두 프레임 뒤에 함께 등장시킨다. 사진을 읽는 긴 첫 프레임이 연출 시간을 먹어 앞부분이 건너뛰는 것을 막는다
+    private IEnumerator EnterAfterLoading()
+    {
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            Pose2D pose = GetPose(i);
+
+            _cells[i].SetAlpha(0f);
+            _cells[i].SetCenterPose(pose.Center, pose.Scale);
+            _cells[i].SetDisplayWidth(pose.Scale * CardCellView.CellWidth);
+            _cells[i].SetVisible(true);
+        }
+
+        yield return null;
+        yield return null;
+
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            if (_motions[i] == null)
+                PlayEnter(i);
+        }
+    }
+
+    //살짝 아래에서 떠오르며 커지고 또렷해진다. 모든 카드가 같은 박자로 움직인다
+    private void PlayEnter(int index)
     {
         CardCellView cell = _cells[index];
         Pose2D pose = GetPose(index);
-        float settleStart = DealSeconds / (DealSeconds + SettleSeconds);
 
-        cell.SetAlpha(0f);
-        cell.SetCenterPose(pose.Center, pose.Scale);
-        cell.SetDisplayWidth(pose.Scale * CardCellView.CellWidth);
-        cell.SetVisible(true);
-
-        _motions[index] = UiAnimator.Play(DealSeconds + SettleSeconds, t =>
+        _motions[index] = UiAnimator.Play(EnterSeconds, t =>
         {
-            float drop = Mathf.Clamp01(t / settleStart);
-            float settle = Mathf.Clamp01((t - settleStart) / (1f - settleStart));
-            float scale = Mathf.Lerp(DealStartScale, 1f, UiEase.InCubic(drop)) - SettleDepth * UiEase.Pulse(settle);
-
-            cell.SetAlpha(Mathf.Clamp01(drop * 2f));
-            cell.SetCenterPose(pose.Center, pose.Scale * scale);
-        }, null, UiEase.Linear, DealDelay + index * DealInterval);
+            cell.SetAlpha(Mathf.Clamp01(t / EnterFadeRatio));
+            cell.SetCenterPose(pose.Center + new Vector2(0f, -EnterRise * (1f - t)), pose.Scale * Mathf.Lerp(EnterStartScale, 1f, t));
+        }, null, UiEase.OutCubic);
     }
 
     //지금 자리 · 크기에서 새 자리까지 부드럽게 옮긴다. 작아지는 카드는 다 줄어든 뒤 썸네일로 돌아간다
@@ -214,7 +225,7 @@ public class StartingSignatureScreen : UiScreenBehaviour
             cell.SetDisplayWidth(targetWidth);
 
         _motions[index] = UiAnimator.Play(MoveSeconds, t => cell.SetCenterPose(Vector2.LerpUnclamped(fromCenter, target.Center, t),
-            Mathf.LerpUnclamped(fromScale, target.Scale, t)), () => cell.SetDisplayWidth(targetWidth), UiEase.OutBack);
+            Mathf.LerpUnclamped(fromScale, target.Scale, t)), () => cell.SetDisplayWidth(targetWidth), UiEase.InOutSine);
     }
 
     //지금 배치에서 칸이 설 자리. 고르기 전에는 가운데 한 줄, 고른 뒤에는 위에 큰 한 장과 아래 나머지 한 줄

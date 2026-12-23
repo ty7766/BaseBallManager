@@ -39,7 +39,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const float TeamTileWidth = 188f;
     private const float TeamTileHeight = 136f;
     private const float TeamTileGap = 14f;
-    private const float TeamLogoSize = 112f;
+    private const float TeamLogoSize = 170f;
     private const float CostChipWidth = 320f;
     private const float CostChipGap = 18f;
     private const float CostIconSize = 52f;
@@ -205,7 +205,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _slotFlash = UiBuilder.CreateImage(stage, "Flash", UiPalette.WithAlpha(Color.white, 0f), CardMaskSprite);
         PlaceCentered(_slotFlash.rectTransform, SlotWidth, SlotHeight, 0f);
 
-        _resultLabel = UiBuilder.CreateText(stage, "ResultLabel", 34f, UiPalette.Text3, TextAlignmentOptions.Center);
+        _resultLabel = UiBuilder.CreateText(stage, "ResultLabel", 34f, UiPalette.AccentGold, TextAlignmentOptions.Center);
         PlaceCentered(_resultLabel.rectTransform, RowWidth, 52f, -(SlotHeight * 0.5f + 40f));
     }
 
@@ -377,7 +377,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return affordable;
     }
 
-    //방금 만든 카드가 있으면 그 카드와 이름을, 없으면 실루엣 카드와 안내
+    //방금 만든 카드가 있으면 그 카드와 이름을, 없으면 실루엣 카드만
     private void RefreshResult()
     {
         bool hasResult = CardDisplayInfo.TryCreate(_resultInstanceId, out CardDisplayInfo info);
@@ -385,16 +385,14 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _previewCard.Root.gameObject.SetActive(!hasResult);
         _resultCard.Root.gameObject.SetActive(hasResult);
 
-        if (hasResult)
+        if (!hasResult)
         {
-            _resultCard.SetCard(info);
-            _resultLabel.text = $"{info.TeamName}  {PlayerLabelFormat.NameWithYear(info.Name, info.Year)}";
-            _resultLabel.color = UiPalette.AccentGold;
+            _resultLabel.text = string.Empty;
             return;
         }
 
-        _resultLabel.text = "골든글러브 카드 1장을 만듭니다";
-        _resultLabel.color = UiPalette.Text3;
+        _resultCard.SetCard(info);
+        _resultLabel.text = $"{info.TeamName}  {PlayerLabelFormat.NameWithYear(info.Name, info.Year)}";
     }
 
     //랜덤 탭
