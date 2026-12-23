@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 라인업 슬롯 관리 - 야수 9 + 벤치 5 + 투수 11(SP5·RP5·CP1)
+/// 라인업 슬롯 관리 - 야수 9 + 벤치 5 + 투수 11(SP5·RP5·CP1). 연도 · 팀이 달라도 같은 선수는 한 번만 넣는다
 /// </summary>
 public class LineUpManager : SingletonBehaviour<LineUpManager>
 {
@@ -72,11 +72,8 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
             return false;
         }
 
-        if (IsCardAssigned(instanceId))
-        {
-            Debug.LogWarning($"[LineUpManager]: 이미 다른 슬롯에 배치된 카드입니다 (instanceId {instanceId})");
+        if (!IsAssignable(instanceId))
             return false;
-        }
 
         HitterMasterData hitterData = GetHitterMasterData(instanceId);
 
@@ -124,11 +121,8 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
             return false;
         }
 
-        if (IsCardAssigned(instanceId))
-        {
-            Debug.LogWarning($"[LineUpManager]: 이미 다른 슬롯에 배치된 카드입니다 (instanceId {instanceId})");
+        if (!IsAssignable(instanceId))
             return false;
-        }
 
         if (GetHitterMasterData(instanceId) == null)
             return false;
@@ -179,11 +173,8 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
             return false;
         }
 
-        if (IsCardAssigned(instanceId))
-        {
-            Debug.LogWarning($"[LineUpManager]: 이미 다른 슬롯에 배치된 카드입니다 (instanceId {instanceId})");
+        if (!IsAssignable(instanceId))
             return false;
-        }
 
         PitcherMasterData pitcherData = GetPitcherMasterData(instanceId);
 
@@ -358,6 +349,40 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     }
 
     /// <summary>
+    /// 같은 선수의 다른 카드(연도 · 팀 무관)가 라인업에 있는지. replacedInstanceId 는 이번에 빠질 카드라 보지 않는다
+    /// </summary>
+    public bool IsPlayerAssigned(int instanceId, int replacedInstanceId = EmptySlot)
+    {
+        CardMasterData player = FindMasterData(instanceId);
+
+        if (player == null)
+            return false;
+
+        foreach ((int instanceId, int battingOrder) hitter in _hitterSlots.Values)
+        {
+            if (hitter.instanceId != replacedInstanceId && IsSamePlayer(hitter.instanceId, player))
+                return true;
+        }
+
+        foreach (int benchInstanceId in _benchSlots)
+        {
+            if (benchInstanceId != replacedInstanceId && IsSamePlayer(benchInstanceId, player))
+                return true;
+        }
+
+        foreach (int[] slots in _pitcherSlots.Values)
+        {
+            foreach (int pitcherInstanceId in slots)
+            {
+                if (pitcherInstanceId != replacedInstanceId && IsSamePlayer(pitcherInstanceId, player))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 타순대로 정렬된 야수 instanceId 배열. 라인업이 미완성이면 빈 배열
     /// </summary>
     public int[] GetHittersInBattingOrder()
@@ -419,6 +444,43 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
 
         foreach (int[] slots in _pitcherSlots.Values)
             Array.Fill(slots, EmptySlot);
+    }
+
+    //이미 배치된 카드이거나 같은 선수의 다른 카드가 라인업에 있으면 배치할 수 없다
+    private bool IsAssignable(int instanceId)
+    {
+        if (IsCardAssigned(instanceId))
+        {
+            Debug.LogWarning($"[LineUpManager]: 이미 다른 슬롯에 배치된 카드입니다 (instanceId {instanceId})");
+            return false;
+        }
+
+        if (IsPlayerAssigned(instanceId))
+        {
+            Debug.LogWarning($"[LineUpManager]: 같은 선수의 다른 카드가 이미 라인업에 있습니다 (instanceId {instanceId})");
+            return false;
+        }
+
+        return true;
+    }
+
+    //슬롯에 놓인 카드가 그 선수인지. 빈 슬롯이면 아니다
+    private static bool IsSamePlayer(int slotInstanceId, CardMasterData player)
+    {
+        CardMasterData assigned = FindMasterData(slotInstanceId);
+
+        return assigned != null && PlayerIdentity.IsSame(assigned, player);
+    }
+
+    //보유 카드의 마스터 데이터. 빈 슬롯이거나 없는 카드면 null
+    private static CardMasterData FindMasterData(int instanceId)
+    {
+        if (instanceId == EmptySlot)
+            return null;
+
+        CardInstance cardInstance = InventoryManager.Instance.GetCard(instanceId);
+
+        return cardInstance == null ? null : CardDataManager.Instance.GetCardMasterData(cardInstance.CardId);
     }
 
     //배치하려는 카드의 야수 마스터 데이터. 없거나 투수면 null

@@ -338,31 +338,44 @@ public class LineUpScreen : UiScreenBehaviour
     //야수 칸을 누르면 그 포지션 카드만 고르는 모달
     private void PickHitter(HitterPosition slot)
     {
+        (int occupied, int _) = LineUpManager.Instance.GetHitterSlot(slot);
+
         _onPickCard?.Invoke($"{slot} 자리에 넣을 야수", 1,
-            info => IsHitterAllowed(info, slot),
+            info => IsHitterAllowed(info, slot, occupied),
             ids => AssignHitter(slot, ids[0]));
     }
 
     //벤치 칸을 누르면 아직 안 쓴 야수를 고르는 모달
     private void PickBench(int benchIndex)
     {
+        int occupied = LineUpManager.Instance.GetBenchInstanceIds()[benchIndex];
+
         _onPickCard?.Invoke($"벤치 {benchIndex + 1}에 넣을 야수", 1,
-            info => info.IsHitter && !LineUpManager.Instance.IsCardAssigned(info.InstanceId),
+            info => info.IsHitter && IsPlayerFree(info.InstanceId, occupied),
             ids => AssignBench(benchIndex, ids[0]));
     }
 
     //투수 칸을 누르면 그 보직 카드만 고르는 모달
     private void PickPitcher(PitcherPosition position, int slotIndex)
     {
+        int occupied = LineUpManager.Instance.GetPitcherInstanceIds(position)[slotIndex];
+
         _onPickCard?.Invoke($"{position} {slotIndex + 1}에 넣을 투수", 1,
-            info => IsPitcherAllowed(info, position),
+            info => IsPitcherAllowed(info, position, occupied),
             ids => AssignPitcher(position, slotIndex, ids[0]));
     }
 
-    //DH는 아무 야수나 가능하고 나머지는 포지션이 같아야 한다
-    private static bool IsHitterAllowed(CardDisplayInfo info, HitterPosition slot)
+    //라인업에 없는 카드이고 같은 선수의 다른 카드도 없는지. 이번에 바꿔 뺄 카드(occupied)와는 같은 선수여도 된다
+    private static bool IsPlayerFree(int instanceId, int occupied)
     {
-        if (!info.IsHitter || LineUpManager.Instance.IsCardAssigned(info.InstanceId))
+        return !LineUpManager.Instance.IsCardAssigned(instanceId)
+            && !LineUpManager.Instance.IsPlayerAssigned(instanceId, occupied);
+    }
+
+    //DH는 아무 야수나 가능하고 나머지는 포지션이 같아야 한다
+    private static bool IsHitterAllowed(CardDisplayInfo info, HitterPosition slot, int occupied)
+    {
+        if (!info.IsHitter || !IsPlayerFree(info.InstanceId, occupied))
             return false;
 
         if (slot == HitterPosition.DH)
@@ -372,9 +385,9 @@ public class LineUpScreen : UiScreenBehaviour
     }
 
     //아직 안 쓴 투수 중 보직이 같은 카드
-    private static bool IsPitcherAllowed(CardDisplayInfo info, PitcherPosition position)
+    private static bool IsPitcherAllowed(CardDisplayInfo info, PitcherPosition position, int occupied)
     {
-        if (info.IsHitter || LineUpManager.Instance.IsCardAssigned(info.InstanceId))
+        if (info.IsHitter || !IsPlayerFree(info.InstanceId, occupied))
             return false;
 
         return PitcherPositionParser.TryParse(info.Position, out PitcherPosition cardPosition)
@@ -399,7 +412,7 @@ public class LineUpScreen : UiScreenBehaviour
         }
 
         if (!LineUpManager.Instance.AssignHitter(slot, instanceId, order))
-            _onNotify?.Invoke("배치하지 못했습니다 (포지션·타순 확인)", false);
+            _onNotify?.Invoke("배치하지 못했습니다 (포지션 · 타순 · 같은 선수 확인)", false);
 
         Refresh();
     }
@@ -423,7 +436,7 @@ public class LineUpScreen : UiScreenBehaviour
             LineUpManager.Instance.RemovePitcher(position, slotIndex);
 
         if (!LineUpManager.Instance.AssignPitcher(position, slotIndex, instanceId))
-            _onNotify?.Invoke("보직이 맞지 않습니다", false);
+            _onNotify?.Invoke("배치하지 못했습니다 (보직 · 같은 선수 확인)", false);
 
         Refresh();
     }

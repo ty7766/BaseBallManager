@@ -71,7 +71,7 @@ public class LobbyScreen : UiScreenBehaviour
 
         bool lineupReady = LineUpManager.Instance != null && LineUpManager.Instance.IsLineupComplete();
 
-        _lineupText.text = lineupReady ? "라인업 준비 완료" : "라인업이 비어 있습니다 (리그 입장 불가)";
+        _lineupText.text = lineupReady ? "라인업 준비 완료" : "라인업에 빈 자리가 있습니다 (리그 입장 불가)";
         _lineupText.color = lineupReady ? UiPalette.StatePitching : UiPalette.StateOut;
         _leagueTile.SetInteractable(lineupReady);
 

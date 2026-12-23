@@ -2,7 +2,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 보유 카드로 라인업을 자동 편성한다. 기준은 역할별 편성 점수 내림차순이다
+/// 보유 카드로 라인업을 자동 편성한다. 기준은 역할별 편성 점수 내림차순이고, 같은 선수는 연도 · 팀이 달라도 한 번만 쓴다
 /// </summary>
 public static class LineUpAutoFill
 {
@@ -40,11 +40,12 @@ public static class LineUpAutoFill
         hitters.Sort(CompareByScoreDescending);
         pitchers.Sort(CompareByScoreDescending);
 
-        HashSet<int> usedInstanceIds = new HashSet<int>();
+        HashSet<string> usedHitters = new HashSet<string>();
+        HashSet<string> usedPitchers = new HashSet<string>();
 
-        FillHitters(hitters, usedInstanceIds);
-        FillPitchers(pitchers, usedInstanceIds);
-        FillBench(hitters, usedInstanceIds);
+        FillHitters(hitters, usedHitters);
+        FillPitchers(pitchers, usedPitchers);
+        FillBench(hitters, usedHitters);
 
         bool complete = LineUpManager.Instance.IsLineupComplete();
 
@@ -67,25 +68,26 @@ public static class LineUpAutoFill
             if (masterData is HitterMasterData hitterData)
             {
                 if (HitterPositionParser.TryParse(masterData.Position, out HitterPosition hitterPosition))
-                    hitters.Add(new Candidate(card.InstanceId, ScoreHitter(hitterData, card), (int)hitterPosition));
+                    hitters.Add(new Candidate(card.InstanceId, PlayerIdentity.GetKey(masterData), ScoreHitter(hitterData, card), (int)hitterPosition));
             }
             else if (masterData is PitcherMasterData pitcherData
                 && PitcherPositionParser.TryParse(masterData.Position, out PitcherPosition pitcherPosition))
             {
-                pitchers.Add(new Candidate(card.InstanceId, ScorePitcher(pitcherData, card, pitcherPosition), (int)pitcherPosition));
+                pitchers.Add(new Candidate(card.InstanceId, PlayerIdentity.GetKey(masterData),
+                    ScorePitcher(pitcherData, card, pitcherPosition), (int)pitcherPosition));
             }
         }
     }
 
     //수비 8자리 + DH를 고른 뒤 타격 점수 순으로 타순을 매긴다
-    private static void FillHitters(List<Candidate> hitters, HashSet<int> usedInstanceIds)
+    private static void FillHitters(List<Candidate> hitters, HashSet<string> usedPlayers)
     {
         List<(HitterPosition slot, Candidate candidate)> selected =
             new List<(HitterPosition slot, Candidate candidate)>(DefensePositions.Length + 1);
 
         foreach (HitterPosition position in DefensePositions)
         {
-            int index = FindFirstUnused(hitters, usedInstanceIds, (int)position);
+            int index = FindFirstUnused(hitters, usedPlayers, (int)position);
 
             if (index == NotFound)
             {
@@ -93,15 +95,15 @@ public static class LineUpAutoFill
                 continue;
             }
 
-            usedInstanceIds.Add(hitters[index].InstanceId);
+            usedPlayers.Add(hitters[index].PlayerKey);
             selected.Add((position, hitters[index]));
         }
 
-        int dhIndex = FindFirstUnused(hitters, usedInstanceIds, AnyPosition);
+        int dhIndex = FindFirstUnused(hitters, usedPlayers, AnyPosition);
 
         if (dhIndex != NotFound)
         {
-            usedInstanceIds.Add(hitters[dhIndex].InstanceId);
+            usedPlayers.Add(hitters[dhIndex].PlayerKey);
             selected.Add((HitterPosition.DH, hitters[dhIndex]));
         }
 
@@ -112,20 +114,20 @@ public static class LineUpAutoFill
     }
 
     //역할별 투수 슬롯을 앞에서부터 채운다 (SP 배열 순서 = 로테이션 순서)
-    private static void FillPitchers(List<Candidate> pitchers, HashSet<int> usedInstanceIds)
+    private static void FillPitchers(List<Candidate> pitchers, HashSet<string> usedPlayers)
     {
-        FillPitcherRole(pitchers, usedInstanceIds, PitcherPosition.SP, LineUpManager.StartingPitcherCount);
-        FillPitcherRole(pitchers, usedInstanceIds, PitcherPosition.RP, LineUpManager.RelieverCount);
-        FillPitcherRole(pitchers, usedInstanceIds, PitcherPosition.CP, LineUpManager.CloserCount);
+        FillPitcherRole(pitchers, usedPlayers, PitcherPosition.SP, LineUpManager.StartingPitcherCount);
+        FillPitcherRole(pitchers, usedPlayers, PitcherPosition.RP, LineUpManager.RelieverCount);
+        FillPitcherRole(pitchers, usedPlayers, PitcherPosition.CP, LineUpManager.CloserCount);
     }
 
     //한 보직의 슬롯을 점수 순으로 앞에서부터 채운다
-    private static void FillPitcherRole(List<Candidate> pitchers, HashSet<int> usedInstanceIds,
+    private static void FillPitcherRole(List<Candidate> pitchers, HashSet<string> usedPlayers,
         PitcherPosition position, int slotCount)
     {
         for (int slotIndex = 0; slotIndex < slotCount; slotIndex++)
         {
-            int index = FindFirstUnused(pitchers, usedInstanceIds, (int)position);
+            int index = FindFirstUnused(pitchers, usedPlayers, (int)position);
 
             if (index == NotFound)
             {
@@ -133,22 +135,22 @@ public static class LineUpAutoFill
                 return;
             }
 
-            usedInstanceIds.Add(pitchers[index].InstanceId);
+            usedPlayers.Add(pitchers[index].PlayerKey);
             LineUpManager.Instance.AssignPitcher(position, slotIndex, pitchers[index].InstanceId);
         }
     }
 
     //남은 타자 중 상위 5명을 벤치에. 벤치는 선택이라 못 채워도 실패가 아니다
-    private static void FillBench(List<Candidate> hitters, HashSet<int> usedInstanceIds)
+    private static void FillBench(List<Candidate> hitters, HashSet<string> usedPlayers)
     {
         for (int benchIndex = 0; benchIndex < LineUpManager.BenchSlotCount; benchIndex++)
         {
-            int index = FindFirstUnused(hitters, usedInstanceIds, AnyPosition);
+            int index = FindFirstUnused(hitters, usedPlayers, AnyPosition);
 
             if (index == NotFound)
                 return;
 
-            usedInstanceIds.Add(hitters[index].InstanceId);
+            usedPlayers.Add(hitters[index].PlayerKey);
             LineUpManager.Instance.AssignBench(benchIndex, hitters[index].InstanceId);
         }
     }
@@ -180,12 +182,12 @@ public static class LineUpAutoFill
         return score;
     }
 
-    //아직 쓰지 않은 후보 중 첫 번째(= 최고 점수). AnyPosition이면 포지션을 따지지 않는다
-    private static int FindFirstUnused(List<Candidate> candidates, HashSet<int> usedInstanceIds, int position)
+    //아직 쓰지 않은 선수 중 첫 번째(= 최고 점수). AnyPosition이면 포지션을 따지지 않는다
+    private static int FindFirstUnused(List<Candidate> candidates, HashSet<string> usedPlayers, int position)
     {
         for (int i = 0; i < candidates.Count; i++)
         {
-            if (usedInstanceIds.Contains(candidates[i].InstanceId))
+            if (usedPlayers.Contains(candidates[i].PlayerKey))
                 continue;
 
             if (position != AnyPosition && candidates[i].Position != position)
@@ -207,12 +209,14 @@ public static class LineUpAutoFill
     private readonly struct Candidate
     {
         public int InstanceId { get; }
+        public string PlayerKey { get; }
         public int Score { get; }
         public int Position { get; }
 
-        public Candidate(int instanceId, int score, int position)
+        public Candidate(int instanceId, string playerKey, int score, int position)
         {
             InstanceId = instanceId;
+            PlayerKey = playerKey;
             Score = score;
             Position = position;
         }
