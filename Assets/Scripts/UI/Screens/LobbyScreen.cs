@@ -11,9 +11,9 @@ using UnityEngine.UI;
 /// </summary>
 public class LobbyScreen : UiScreenBehaviour
 {
-    private const int MenuCount = 11;
+    private const int MenuCount = 10;
     private const int LeagueIndex = 0;
-    private const int AchievementIndex = 10;
+    private const int AchievementIndex = 9;
     //칸 배치: 좌우 여백 · 칸 사이 · 바닥 여백
     private const float SideMargin = 32f;
     private const float Gap = 16f;
@@ -43,8 +43,7 @@ public class LobbyScreen : UiScreenBehaviour
         new MenuSlot("카드 조합", "combine", 2, 0, 3),
         new MenuSlot("카드 분해", "dismantle", 2, 1, 3),
         new MenuSlot("골든글러브 제작", "goldenglove", 2, 2, 3),
-        new MenuSlot("빠른 시작", "quickstart", 1, 1, 2),
-        new MenuSlot("업적", "achievement", 1, 0, 2)
+        new MenuSlot("업적", "achievement", 1, 0, 1)
     };
 
     [SerializeField] private TextMeshProUGUI _lineupText;
@@ -74,7 +73,7 @@ public class LobbyScreen : UiScreenBehaviour
 
         bool lineupReady = LineUpManager.Instance != null && LineUpManager.Instance.IsLineupComplete();
 
-        _lineupText.text = lineupReady ? "라인업 준비 완료" : "라인업에 빈 자리가 있습니다 (리그 입장 불가)";
+        _lineupText.text = GetLineupMessage(lineupReady);
         _lineupText.color = lineupReady ? UiPalette.StatePitching : UiPalette.StateOut;
         _leagueTile.SetInteractable(lineupReady);
         _achievementTile.SetBadgeVisible(AchievementManager.Instance != null && AchievementManager.Instance.HasClaimable());
@@ -179,6 +178,17 @@ public class LobbyScreen : UiScreenBehaviour
         int topRow = RowHeights.Length - 1;
 
         return RowBottom(topRow) + RowHeights[topRow];
+    }
+
+    //라인업 상태 문구. 빈칸은 이어하기에서 채우므로 대개 타순이 겹친 경우만 막힌다
+    private static string GetLineupMessage(bool lineupReady)
+    {
+        if (lineupReady)
+            return "라인업 준비 완료";
+
+        return LineUpManager.Instance != null && LineUpManager.Instance.HasDuplicateBattingOrder()
+            ? "라인업의 타순이 겹칩니다 (리그 입장 불가)"
+            : "라인업에 빈 자리가 있습니다 (리그 입장 불가)";
     }
 
     //메뉴 칸 번호에 맞는 동작을 부른다 (0 = 리그 입장)

@@ -49,11 +49,12 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     }
 
     /// <summary>
-    /// 저장된 진행 상황 불러오기
+    /// 저장된 진행 상황 불러오기. 라인업에 빈칸이 있는 저장이면 채우고 filledSlotCount 로 알린다
     /// </summary>
-    public bool ContinueGame()
+    public bool ContinueGame(out int filledSlotCount)
     {
         _isGameActive = _saveService.Load();
+        filledSlotCount = _isGameActive ? FillEmptyLineUpSlots(PlayerDataManager.Instance.PlayerTeamName) : 0;
 
         return _isGameActive;
     }
@@ -112,15 +113,15 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     }
 
     /// <summary>
-    /// 새 게임 시작 - 팀 지정 + 고른 시작 시그니쳐 1장 지급.
+    /// 새 게임 시작 - 이전 리그 저장 삭제 + 팀 지정 + 고른 시작 시그니쳐 1장 + 라인업을 채울 시작 선수단 지급.
     /// startingCardId 는 그 팀 후보 중 하나여야 하고, 후보가 없는 팀만 NoCardId 로 시작할 수 있다
     /// </summary>
     public bool StartNewGame(string teamName, int startingCardId)
     {
         if (PlayerDataManager.Instance == null || InventoryManager.Instance == null
-            || CardDataManager.Instance == null)
+            || CardDataManager.Instance == null || LineUpManager.Instance == null)
         {
-            Debug.LogError("[GameFlowManager]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / CardData)");
+            Debug.LogError("[GameFlowManager]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / CardData / LineUp)");
             return false;
         }
 
@@ -136,7 +137,12 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         if (!PlayerDataManager.Instance.SetPlayerTeam(teamName))
             return false;
 
+        if (LeagueManager.Instance != null)
+            LeagueManager.Instance.DeleteSavedLeague();
+
         GrantStartingSignatureCard(teamName, startingCardId);
+        FillEmptyLineUpSlots(teamName);
+        LineUpAutoFill.Fill();
         _isGameActive = true;
 
         return true;
@@ -197,6 +203,18 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         }
 
         return false;
+    }
+
+    //빈 라인업 칸을 가진 카드로, 없으면 다른 구단의 무작위 카드로 채운다. 채운 칸 수를 돌려준다
+    private int FillEmptyLineUpSlots(string teamName)
+    {
+        if (_newGameSettings == null)
+        {
+            Debug.LogError("[GameFlowManager]: 게임 설정 > 새 게임 지급이 연결되어 있지 않습니다");
+            return 0;
+        }
+
+        return LineUpGapFiller.Fill(teamName, _newGameSettings.StartingRosterGrade);
     }
 
     //고른 카드가 그 팀 후보인지. 후보가 없는 팀은 카드 없이(NoCardId) 시작하는 것만 맞다

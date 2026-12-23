@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 라인업 편성. 야수 9포지션 · 벤치 5 · 투수 SP5/RP5/CP1을 채운다.
+/// 라인업 편성. 야수 9포지션 · 벤치 5 · 투수 SP5/RP5/CP1. 칸은 교체만 할 수 있고 비울 수 없다.
 /// 포지션·타순·중복 검사는 LineUpManager가 하고 화면은 결과만 보여준다
 /// </summary>
 public class LineUpScreen : UiScreenBehaviour
@@ -43,11 +43,6 @@ public class LineUpScreen : UiScreenBehaviour
         HitterPosition.SS, HitterPosition.LF, HitterPosition.CF, HitterPosition.RF, HitterPosition.DH
     };
 
-    private static readonly string[] HitterSlotLabels =
-    {
-        "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"
-    };
-
     //HitterSlots 순서대로 야구장 자리 (수비 배치 칸 좌상단 기준). CF 를 축으로 좌우대칭 5열 — 바깥 ±403 · 안쪽 ±183
     private static readonly Vector2[] HitterSlotPoints =
     {
@@ -75,7 +70,7 @@ public class LineUpScreen : UiScreenBehaviour
     private readonly List<FieldSlot> _pitcherSlots = new List<FieldSlot>(PitcherSlotCount);
 
     private Action _onBack;
-    private Action<string, int, Func<CardDisplayInfo, bool>, Action<List<int>>> _onPickCard;
+    private Action<string, int, Func<CardDisplayInfo, bool>, Func<CardDisplayInfo, string>, Action<List<int>>> _onPickCard;
     private Action<string, bool> _onNotify;
     private Action<int> _onOpenDetail;
     private Tab _tab = Tab.Hitter;
@@ -84,7 +79,7 @@ public class LineUpScreen : UiScreenBehaviour
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
     /// </summary>
     public void Initialize(Action onBack,
-        Action<string, int, Func<CardDisplayInfo, bool>, Action<List<int>>> onPickCard,
+        Action<string, int, Func<CardDisplayInfo, bool>, Func<CardDisplayInfo, string>, Action<List<int>>> onPickCard,
         Action<string, bool> onNotify, Action<int> onOpenDetail)
     {
         _onBack = onBack;
@@ -136,7 +131,6 @@ public class LineUpScreen : UiScreenBehaviour
         Bind(_hitterTabButton, () => SelectTab(Tab.Hitter));
         Bind(_pitcherTabButton, () => SelectTab(Tab.Pitcher));
         BindButton("AutoFill", AutoFill);
-        BindButton("ClearAll", ClearAll);
         BindButton("BackButton", OnBackClicked);
     }
 
@@ -158,10 +152,7 @@ public class LineUpScreen : UiScreenBehaviour
         UiBuilder.Place(_pitcherTabButton.GetComponent<RectTransform>(), 548f, 110f, 500f, 88f);
 
         Button autoFillButton = UiBuilder.CreateButton(Root, "AutoFill", "자동 편성", 34f, false, AutoFill);
-        UiBuilder.Place(autoFillButton.GetComponent<RectTransform>(), 32f, 212f, 500f, 88f);
-
-        Button clearButton = UiBuilder.CreateButton(Root, "ClearAll", "전체 비우기", 34f, false, ClearAll);
-        UiBuilder.Place(clearButton.GetComponent<RectTransform>(), 548f, 212f, 500f, 88f);
+        UiBuilder.Place(autoFillButton.GetComponent<RectTransform>(), 32f, 212f, FieldWidth, 88f);
 
         _fieldArea = UiBuilder.CreateRect(Root, "Field");
         UiBuilder.Stretch(_fieldArea, 32f, FieldTop, 32f, FieldBottom);
@@ -219,10 +210,10 @@ public class LineUpScreen : UiScreenBehaviour
         for (int i = 0; i < HitterSlots.Length; i++)
         {
             HitterPosition position = HitterSlots[i];
+            LineUpSlot slot = LineUpSlot.ForFielder(position);
 
-            _fieldSlots.Add(new FieldSlot(_formation, HitterSlotLabels[i], HitterSlotPoints[i].x,
-                HitterSlotPoints[i].y, SlotCardWidth, OpenDetail, () => PickHitter(position),
-                () => ClearHitter(position), order => ChangeOrder(position, order)));
+            _fieldSlots.Add(new FieldSlot(_formation, slot.Label, HitterSlotPoints[i].x, HitterSlotPoints[i].y,
+                SlotCardWidth, OpenDetail, () => PickCard(slot), order => ChangeOrder(position, order)));
         }
 
         float step = SmallCardWidth + BenchCardGap;
@@ -230,11 +221,10 @@ public class LineUpScreen : UiScreenBehaviour
 
         for (int i = 0; i < LineUpManager.BenchSlotCount; i++)
         {
-            int benchIndex = i;
+            LineUpSlot slot = LineUpSlot.ForBench(i);
 
-            _benchSlots.Add(new FieldSlot(_formation, $"벤치 {i + 1}", left + i * step,
-                FormationHeight + BenchGap, SmallCardWidth, OpenDetail, () => PickBench(benchIndex),
-                () => ClearBench(benchIndex), null));
+            _benchSlots.Add(new FieldSlot(_formation, slot.Label, left + i * step,
+                FormationHeight + BenchGap, SmallCardWidth, OpenDetail, () => PickCard(slot), null));
         }
     }
 
@@ -294,21 +284,18 @@ public class LineUpScreen : UiScreenBehaviour
         AddPitcherRow(PitcherPosition.CP, LineUpManager.CloserCount, rowStep * 2f);
     }
 
-    //한 행을 가운데 정렬로 깐다. 한 장뿐인 행은 번호 없이 보직만 적는다
+    //한 행을 가운데 정렬로 깐다
     private void AddPitcherRow(PitcherPosition position, int count, float top)
     {
-        string label = position.ToString();
         float step = PitcherCardWidth + PitcherColumnGap;
         float left = (FieldWidth - (count * step - PitcherColumnGap)) * 0.5f;
 
         for (int i = 0; i < count; i++)
         {
-            int slotIndex = i;
-            string slotLabel = count == 1 ? label : $"{label} {i + 1}";
+            LineUpSlot slot = LineUpSlot.ForPitcher(position, i);
 
-            _pitcherSlots.Add(new FieldSlot(_pitcherFormation, slotLabel, left + i * step, top,
-                PitcherCardWidth, OpenDetail, () => PickPitcher(position, slotIndex),
-                () => ClearPitcher(position, slotIndex), null));
+            _pitcherSlots.Add(new FieldSlot(_pitcherFormation, slot.Label, left + i * step, top,
+                PitcherCardWidth, OpenDetail, () => PickCard(slot), null));
         }
     }
 
@@ -335,108 +322,29 @@ public class LineUpScreen : UiScreenBehaviour
         return index;
     }
 
-    //야수 칸을 누르면 그 포지션 카드만 고르는 모달
-    private void PickHitter(HitterPosition slot)
+    //칸을 누르면 그 자리에 설 수 있는 카드를 고르는 모달. 라인업의 다른 칸에 있는 카드를 고르면 두 칸을 맞바꾼다
+    private void PickCard(LineUpSlot slot)
     {
-        (int occupied, int _) = LineUpManager.Instance.GetHitterSlot(slot);
+        string role = slot.Kind == LineUpSlotKind.Pitcher ? "투수" : "야수";
 
-        _onPickCard?.Invoke($"{slot} 자리에 넣을 야수", 1,
-            info => IsHitterAllowed(info, slot, occupied),
-            ids => AssignHitter(slot, ids[0]));
+        _onPickCard?.Invoke($"{slot.Label} 자리에 넣을 {role}", 1,
+            info => LineUpManager.Instance.CanPlace(slot, info.InstanceId),
+            GetSwapNote, ids => PlaceCard(slot, ids[0]));
     }
 
-    //벤치 칸을 누르면 아직 안 쓴 야수를 고르는 모달
-    private void PickBench(int benchIndex)
+    //이미 라인업에 있는 카드면 지금 자리를 알린다
+    private static string GetSwapNote(CardDisplayInfo info)
     {
-        int occupied = LineUpManager.Instance.GetBenchInstanceIds()[benchIndex];
-
-        _onPickCard?.Invoke($"벤치 {benchIndex + 1}에 넣을 야수", 1,
-            info => info.IsHitter && IsPlayerFree(info.InstanceId, occupied),
-            ids => AssignBench(benchIndex, ids[0]));
+        return LineUpManager.Instance.TryFindSlot(info.InstanceId, out LineUpSlot slot)
+            ? $"{slot.Label} 자리와 교체"
+            : null;
     }
 
-    //투수 칸을 누르면 그 보직 카드만 고르는 모달
-    private void PickPitcher(PitcherPosition position, int slotIndex)
+    //고른 카드로 교체한다
+    private void PlaceCard(LineUpSlot slot, int instanceId)
     {
-        int occupied = LineUpManager.Instance.GetPitcherInstanceIds(position)[slotIndex];
-
-        _onPickCard?.Invoke($"{position} {slotIndex + 1}에 넣을 투수", 1,
-            info => IsPitcherAllowed(info, position, occupied),
-            ids => AssignPitcher(position, slotIndex, ids[0]));
-    }
-
-    //라인업에 없는 카드이고 같은 선수의 다른 카드도 없는지. 이번에 바꿔 뺄 카드(occupied)와는 같은 선수여도 된다
-    private static bool IsPlayerFree(int instanceId, int occupied)
-    {
-        return !LineUpManager.Instance.IsCardAssigned(instanceId)
-            && !LineUpManager.Instance.IsPlayerAssigned(instanceId, occupied);
-    }
-
-    //DH는 아무 야수나 가능하고 나머지는 포지션이 같아야 한다
-    private static bool IsHitterAllowed(CardDisplayInfo info, HitterPosition slot, int occupied)
-    {
-        if (!info.IsHitter || !IsPlayerFree(info.InstanceId, occupied))
-            return false;
-
-        if (slot == HitterPosition.DH)
-            return true;
-
-        return HitterPositionParser.TryParse(info.Position, out HitterPosition cardSlot) && cardSlot == slot;
-    }
-
-    //아직 안 쓴 투수 중 보직이 같은 카드
-    private static bool IsPitcherAllowed(CardDisplayInfo info, PitcherPosition position, int occupied)
-    {
-        if (info.IsHitter || !IsPlayerFree(info.InstanceId, occupied))
-            return false;
-
-        return PitcherPositionParser.TryParse(info.Position, out PitcherPosition cardPosition)
-            && cardPosition == position;
-    }
-
-    //고른 야수를 넣는다. 있던 선수는 빼고 비어 있는 가장 작은 타순을 준다
-    private void AssignHitter(HitterPosition slot, int instanceId)
-    {
-        (int occupied, int _) = LineUpManager.Instance.GetHitterSlot(slot);
-
-        if (occupied != LineUpManager.EmptySlot)
-            LineUpManager.Instance.RemoveHitter(slot);
-
-        int order = FindFreeBattingOrder();
-
-        if (order == LineUpManager.EmptySlot)
-        {
-            _onNotify?.Invoke("빈 타순이 없습니다", false);
-            Refresh();
-            return;
-        }
-
-        if (!LineUpManager.Instance.AssignHitter(slot, instanceId, order))
-            _onNotify?.Invoke("배치하지 못했습니다 (포지션 · 타순 · 같은 선수 확인)", false);
-
-        Refresh();
-    }
-
-    //고른 야수를 벤치에 넣는다. 있던 선수는 뺀다
-    private void AssignBench(int benchIndex, int instanceId)
-    {
-        if (LineUpManager.Instance.GetBenchInstanceIds()[benchIndex] != LineUpManager.EmptySlot)
-            LineUpManager.Instance.RemoveBench(benchIndex);
-
-        if (!LineUpManager.Instance.AssignBench(benchIndex, instanceId))
-            _onNotify?.Invoke("벤치에 배치하지 못했습니다", false);
-
-        Refresh();
-    }
-
-    //고른 투수를 보직 칸에 넣는다. 있던 선수는 뺀다
-    private void AssignPitcher(PitcherPosition position, int slotIndex, int instanceId)
-    {
-        if (LineUpManager.Instance.GetPitcherInstanceIds(position)[slotIndex] != LineUpManager.EmptySlot)
-            LineUpManager.Instance.RemovePitcher(position, slotIndex);
-
-        if (!LineUpManager.Instance.AssignPitcher(position, slotIndex, instanceId))
-            _onNotify?.Invoke("배치하지 못했습니다 (보직 · 같은 선수 확인)", false);
+        if (!LineUpManager.Instance.Place(slot, instanceId))
+            _onNotify?.Invoke("교체하지 못했습니다", false);
 
         Refresh();
     }
@@ -447,27 +355,6 @@ public class LineUpScreen : UiScreenBehaviour
         _onOpenDetail?.Invoke(instanceId);
     }
 
-    //야수 칸의 X
-    private void ClearHitter(HitterPosition slot)
-    {
-        LineUpManager.Instance.RemoveHitter(slot);
-        Refresh();
-    }
-
-    //벤치 칸의 X
-    private void ClearBench(int benchIndex)
-    {
-        LineUpManager.Instance.RemoveBench(benchIndex);
-        Refresh();
-    }
-
-    //투수 칸의 X
-    private void ClearPitcher(PitcherPosition position, int slotIndex)
-    {
-        LineUpManager.Instance.RemovePitcher(position, slotIndex);
-        Refresh();
-    }
-
     //타순 ◀ ▶
     private void ChangeOrder(HitterPosition slot, int order)
     {
@@ -475,41 +362,12 @@ public class LineUpScreen : UiScreenBehaviour
         Refresh();
     }
 
-    //아직 아무도 쓰지 않은 타순 중 가장 작은 번호
-    private static int FindFreeBattingOrder()
-    {
-        bool[] taken = new bool[LineUpManager.HitterSlotCount + 1];
-
-        foreach (HitterPosition slot in HitterSlots)
-        {
-            (int instanceId, int order) = LineUpManager.Instance.GetHitterSlot(slot);
-
-            if (instanceId != LineUpManager.EmptySlot && order >= 1 && order <= LineUpManager.HitterSlotCount)
-                taken[order] = true;
-        }
-
-        for (int order = 1; order <= LineUpManager.HitterSlotCount; order++)
-        {
-            if (!taken[order])
-                return order;
-        }
-
-        return LineUpManager.EmptySlot;
-    }
-
-    //자동 편성. 다 채우지 못해도 채운 만큼은 남는다
+    //자동 편성. 모든 칸을 채울 수 없으면 지금 라인업이 그대로 남는다
     private void AutoFill()
     {
         bool filled = LineUpAutoFill.Fill();
 
-        _onNotify?.Invoke(filled ? "라인업을 자동으로 채웠습니다" : "보유 카드가 부족해 다 채우지 못했습니다", filled);
-        Refresh();
-    }
-
-    //전체 비우기
-    private void ClearAll()
-    {
-        LineUpManager.Instance.ClearAll();
+        _onNotify?.Invoke(filled ? "가장 좋은 카드로 편성했습니다" : "보유 카드가 부족해 편성을 바꾸지 못했습니다", filled);
         Refresh();
     }
 
@@ -536,17 +394,11 @@ public class LineUpScreen : UiScreenBehaviour
     //야구장 자리에 놓이는 1칸. 카드 그림 + 포지션 + (야수면) 타순 조절. 누를 때의 동작은 자리마다 고정이라 만들 때 받는다
     private sealed class FieldSlot
     {
-        //카드 오른쪽 아래 모서리에 겹치므로 이름을 덜 가리게 작게
-        private const float ClearSize = 30f;
-        private const float ClearFontSize = 20f;
-
         private readonly CardView _card;
         private readonly TextMeshProUGUI _orderText;
         private readonly Button _orderDownButton;
         private readonly Button _orderUpButton;
-        private readonly Button _clearButton;
         private readonly Action<int> _onOpenDetail;
-        private readonly Action _onClear;
         private readonly Action<int> _onOrderChanged;
         //길게 누름 동작. 칸에 놓인 카드가 바뀌어도 같은 대리자를 쓴다
         private readonly Action _longPressAction;
@@ -556,11 +408,10 @@ public class LineUpScreen : UiScreenBehaviour
         private int _battingOrder;
 
         public FieldSlot(Transform parent, string label, float x, float y, float width,
-            Action<int> onOpenDetail, Action onPick, Action onClear, Action<int> onOrderChanged)
+            Action<int> onOpenDetail, Action onPick, Action<int> onOrderChanged)
         {
             _hasOrder = onOrderChanged != null;
             _onOpenDetail = onOpenDetail;
-            _onClear = onClear;
             _onOrderChanged = onOrderChanged;
             _longPressAction = OnLongPressed;
 
@@ -584,11 +435,6 @@ public class LineUpScreen : UiScreenBehaviour
             _card = CardView.Bake(root, width, false);
             UiBuilder.Place(_card.Root, 0f, cardTop, width, cardHeight);
             _card.SetClickHandler(onPick);
-
-            //한글 폰트에 ✕(U+2715) 글리프가 없어 네모로 깨진다. 기본 라틴 X 를 쓴다
-            _clearButton = UiBuilder.CreateButton(root, "Clear", "X", ClearFontSize, false, OnClearClicked);
-            UiBuilder.Place(_clearButton.GetComponent<RectTransform>(),
-                width - ClearSize, cardTop + cardHeight - ClearSize, ClearSize, ClearSize);
 
             if (!_hasOrder)
                 return;
@@ -623,7 +469,6 @@ public class LineUpScreen : UiScreenBehaviour
                 _card.SetEmpty(string.Empty);
 
             _card.SetLongPressHandler(filled ? _longPressAction : null);
-            _clearButton.gameObject.SetActive(filled);
 
             if (!_hasOrder)
                 return;
@@ -638,12 +483,6 @@ public class LineUpScreen : UiScreenBehaviour
         private void OnLongPressed()
         {
             _onOpenDetail?.Invoke(_instanceId);
-        }
-
-        //X 버튼
-        private void OnClearClicked()
-        {
-            _onClear?.Invoke();
         }
 
         //1번 아래와 9번 위는 없는 타순이라 아무 일도 하지 않는다

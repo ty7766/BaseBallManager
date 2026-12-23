@@ -210,7 +210,6 @@ public class AppFlowController : MonoBehaviour
             () => ShowScreen(_combineScreen),
             () => ShowScreen(_dismantleScreen),
             () => ShowScreen(_goldenGloveCraftScreen),
-            QuickStart,
             () => ShowScreen(_achievementScreen)
         });
 
@@ -243,7 +242,7 @@ public class AppFlowController : MonoBehaviour
         bool hasSave = GameFlowManager.Instance != null && GameFlowManager.Instance.HasSave();
         string notice = hasSave
             ? "저장된 진행이 있습니다"
-            : "새 게임을 시작하면 팀을 고르고 뽑기권을 받습니다";
+            : "새 게임을 시작하면 팀을 고르고 선수단과 뽑기권을 받습니다";
 
         _titleScreen.SetSaveAvailable(hasSave, notice);
         _backdrop.ResetBrushColor();
@@ -270,7 +269,9 @@ public class AppFlowController : MonoBehaviour
     //이어하기. 플레이어 · 리그 · 포스트시즌 저장을 불러오고 로비로
     private void OnContinueRequested()
     {
-        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.ContinueGame())
+        int filledSlotCount = 0;
+
+        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.ContinueGame(out filledSlotCount))
         {
             ShowToast("저장된 진행을 불러오지 못했습니다", false);
             return;
@@ -290,7 +291,7 @@ public class AppFlowController : MonoBehaviour
         if (PlayerDataManager.Instance != null)
             _backdrop.SetTeam(PlayerDataManager.Instance.PlayerTeamName);
 
-        ShowToast("이어하기", true);
+        ShowToast(filledSlotCount > 0 ? $"비어 있던 라인업 {filledSlotCount}칸을 채웠습니다" : "이어하기", true);
         ShowLobby();
     }
 
@@ -313,7 +314,7 @@ public class AppFlowController : MonoBehaviour
         _router.Show(_startingSignatureScreen);
     }
 
-    //팀 · 시작 카드로 새 게임을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
+    //팀 · 시작 카드로 새 게임(라인업이 찬 선수단)을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
     private void StartNewGame(string teamName, int startingCardId)
     {
         if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName, startingCardId))
@@ -325,7 +326,7 @@ public class AppFlowController : MonoBehaviour
         GameFlowManager.Instance.CompleteTutorial();
         _backdrop.SetTeam(teamName);
 
-        ShowToast("뽑기권을 받았습니다. 뽑기 → 라인업 순서로 준비하세요", true);
+        ShowToast("시작 선수단과 뽑기권을 받았습니다", true);
         ShowLobby();
     }
 
@@ -354,21 +355,6 @@ public class AppFlowController : MonoBehaviour
         _currencyInfoPopup.Show(type);
     }
 
-    //뽑기와 라인업을 한 번에 처리해 바로 리그에 들어갈 수 있게 한다
-    private void QuickStart()
-    {
-        if (!RosterBootstrapper.Prepare())
-        {
-            ShowToast("뽑기권이 모자라 라인업을 다 채우지 못했습니다", false);
-            _lobbyScreen.Refresh();
-            return;
-        }
-
-        AutoSave();
-        ShowToast("자동 뽑기와 라인업 편성을 마쳤습니다", true);
-        _lobbyScreen.Refresh();
-    }
-
     //카드 · 재화를 바꾸는 화면은 모두 로비에서 들어가고 로비로 나오므로 로비 복귀가 저장 시점이다
     private static void AutoSave()
     {
@@ -384,7 +370,7 @@ public class AppFlowController : MonoBehaviour
 
         if (LineUpManager.Instance == null || !LineUpManager.Instance.IsLineupComplete())
         {
-            ShowToast("라인업을 먼저 채워야 리그에 입장할 수 있습니다", false);
+            ShowToast("라인업을 완성해야 리그에 입장할 수 있습니다", false);
             return;
         }
 
@@ -666,10 +652,10 @@ public class AppFlowController : MonoBehaviour
     }
 
     //카드 선택 모달. 선택이 끝나면 모달을 닫고 콜백을 넘긴다
-    private void OpenCardPicker(string title, int count,
-        Func<CardDisplayInfo, bool> canSelect, Action<List<int>> onPicked)
+    private void OpenCardPicker(string title, int count, Func<CardDisplayInfo, bool> canSelect,
+        Func<CardDisplayInfo, string> getNote, Action<List<int>> onPicked)
     {
-        _cardPickerScreen.Open(title, count, canSelect, ids =>
+        _cardPickerScreen.Open(title, count, canSelect, getNote, ids =>
         {
             _router.HideOverlay(_cardPickerScreen);
             onPicked?.Invoke(ids);

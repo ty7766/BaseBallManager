@@ -28,7 +28,6 @@ ICONS = {
     "combine": "flask",
     "dismantle": "recycle",
     "goldenglove": "trophy",
-    "quickstart": "lightning",
     "lobby": "house",
     "postseason": "crown",
     "consecutive": "repeat",

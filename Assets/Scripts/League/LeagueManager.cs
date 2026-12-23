@@ -227,15 +227,12 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         PostSeasonSaveData saveData = _postSeasonSaveService.Load();
 
-        if (saveData == null)
+        if (saveData == null || !IsPlayerTeamSave(saveData.PlayerTeamName))
             return false;
 
         LeagueTier tier = (LeagueTier)saveData.Tier;
 
         if (!AiRosterManager.Instance.BuildRosters(tier))
-            return false;
-
-        if (!PlayerDataManager.Instance.SetPlayerTeam(saveData.PlayerTeamName))
             return false;
 
         LeagueGameContextFactory contextFactory =
@@ -353,13 +350,10 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
 
         LeagueSeason season = _saveService.Load();
 
-        if (season == null)
+        if (season == null || !IsPlayerTeamSave(season.PlayerTeamName))
             return false;
 
         if (!AiRosterManager.Instance.BuildRosters(season.Tier))
-            return false;
-
-        if (!PlayerDataManager.Instance.SetPlayerTeam(season.PlayerTeamName))
             return false;
 
         _runner = new LeagueRunner(season, AiRosterManager.Instance.Rosters, _settings.PitcherPullThreshold, _interruptHandler);
@@ -521,6 +515,16 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return true;
 
         Debug.LogError("[LeagueManager]: 시작된 포스트시즌이 없습니다");
+        return false;
+    }
+
+    //지금 플레이어 구단의 저장인지. 다른 구단이면 이전 게임이 남긴 것이라 불러오지 않는다
+    private static bool IsPlayerTeamSave(string savedTeamName)
+    {
+        if (savedTeamName == PlayerDataManager.Instance.PlayerTeamName)
+            return true;
+
+        Debug.LogWarning($"[LeagueManager]: 이전 게임({savedTeamName})의 리그 저장이라 불러오지 않습니다");
         return false;
     }
 

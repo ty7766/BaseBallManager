@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 카드 선택 모달. 강화 · 훈련 · 조합 · 분해 · 라인업이 같은 화면을 공유한다.
+/// 카드 선택 모달. 라인업에서 한 칸에 넣을 카드를 고를 때 덮어 띄운다.
 /// 필요 장수가 1장이면 누르는 즉시 확정된다
 /// </summary>
 public class CardPickerScreen : UiScreenBehaviour
@@ -21,9 +21,12 @@ public class CardPickerScreen : UiScreenBehaviour
 
     private readonly List<int> _selectedIds = new List<int>(4);
     private readonly List<int> _candidateIds = new List<int>(64);
+    //쪽지가 붙은 카드는 따로 모아 목록 뒤에 잇는다
+    private readonly List<int> _notedIds = new List<int>(32);
 
     private Action _onCancel;
     private Func<CardDisplayInfo, bool> _canSelect;
+    private Func<CardDisplayInfo, string> _getNote;
     private Action<List<int>> _onConfirm;
     private int _requiredCount = 1;
 
@@ -36,14 +39,16 @@ public class CardPickerScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 선택 모달을 연다. canSelect가 false인 카드는 목록에서 뺀다
+    /// 선택 모달을 연다. canSelect가 false인 카드는 목록에서 빼고, getNote가 돌려주는 쪽지를 카드에 얹는다
     /// </summary>
-    public void Open(string title, int requiredCount,
-        Func<CardDisplayInfo, bool> canSelect, Action<List<int>> onConfirm)
+    public void Open(string title, int requiredCount, Func<CardDisplayInfo, bool> canSelect,
+        Func<CardDisplayInfo, string> getNote, Action<List<int>> onConfirm)
     {
         _titleText.text = title;
         _requiredCount = Mathf.Max(1, requiredCount);
         _canSelect = canSelect;
+        _getNote = getNote;
+        _grid.SetNote(getNote);
         _onConfirm = onConfirm;
 
         _selectedIds.Clear();
@@ -114,13 +119,14 @@ public class CardPickerScreen : UiScreenBehaviour
         _grid.ScrollToTop();
     }
 
-    //필터를 통과하고 선택 가능한 카드만 깐다
+    //필터를 통과하고 선택 가능한 카드만 깐다. 쪽지가 붙은 카드(이미 라인업에 있는 카드)는 뒤로 보낸다
     private void Refresh()
     {
         if (InventoryManager.Instance == null)
             return;
 
         _candidateIds.Clear();
+        _notedIds.Clear();
 
         List<CardInstance> filtered = InventoryManager.Instance.GetFiltered(_filterButton.CurrentFilter);
 
@@ -132,9 +138,13 @@ public class CardPickerScreen : UiScreenBehaviour
             if (_canSelect != null && !_canSelect(info))
                 continue;
 
-            _candidateIds.Add(card.InstanceId);
+            if (_getNote == null || string.IsNullOrEmpty(_getNote(info)))
+                _candidateIds.Add(card.InstanceId);
+            else
+                _notedIds.Add(card.InstanceId);
         }
 
+        _candidateIds.AddRange(_notedIds);
         _grid.SetCards(_candidateIds);
         _grid.SetSelection(_selectedIds);
 

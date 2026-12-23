@@ -25,6 +25,11 @@ public class CardCellView
     private const string BorderName = "Border";
     private const string BlockedDimName = "BlockedDim";
     private const string BlockedTextName = "BlockedText";
+    //쪽지 띠 — 이름 띠 바로 위에 가로로 깔린다
+    private const float NoteTop = 296f;
+    private const float NoteHeight = 58f;
+    private const float NoteFontSize = 34f;
+    private const float NoteAlpha = 0.82f;
 
     public RectTransform Root => _root;
     public int InstanceId { get; private set; }
@@ -46,6 +51,8 @@ public class CardCellView
     private Action<int> _onLongPress;
     private Image _checkDim;
     private Image _checkMark;
+    private Image _noteBand;
+    private TextMeshProUGUI _noteText;
     private bool _checkStyle;
     private bool _selected;
 
@@ -77,6 +84,23 @@ public class CardCellView
         _blockedDim.gameObject.SetActive(blocked);
         _blockedText.text = reason;
         _card.SetClickHandler(blocked || _onClick == null ? null : _clickAction);
+    }
+
+    /// <summary>
+    /// 고를 수 있는 카드 위에 짧은 쪽지를 얹는다 (교체할 라인업 자리). note 가 비면 걷어낸다
+    /// </summary>
+    public void SetNote(string note)
+    {
+        bool visible = !string.IsNullOrEmpty(note);
+
+        if (visible && _noteBand == null)
+            CreateNoteBand();
+
+        if (_noteBand == null)
+            return;
+
+        _noteBand.gameObject.SetActive(visible);
+        _noteText.text = note;
     }
 
     /// <summary>
@@ -150,6 +174,7 @@ public class CardCellView
         SetSelected(false);
         SetDimmed(false);
         SetBlocked(null);
+        SetNote(null);
     }
 
     /// <summary>
@@ -302,6 +327,18 @@ public class CardCellView
             return;
 
         _checkDim = CreateCheckOverlay(_root, out _checkMark);
+    }
+
+    //쪽지는 카드 선택 창에서만 쓰므로 처음 필요할 때 만든다
+    private void CreateNoteBand()
+    {
+        _noteBand = UiBuilder.CreateImage(_root, "Note", UiPalette.WithAlpha(UiPalette.BgApp, NoteAlpha));
+        UiBuilder.Place(_noteBand.rectTransform, 0f, NoteTop, CellWidth, NoteHeight);
+        _noteBand.raycastTarget = false;
+
+        _noteText = UiBuilder.CreateText(_noteBand.transform, "NoteText", NoteFontSize, UiPalette.AccentGold,
+            TextAlignmentOptions.Center);
+        UiBuilder.Stretch(_noteText.rectTransform, 0f, 0f, 0f, 0f);
     }
 
     //누른 카드 번호를 넘긴다

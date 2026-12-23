@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 라인업 슬롯 관리 - 야수 9 + 벤치 5 + 투수 11(SP5·RP5·CP1). 연도 · 팀이 달라도 같은 선수는 한 번만 넣는다
+/// 라인업 슬롯 관리 - 야수 9 + 벤치 5 + 투수 11(SP5·RP5·CP1). 연도 · 팀이 달라도 같은 선수는 한 번만 넣는다.
+/// 찬 칸은 다른 카드로 교체할 수만 있고 비울 수 없다 (편성 카드를 빼서 분해하지 못하게)
 /// </summary>
 public class LineUpManager : SingletonBehaviour<LineUpManager>
 {
@@ -37,6 +38,13 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     /// </summary>
     public const int CloserCount = 1;
 
+    /// <summary>
+    /// 라인업 전체 칸. 들어갈 카드가 적은 자리부터 늘어놓아 앞에서부터 채워도 막히지 않는다
+    /// </summary>
+    public static IReadOnlyList<LineUpSlot> Slots => AllSlots;
+
+    private static readonly LineUpSlot[] AllSlots = BuildSlots();
+
     private readonly Dictionary<HitterPosition, (int instanceId, int battingOrder)> _hitterSlots =
         new Dictionary<HitterPosition, (int instanceId, int battingOrder)>(HitterSlotCount);
 
@@ -56,7 +64,7 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
 
     /// <summary>
     /// 빈 야수 슬롯에 카드를 배치한다 (타순 1~9, 포지션 일치 필요. DH는 아무 야수나 가능).
-    /// 이미 차 있는 슬롯은 RemoveHitter로 비운 뒤 배치한다
+    /// 이미 차 있는 슬롯은 Place 로 교체한다
     /// </summary>
     public bool AssignHitter(HitterPosition slot, int instanceId, int battingOrder)
     {
@@ -89,22 +97,6 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     }
 
     /// <summary>
-    /// 야수 슬롯을 비운다
-    /// </summary>
-    public bool RemoveHitter(HitterPosition slot)
-    {
-        if (_hitterSlots[slot].instanceId == EmptySlot)
-        {
-            Debug.LogWarning($"[LineUpManager]: {slot} 슬롯이 이미 비어 있습니다");
-            return false;
-        }
-
-        _hitterSlots[slot] = (EmptySlot, 0);
-
-        return true;
-    }
-
-    /// <summary>
     /// 벤치 슬롯에 카드를 배치한다
     /// </summary>
     public bool AssignBench(int benchIndex, int instanceId)
@@ -128,28 +120,6 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
             return false;
 
         _benchSlots[benchIndex] = instanceId;
-
-        return true;
-    }
-
-    /// <summary>
-    /// 벤치 슬롯을 비운다
-    /// </summary>
-    public bool RemoveBench(int benchIndex)
-    {
-        if (benchIndex < 0 || benchIndex >= _benchSlots.Length)
-        {
-            Debug.LogWarning($"[LineUpManager]: 벤치 슬롯 번호가 범위를 벗어났습니다 ({benchIndex})");
-            return false;
-        }
-
-        if (_benchSlots[benchIndex] == EmptySlot)
-        {
-            Debug.LogWarning($"[LineUpManager]: {benchIndex}번 벤치 슬롯이 이미 비어 있습니다");
-            return false;
-        }
-
-        _benchSlots[benchIndex] = EmptySlot;
 
         return true;
     }
@@ -199,27 +169,86 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     }
 
     /// <summary>
-    /// 투수 슬롯을 비운다
+    /// 그 칸에 카드를 놓을 수 있는지. 이미 라인업에 있는 카드는 두 칸을 맞바꿀 수 있을 때만 된다
     /// </summary>
-    public bool RemovePitcher(PitcherPosition position, int slotIndex)
+    public bool CanPlace(LineUpSlot slot, int instanceId)
     {
-        int[] slots = _pitcherSlots[position];
+        int occupantId = GetInstanceId(slot);
 
-        if (slotIndex < 0 || slotIndex >= slots.Length)
+        if (instanceId == occupantId || !slot.Accepts(FindMasterData(instanceId)))
+            return false;
+
+        if (TryFindSlot(instanceId, out LineUpSlot source))
+            return occupantId != EmptySlot && source.Accepts(FindMasterData(occupantId));
+
+        return !IsPlayerAssigned(instanceId, occupantId);
+    }
+
+    /// <summary>
+    /// 그 칸의 카드를 교체한다. 이미 라인업에 있는 카드면 두 칸을 맞바꾼다. 놓을 수 없으면 아무것도 바꾸지 않는다
+    /// </summary>
+    public bool Place(LineUpSlot slot, int instanceId)
+    {
+        if (!CanPlace(slot, instanceId))
         {
-            Debug.LogWarning($"[LineUpManager]: {position} 슬롯 번호가 범위를 벗어났습니다 ({slotIndex})");
+            Debug.LogWarning($"[LineUpManager]: {slot.Label} 자리에 놓을 수 없는 카드입니다 (instanceId {instanceId})");
             return false;
         }
 
-        if (slots[slotIndex] == EmptySlot)
-        {
-            Debug.LogWarning($"[LineUpManager]: {position} {slotIndex}번 슬롯이 이미 비어 있습니다");
-            return false;
-        }
-
-        slots[slotIndex] = EmptySlot;
+        if (TryFindSlot(instanceId, out LineUpSlot source))
+            Swap(slot, source);
+        else
+            SetInstanceId(slot, instanceId);
 
         return true;
+    }
+
+    /// <summary>
+    /// 그 칸에 놓인 카드. 비어 있으면 EmptySlot
+    /// </summary>
+    public int GetInstanceId(LineUpSlot slot)
+    {
+        return slot.Kind switch
+        {
+            LineUpSlotKind.Fielder => _hitterSlots[slot.HitterPosition].instanceId,
+            LineUpSlotKind.Bench => _benchSlots[slot.Index],
+            _ => _pitcherSlots[slot.PitcherPosition][slot.Index]
+        };
+    }
+
+    /// <summary>
+    /// 카드가 놓인 칸을 찾는다. 라인업에 없으면 false
+    /// </summary>
+    public bool TryFindSlot(int instanceId, out LineUpSlot slot)
+    {
+        if (instanceId != EmptySlot)
+        {
+            foreach (LineUpSlot candidate in AllSlots)
+            {
+                if (GetInstanceId(candidate) != instanceId)
+                    continue;
+
+                slot = candidate;
+                return true;
+            }
+        }
+
+        slot = default;
+        return false;
+    }
+
+    /// <summary>
+    /// 벤치까지 통틀어 빈칸이 있는지
+    /// </summary>
+    public bool HasEmptySlot()
+    {
+        foreach (LineUpSlot slot in AllSlots)
+        {
+            if (GetInstanceId(slot) == EmptySlot)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -321,31 +350,7 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     /// </summary>
     public bool IsCardAssigned(int instanceId)
     {
-        if (instanceId == EmptySlot)
-            return false;
-
-        foreach ((int instanceId, int battingOrder) hitter in _hitterSlots.Values)
-        {
-            if (hitter.instanceId == instanceId)
-                return true;
-        }
-
-        foreach (int benchInstanceId in _benchSlots)
-        {
-            if (benchInstanceId == instanceId)
-                return true;
-        }
-
-        foreach (int[] slots in _pitcherSlots.Values)
-        {
-            foreach (int pitcherInstanceId in slots)
-            {
-                if (pitcherInstanceId == instanceId)
-                    return true;
-            }
-        }
-
-        return false;
+        return TryFindSlot(instanceId, out LineUpSlot _);
     }
 
     /// <summary>
@@ -355,28 +360,20 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     {
         CardMasterData player = FindMasterData(instanceId);
 
-        if (player == null)
-            return false;
+        return player != null && IsPlayerAssigned(player, replacedInstanceId);
+    }
 
-        foreach ((int instanceId, int battingOrder) hitter in _hitterSlots.Values)
+    /// <summary>
+    /// 아직 갖고 있지 않은 카드라도 같은 선수가 라인업에 있는지 본다
+    /// </summary>
+    public bool IsPlayerAssigned(CardMasterData player, int replacedInstanceId = EmptySlot)
+    {
+        foreach (LineUpSlot slot in AllSlots)
         {
-            if (hitter.instanceId != replacedInstanceId && IsSamePlayer(hitter.instanceId, player))
+            int assignedId = GetInstanceId(slot);
+
+            if (assignedId != replacedInstanceId && IsSamePlayer(assignedId, player))
                 return true;
-        }
-
-        foreach (int benchInstanceId in _benchSlots)
-        {
-            if (benchInstanceId != replacedInstanceId && IsSamePlayer(benchInstanceId, player))
-                return true;
-        }
-
-        foreach (int[] slots in _pitcherSlots.Values)
-        {
-            foreach (int pitcherInstanceId in slots)
-            {
-                if (pitcherInstanceId != replacedInstanceId && IsSamePlayer(pitcherInstanceId, player))
-                    return true;
-            }
         }
 
         return false;
@@ -444,6 +441,93 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
 
         foreach (int[] slots in _pitcherSlots.Values)
             Array.Fill(slots, EmptySlot);
+    }
+
+    //전체 칸 목록. 수비 포지션을 먼저 채워야 지명타자 · 벤치가 그 포지션의 카드를 먼저 가져가지 않는다
+    private static LineUpSlot[] BuildSlots()
+    {
+        List<LineUpSlot> slots = new List<LineUpSlot>(HitterSlotCount + BenchSlotCount
+            + StartingPitcherCount + RelieverCount + CloserCount)
+        {
+            LineUpSlot.ForFielder(HitterPosition.CF),
+            LineUpSlot.ForFielder(HitterPosition.SS),
+            LineUpSlot.ForFielder(HitterPosition.C),
+            LineUpSlot.ForFielder(HitterPosition.SB),
+            LineUpSlot.ForFielder(HitterPosition.TB),
+            LineUpSlot.ForFielder(HitterPosition.FB),
+            LineUpSlot.ForFielder(HitterPosition.LF),
+            LineUpSlot.ForFielder(HitterPosition.RF),
+            LineUpSlot.ForFielder(HitterPosition.DH)
+        };
+
+        for (int i = 0; i < BenchSlotCount; i++)
+            slots.Add(LineUpSlot.ForBench(i));
+
+        AddPitcherSlots(slots, PitcherPosition.CP, CloserCount);
+        AddPitcherSlots(slots, PitcherPosition.SP, StartingPitcherCount);
+        AddPitcherSlots(slots, PitcherPosition.RP, RelieverCount);
+
+        return slots.ToArray();
+    }
+
+    //한 보직의 칸을 번호 순으로 더한다
+    private static void AddPitcherSlots(List<LineUpSlot> slots, PitcherPosition position, int count)
+    {
+        for (int i = 0; i < count; i++)
+            slots.Add(LineUpSlot.ForPitcher(position, i));
+    }
+
+    //두 칸을 맞바꾼다. 야수끼리 수비 자리를 바꾸면 타순은 선수를 따라간다
+    private void Swap(LineUpSlot left, LineUpSlot right)
+    {
+        if (left.Kind == LineUpSlotKind.Fielder && right.Kind == LineUpSlotKind.Fielder)
+        {
+            (_hitterSlots[left.HitterPosition], _hitterSlots[right.HitterPosition]) =
+                (_hitterSlots[right.HitterPosition], _hitterSlots[left.HitterPosition]);
+            return;
+        }
+
+        int leftId = GetInstanceId(left);
+
+        SetInstanceId(left, GetInstanceId(right));
+        SetInstanceId(right, leftId);
+    }
+
+    //칸의 카드만 바꾼다. 야수 자리는 있던 타순을 물려받고, 비어 있었으면 남는 가장 앞 타순을 받는다
+    private void SetInstanceId(LineUpSlot slot, int instanceId)
+    {
+        switch (slot.Kind)
+        {
+            case LineUpSlotKind.Fielder:
+                (int occupantId, int battingOrder) = _hitterSlots[slot.HitterPosition];
+                _hitterSlots[slot.HitterPosition] = (instanceId, occupantId == EmptySlot ? FindFreeBattingOrder() : battingOrder);
+                break;
+            case LineUpSlotKind.Bench:
+                _benchSlots[slot.Index] = instanceId;
+                break;
+            case LineUpSlotKind.Pitcher:
+                _pitcherSlots[slot.PitcherPosition][slot.Index] = instanceId;
+                break;
+        }
+    }
+
+    //아직 아무도 쓰지 않은 타순 중 가장 앞 번호. 빈칸이 있으면 반드시 하나는 남는다
+    private int FindFreeBattingOrder()
+    {
+        int taken = 0;
+
+        foreach ((int instanceId, int battingOrder) hitter in _hitterSlots.Values)
+        {
+            if (hitter.instanceId != EmptySlot)
+                taken |= 1 << hitter.battingOrder;
+        }
+
+        int order = 1;
+
+        while ((taken & (1 << order)) != 0)
+            order++;
+
+        return order;
     }
 
     //이미 배치된 카드이거나 같은 선수의 다른 카드가 라인업에 있으면 배치할 수 없다
