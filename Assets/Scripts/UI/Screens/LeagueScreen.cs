@@ -106,6 +106,19 @@ public class LeagueScreen : UiScreenBehaviour
         }
     }
 
+    /// <summary>
+    /// 교체 모드 스위치 위치와 설명 문구만 바꾼다 (화면 전체는 다시 그리지 않는다)
+    /// </summary>
+    public void RefreshMode(SubstitutionMode substitutionMode)
+    {
+        bool isManual = substitutionMode == SubstitutionMode.Manual;
+
+        _modeSwitch.SetMode(isManual);
+        _modeHintText.text = isManual
+            ? "자동 교체에 더해 경기 중 일시정지로 직접 교체"
+            : "자동 교체만 · 경기 중에는 멈출 수 없음";
+    }
+
     protected override void BindEvents()
     {
         Bind(_startTile.Button, OnStartClicked);
@@ -242,17 +255,6 @@ public class LeagueScreen : UiScreenBehaviour
         _opponentLogo.SetVisible(false);
         _opponentField.color = Color.clear;
         _opponentEdgeEmblem.enabled = false;
-    }
-
-    //교체 모드 스위치 위치와 설명 문구
-    private void RefreshMode(SubstitutionMode substitutionMode)
-    {
-        bool isManual = substitutionMode == SubstitutionMode.Manual;
-
-        _modeSwitch.SetMode(isManual);
-        _modeHintText.text = isManual
-            ? "자동 교체에 더해 경기 중 일시정지로 직접 교체"
-            : "자동 교체만 · 경기 중에는 멈출 수 없음";
     }
 
     //경기 시작 칸

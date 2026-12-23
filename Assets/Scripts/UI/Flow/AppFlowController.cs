@@ -421,7 +421,7 @@ public class AppFlowController : MonoBehaviour
             : SubstitutionMode.Manual;
 
         PlayerDataManager.Instance.SetSubstitutionMode(next);
-        ShowLeague();
+        _leagueScreen.RefreshMode(next);
     }
 
     //시즌 보상을 받고 다음 단계로 넘긴다 (144경기 리그는 가을야구로)

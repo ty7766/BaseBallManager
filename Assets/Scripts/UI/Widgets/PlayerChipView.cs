@@ -17,6 +17,8 @@ public class PlayerChipView : UiWidgetBehaviour
     private const float TextGap = 18f;
     private const float OvrWidth = 72f;
     private const float OvrGap = 8f;
+    private const string HitterRole = "타자";
+    private const string PitcherRole = "투수";
 
     //아직 아무도 그리지 않은 칩
     private const int NoShownPlayer = int.MinValue;
@@ -36,11 +38,11 @@ public class PlayerChipView : UiWidgetBehaviour
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점)
     /// </summary>
-    public static PlayerChipView Bake(Transform parent, string roleLabel, float width, bool alignRight)
+    public static PlayerChipView Bake(Transform parent, float width, bool alignRight)
     {
         PlayerChipView view = CreateNode<PlayerChipView>(parent, "PlayerChip");
 
-        view.BuildWidget(roleLabel, width, alignRight);
+        view.BuildWidget(width, alignRight);
 
         return view;
     }
@@ -53,6 +55,7 @@ public class PlayerChipView : UiWidgetBehaviour
         if (!TryUpdateShownPlayer(snapshot.InstanceId, snapshot.OVR, battingOrder, isPlayerCard))
             return;
 
+        _roleText.text = HitterRole;
         _nameText.text = snapshot.Name;
         _detailText.text = $"'{PlayerLabelFormat.Year(snapshot.Year)} · {snapshot.Position} · {battingOrder}번";
         ApplyCard(snapshot.InstanceId, snapshot.OVR, isPlayerCard);
@@ -66,13 +69,14 @@ public class PlayerChipView : UiWidgetBehaviour
         if (!TryUpdateShownPlayer(snapshot.InstanceId, snapshot.OVR, 0, isPlayerCard))
             return;
 
+        _roleText.text = PitcherRole;
         _nameText.text = snapshot.Name;
         _detailText.text = $"'{PlayerLabelFormat.Year(snapshot.Year)} · {snapshot.Position}";
         ApplyCard(snapshot.InstanceId, snapshot.OVR, isPlayerCard);
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(string roleLabel, float width, bool alignRight)
+    private void BuildWidget(float width, bool alignRight)
     {
         UiBuilder.Place(Root, 0f, 0f, width, ChipHeight);
 
@@ -84,7 +88,7 @@ public class PlayerChipView : UiWidgetBehaviour
         TextAlignmentOptions align = alignRight ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
 
         _ovrText = BroadcastPanel.CreateNumber(Root, "Ovr", 44f, UiPalette.Text1, align);
-        _roleText = UiBuilder.CreateLabel(Root, "Role", roleLabel, 24f, UiPalette.Text3, align);
+        _roleText = UiBuilder.CreateLabel(Root, "Role", HitterRole, 24f, UiPalette.Text3, align);
         _nameText = UiBuilder.CreateText(Root, "Name", 40f, UiPalette.Text1, align);
         _nameText.fontStyle = FontStyles.Bold;
         _nameText.overflowMode = TextOverflowModes.Ellipsis;
@@ -125,7 +129,7 @@ public class PlayerChipView : UiWidgetBehaviour
             _ovrText.color = CardVisualLookup.GetTypeColor(info.CardType);
     }
 
-    //그려진 선수와 다를 때만 기록하고 true.
+    //그려진 선수와 다를 때만 기록하고 true. 투수는 타순이 0 이라 타자와 섞이지 않는다
     private bool TryUpdateShownPlayer(int instanceId, int ovr, int battingOrder, bool isPlayerCard)
     {
         if (instanceId == _shownInstanceId && ovr == _shownOvr && battingOrder == _shownBattingOrder && isPlayerCard == _shownIsPlayerCard)

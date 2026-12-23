@@ -14,19 +14,12 @@ public class LiveGameScreen : UiScreenBehaviour
     private const float MatchupGap = 12f;
     private const float DiamondPanelWidth = 196f;
     private const float FooterHeight = 120f;
-    private const float ChipInset = 18f;
-    private const float ChipTop = 16f;
     private const float DiamondSize = 150f;
-    private const float StaminaHeight = 40f;
-    private const float BottomLineTop = ChipTop + PlayerChipView.ChipHeight + 14f;
-    private const float NextLabelWidth = 116f;
 
     [SerializeField] private ScoreboardView _scoreboard;
     [SerializeField] private BaseDiamondView _diamond;
-    [SerializeField] private PlayerChipView _batterChip;
-    [SerializeField] private PlayerChipView _pitcherChip;
-    [SerializeField] private StaminaBarView _staminaBar;
-    [SerializeField] private TextMeshProUGUI _nextBatterText;
+    [SerializeField] private MatchupSideView _awaySide;
+    [SerializeField] private MatchupSideView _homeSide;
     [SerializeField] private PlayLogView _playLog;
     [SerializeField] private Button _pauseButton;
     [SerializeField] private Image _pauseIcon;
@@ -84,6 +77,8 @@ public class LiveGameScreen : UiScreenBehaviour
 
         bool isAwayAttacking = state.IsTopInning;
         bool batterIsPlayerCard = isAwayAttacking != _isPlayerHome;
+        MatchupSideView battingSide = isAwayAttacking ? _awaySide : _homeSide;
+        MatchupSideView pitchingSide = isAwayAttacking ? _homeSide : _awaySide;
 
         HitterSnapshot[] battingLineup = isAwayAttacking ? context.AwayLineup : context.HomeLineup;
         int battingIndex = isAwayAttacking ? state.AwayBattingIndex : state.HomeBattingIndex;
@@ -92,16 +87,10 @@ public class LiveGameScreen : UiScreenBehaviour
         {
             HitterSnapshot nextBatter = battingLineup[(battingIndex + 1) % battingLineup.Length];
 
-            _batterChip.SetHitter(battingLineup[battingIndex], battingIndex + 1, batterIsPlayerCard);
-            _nextBatterText.text = nextBatter.DisplayName;
+            battingSide.ShowBatting(battingLineup[battingIndex], battingIndex + 1, nextBatter, batterIsPlayerCard);
         }
 
-        PitcherState pitcherState = isAwayAttacking ? state.HomePitcherState : state.AwayPitcherState;
-
-        if (pitcherState != null)
-            _pitcherChip.SetPitcher(pitcherState.Snapshot, !batterIsPlayerCard);
-
-        _staminaBar.Refresh(pitcherState);
+        pitchingSide.ShowPitching(isAwayAttacking ? state.HomePitcherState : state.AwayPitcherState, !batterIsPlayerCard);
     }
 
     /// <summary>
@@ -204,39 +193,22 @@ public class LiveGameScreen : UiScreenBehaviour
         _pauseIcon.gameObject.SetActive(false);
     }
 
-    //타자 판 · 루 판 · 투수 판을 떼어 둔다. 타자 판 아래엔 다음 타자, 투수 판 아래엔 체력 바
+    //원정 선수 판 · 루 판 · 홈 선수 판을 떼어 둔다. 자리는 위 스코어보드의 팀 자리와 같다
     private void BuildMatchup(float top)
     {
         float sideWidth = (ScoreboardView.BoardWidth - DiamondPanelWidth - MatchupGap * 2f) * 0.5f;
-        float chipWidth = sideWidth - ChipInset * 2f;
 
-        RectTransform batterPanel = BroadcastPanel.Create(Root, "BatterPanel").rectTransform;
-        UiBuilder.Place(batterPanel, SideMargin, top, sideWidth, MatchupHeight);
+        _awaySide = MatchupSideView.Bake(Root, "AwaySide", sideWidth, MatchupHeight, false);
+        UiBuilder.Place(_awaySide.Root, SideMargin, top, sideWidth, MatchupHeight);
 
         RectTransform diamondPanel = BroadcastPanel.Create(Root, "DiamondPanel").rectTransform;
         UiBuilder.Place(diamondPanel, SideMargin + sideWidth + MatchupGap, top, DiamondPanelWidth, MatchupHeight);
 
-        RectTransform pitcherPanel = BroadcastPanel.Create(Root, "PitcherPanel").rectTransform;
-        UiBuilder.PlaceRight(pitcherPanel, SideMargin, top, sideWidth, MatchupHeight);
-
-        _batterChip = PlayerChipView.Bake(batterPanel, "타자", chipWidth, false);
-        UiBuilder.Place(_batterChip.Root, ChipInset, ChipTop, chipWidth, PlayerChipView.ChipHeight);
-
-        TextMeshProUGUI nextLabel = UiBuilder.CreateLabel(batterPanel, "NextLabel", "다음 타자", 22f, UiPalette.Text3);
-        UiBuilder.Place(nextLabel.rectTransform, ChipInset, BottomLineTop, NextLabelWidth, StaminaHeight);
-
-        _nextBatterText = UiBuilder.CreateText(batterPanel, "NextBatter", 28f, UiPalette.Text2);
-        UiBuilder.Place(_nextBatterText.rectTransform, ChipInset + NextLabelWidth, BottomLineTop, chipWidth - NextLabelWidth, StaminaHeight);
-        _nextBatterText.overflowMode = TextOverflowModes.Ellipsis;
-
         _diamond = BaseDiamondView.Bake(diamondPanel, DiamondSize);
         UiBuilder.Place(_diamond.Root, (DiamondPanelWidth - DiamondSize) * 0.5f, (MatchupHeight - DiamondSize) * 0.5f, DiamondSize, DiamondSize);
 
-        _pitcherChip = PlayerChipView.Bake(pitcherPanel, "투수", chipWidth, true);
-        UiBuilder.PlaceRight(_pitcherChip.Root, ChipInset, ChipTop, chipWidth, PlayerChipView.ChipHeight);
-
-        _staminaBar = StaminaBarView.Bake(pitcherPanel, chipWidth, StaminaHeight);
-        UiBuilder.PlaceRight(_staminaBar.Root, ChipInset, BottomLineTop, chipWidth, StaminaHeight);
+        _homeSide = MatchupSideView.Bake(Root, "HomeSide", sideWidth, MatchupHeight, true);
+        UiBuilder.PlaceRight(_homeSide.Root, SideMargin, top, sideWidth, MatchupHeight);
     }
 
     //일시정지 버튼

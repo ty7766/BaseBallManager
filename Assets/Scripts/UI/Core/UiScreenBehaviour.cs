@@ -24,7 +24,8 @@ public abstract class UiScreenBehaviour : UiWidgetBehaviour
     [SerializeField] private CanvasGroup _fadeGroup;
 
     /// <summary>
-    /// 화면 표시 여부. 보여질 때마다 OnShown으로 데이터를 다시 채우고, 떠날 때 OnHidden으로 잠깐 상태를 비운다
+    /// 화면 표시 여부. 보여질 때마다 OnShown으로 데이터를 다시 채우고, 떠날 때 OnHidden으로 잠깐 상태를 비운다.
+    /// 이미 떠 있는 화면은 나타나는 연출 없이 내용만 갱신한다 (화면이 깜빡이지 않게)
     /// </summary>
     public override void SetVisible(bool visible)
     {
@@ -49,7 +50,8 @@ public abstract class UiScreenBehaviour : UiWidgetBehaviour
                 OnShown();
         }
 
-        UiEffects.FadeIn(_fadeGroup, FadeInSeconds);
+        if (!wasVisible)
+            UiEffects.FadeIn(_fadeGroup, FadeInSeconds);
     }
 
     /// <summary>
