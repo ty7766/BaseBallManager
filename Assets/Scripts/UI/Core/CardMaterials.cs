@@ -7,16 +7,17 @@
 public static class CardMaterials
 {
     private const string MaterialRoot = "UI/Materials/";
-    //사진 뒤 그림자 진하기 · 빛 번짐 진하기 (시안 값)
+    //사진 뒤 그림자 진하기 (시안 값)
     private const float ShadowAlpha = 0.8f;
-    private const float GlowAlpha = 0.32f;
 
     private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
+    private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
     private static readonly int GradeColorId = Shader.PropertyToID("_GradeColor");
     private static readonly int ShadowColorId = Shader.PropertyToID("_ShadowColor");
     private static readonly int GlowColorId = Shader.PropertyToID("_GlowColor");
     private static readonly int HoloAmountId = Shader.PropertyToID("_HoloAmount");
     private static readonly int HoloScaleId = Shader.PropertyToID("_HoloScale");
+    private static readonly int SweepId = Shader.PropertyToID("_Sweep");
     private static readonly int PhotoRectId = Shader.PropertyToID("_PhotoRect");
 
     //카드 전체 칸 안에서 사진 칸이 차지하는 uv (아래에서부터). 사진이 카드보다 커서 0 ~ 1 을 넘는다
@@ -27,6 +28,7 @@ public static class CardMaterials
     private static readonly Material[] Photos = new Material[CardStyle.Count];
     private static readonly Material[] Holos = new Material[CardStyle.Count];
     private static Material _shine;
+    private static Material _gloss;
 
     /// <summary>
     /// 광택 띠. 화면 좌표로 계산하므로 모든 카드가 하나를 쓴다
@@ -40,6 +42,29 @@ public static class CardMaterials
 
             return _shine;
         }
+    }
+
+    /// <summary>
+    /// 제작 연출 때 카드를 한 번 훑는 굵은 광택. 시간 대신 SetGlossSweep 이 정한 자리에 띠를 그린다
+    /// </summary>
+    public static Material Gloss
+    {
+        get
+        {
+            if (_gloss == null)
+                _gloss = Clone("CardGloss");
+
+            return _gloss;
+        }
+    }
+
+    /// <summary>
+    /// 굵은 광택의 띠 자리 (0 = 카드 왼쪽 밖, 1 = 오른쪽 밖)
+    /// </summary>
+    public static void SetGlossSweep(float sweep)
+    {
+        if (Gloss != null)
+            Gloss.SetFloat(SweepId, sweep);
     }
 
     /// <summary>
@@ -58,9 +83,10 @@ public static class CardMaterials
         {
             material.SetVector(PhotoRectId, PhotoRectUv);
             material.SetColor(RimColorId, style.AccentColor);
+            material.SetFloat(RimStrengthId, style.RimStrength);
             material.SetColor(GradeColorId, style.GradeColor);
             material.SetColor(ShadowColorId, UiPalette.WithAlpha(style.ShadowColor, ShadowAlpha));
-            material.SetColor(GlowColorId, UiPalette.WithAlpha(style.AccentColor, GlowAlpha));
+            material.SetColor(GlowColorId, UiPalette.WithAlpha(style.AccentColor, style.GlowStrength));
         }
 
         Photos[style.Index] = material;

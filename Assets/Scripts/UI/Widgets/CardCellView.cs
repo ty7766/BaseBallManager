@@ -90,6 +90,37 @@ public class CardCellView
     }
 
     /// <summary>
+    /// 그리드 없이 부모 가운데에서 center 만큼 떨어진 자리에 놓는다. 크기는 규격 대비 배율 (자리 · 크기를 움직이는 연출)
+    /// </summary>
+    public void SetCenterPose(Vector2 center, float scale)
+    {
+        Vector2 middle = new Vector2(0.5f, 0.5f);
+
+        _root.anchorMin = middle;
+        _root.anchorMax = middle;
+        _root.pivot = middle;
+        _root.sizeDelta = new Vector2(CellWidth, CellHeight);
+        _root.anchoredPosition = center;
+        _root.localScale = new Vector3(scale, scale, 1f);
+    }
+
+    /// <summary>
+    /// 실제 화면 폭을 알린다. 사진 해상도(썸네일 · 원본)를 고르는 데 쓴다
+    /// </summary>
+    public void SetDisplayWidth(float width)
+    {
+        _card.SetDisplayWidth(width);
+    }
+
+    /// <summary>
+    /// 칸 전체 투명도 (등장 연출)
+    /// </summary>
+    public void SetAlpha(float alpha)
+    {
+        _group.alpha = alpha;
+    }
+
+    /// <summary>
     /// 타일 규격(CellWidth)으로 조립한 칸을 그리드 자리에 놓는다. 카드 속 좌표는 조립할 때 굳으므로 크기는 스케일로 바꾼다
     /// </summary>
     public static void PlaceInGrid(RectTransform root, int column, int row, float columnGap, float rowGap,

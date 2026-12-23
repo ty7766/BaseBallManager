@@ -331,7 +331,7 @@ public class GachaScreen : UiScreenBehaviour
             : GachaManager.Instance.NormalPityCount;
         int remaining = Mathf.Max(1, GachaManager.Instance.PityLimit - count);
 
-        return $"천장까지 {remaining}회  ·  내 팀 5성 확정";
+        return $"자팀 5성 확정 획득까지 {remaining}회";
     }
 
     //고른 뽑기 종류의 색으로 바꾼다

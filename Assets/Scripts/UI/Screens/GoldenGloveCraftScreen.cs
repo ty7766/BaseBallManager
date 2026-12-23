@@ -7,7 +7,7 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// 골든글러브 제작. 위는 만들어질 카드 자리(금색 칸 · ?), 아래는 제작 방식(랜덤 / 팀 지정) · 팀 · 비용.
+/// 골든글러브 제작. 위는 만들어질 카드 자리(선수 실루엣이 선 골든글러브 카드), 아래는 제작 방식(랜덤 / 팀 지정) · 팀 · 비용.
 /// 카드를 재료로 쓰지 않으므로 카드 목록은 없다. 제작하면 빛이 차오른 뒤 칸에 새 카드가 나타난다
 /// </summary>
 public class GoldenGloveCraftScreen : UiScreenBehaviour
@@ -33,28 +33,31 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const float StageBottom = TabBottom + TabHeight + 24f;
     private const float SlotWidth = 400f;
     private const float SlotHeight = SlotWidth * CardView.BaseHeight / CardView.BaseWidth;
-    private const float SlotCornerScale = 0.5f;
     private const float BloomScale = 1.7f;
     private const float BloomRestAlpha = 0.35f;
     //팀 칸 5 × 2
     private const float TeamTileWidth = 188f;
     private const float TeamTileHeight = 136f;
     private const float TeamTileGap = 14f;
-    private const float TeamLogoSize = 66f;
+    private const float TeamLogoSize = 112f;
     private const float CostChipWidth = 320f;
     private const float CostChipGap = 18f;
     private const float CostIconSize = 52f;
-    private const float ChargeSeconds = 0.6f;
+    //빛이 차오르는 동안 광택이 두 번, 새 카드가 나온 뒤 굵게 한 번 훑는다
+    private const float ChargeSeconds = 0.9f;
+    private const float ChargeGlossSeconds = 0.42f;
+    private const float ChargeGlossStrength = 0.35f;
+    private const float RevealGlossSeconds = 0.75f;
+    private const float RevealGlossStrength = 0.6f;
+    private const float RevealGlossDelay = 0.3f;
     private const string TabTrackSprite = "Gacha/tab_track";
     private const string TabPillSprite = "Gacha/tab_pill";
     private const string BloomSprite = "Fx/card_bloom";
     private const string CardMaskSprite = "Fx/card_mask";
     private const string AdditiveMaterialPath = "UI/Materials/AdditiveLight";
-    private const string StickerMaterialPath = "UI/Materials/StickerOutline";
 
     [SerializeField] private Image _bloom;
-    [SerializeField] private RectTransform _slot;
-    [SerializeField] private TextMeshProUGUI _unknownMark;
+    [SerializeField] private CardView _previewCard;
     [SerializeField] private CardView _resultCard;
     [SerializeField] private Image _slotFlash;
     [SerializeField] private TextMeshProUGUI _resultLabel;
@@ -64,10 +67,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _teamTabLabel;
     [SerializeField] private RectTransform _randomContent;
     [SerializeField] private RectTransform _teamContent;
-    [SerializeField] private Button[] _teamTiles = new Button[TeamNames.Count];
-    [SerializeField] private Image[] _teamFrames = new Image[TeamNames.Count];
-    [SerializeField] private TextMeshProUGUI[] _teamLabels = new TextMeshProUGUI[TeamNames.Count];
-    [SerializeField] private Image[] _teamLogos = new Image[TeamNames.Count];
+    [SerializeField] private TeamLogoTileView[] _teamTiles = new TeamLogoTileView[TeamNames.Count];
     [SerializeField] private Image[] _costIcons = new Image[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costAmounts = new TextMeshProUGUI[CostCount];
     [SerializeField] private TextMeshProUGUI[] _costOwned = new TextMeshProUGUI[CostCount];
@@ -84,7 +84,6 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private string _selectedTeam;
     private int _resultInstanceId = InventoryManager.InvalidInstanceId;
     private Coroutine _craftRoutine;
-    private bool _teamLogosLoaded;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -109,12 +108,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _teamContent.gameObject.SetActive(teamMode);
 
         for (int i = 0; i < TeamNames.Count; i++)
-        {
-            bool selected = TeamNames[i] == _selectedTeam;
-
-            _teamFrames[i].color = selected ? UiPalette.AccentGold : UiPalette.LineBorder;
-            _teamLabels[i].color = selected ? UiPalette.AccentGold : UiPalette.Text2;
-        }
+            _teamTiles[i].SetSelected(TeamNames[i] == _selectedTeam, UiPalette.AccentGold);
 
         bool affordable = RefreshCosts();
         bool ready = affordable && (!teamMode || !string.IsNullOrEmpty(_selectedTeam));
@@ -138,12 +132,12 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         WireWidgets();
         Bind(_randomTab, SelectRandom);
         Bind(_teamTab, SelectTeamMode);
-        BindEach(_teamTiles, SelectTeam);
+        BindEach(Array.ConvertAll(_teamTiles, tile => tile.Button), SelectTeam);
         Bind(_lobbyButton, OnLobbyClicked);
         Bind(_craftButton, OnCraftClicked);
     }
 
-    //제목 · 카드 자리(빛 · 금색 칸 · ? · 결과 카드 · 이름) · 탭 · 방식별 내용 · 비용 칩 · 아래 버튼 · 입력 막이
+    //제목 · 카드 자리(빛 · 실루엣 카드 · 결과 카드 · 이름) · 탭 · 방식별 내용 · 비용 칩 · 아래 버튼 · 입력 막이
     protected override void Build()
     {
         TextMeshProUGUI title = UiBuilder.CreateText(Root, "Title", 48f, UiPalette.Text1);
@@ -174,7 +168,10 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
 
     protected override void OnShown()
     {
-        LoadTeamLogos();
+        foreach (TeamLogoTileView tile in _teamTiles)
+            tile.LoadLogo();
+
+        _previewCard.SetSilhouette(CardType.GoldenGlove);
         Refresh();
     }
 
@@ -188,7 +185,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _resultInstanceId = InventoryManager.InvalidInstanceId;
     }
 
-    //위 남는 칸 가운데: 뒤의 금빛 번짐 · 금색 테두리 칸 · ? · 결과 카드 · 번쩍임, 칸 아래 이름
+    //위 남는 칸 가운데: 뒤의 금빛 번짐 · 실루엣 카드 · 결과 카드 · 번쩍임, 칸 아래 이름
     private void BuildStage()
     {
         RectTransform stage = UiBuilder.CreateRect(Root, "Stage");
@@ -198,20 +195,8 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _bloom.material = Resources.Load<Material>(AdditiveMaterialPath);
         PlaceCentered(_bloom.rectTransform, SlotWidth * BloomScale, SlotHeight * BloomScale, 0f);
 
-        Image slot = UiBuilder.CreateImage(stage, "Slot", UiPalette.BgPanel, UiSprites.ButtonPrimary, Image.Type.Sliced);
-        slot.pixelsPerUnitMultiplier = SlotCornerScale;
-        _slot = slot.rectTransform;
-        PlaceCentered(_slot, SlotWidth, SlotHeight, 0f);
-
-        Image frame = UiBuilder.CreateImage(_slot, "Frame", UiPalette.WithAlpha(UiPalette.AccentGold, 0.8f),
-            UiSprites.ButtonNormal, Image.Type.Sliced);
-        frame.pixelsPerUnitMultiplier = SlotCornerScale;
-        UiBuilder.Stretch(frame.rectTransform, 0f, 0f, 0f, 0f);
-
-        _unknownMark = UiBuilder.CreateText(_slot, "Unknown", 200f, UiPalette.WithAlpha(UiPalette.AccentGold, 0.85f),
-            TextAlignmentOptions.Center);
-        UiBuilder.Stretch(_unknownMark.rectTransform, 0f, 0f, 0f, 0f);
-        _unknownMark.text = "?";
+        _previewCard = CardView.Bake(stage, SlotWidth, false);
+        PlaceCentered(_previewCard.Root, SlotWidth, SlotHeight, 0f);
 
         _resultCard = CardView.Bake(stage, SlotWidth, false);
         PlaceCentered(_resultCard.Root, SlotWidth, SlotHeight, 0f);
@@ -266,7 +251,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         sub.text = "팀을 정하려면 팀 지정 (비용이 더 듭니다)";
     }
 
-    //흰 테두리 로고 + 이름 타일 5 × 2. 고른 팀은 금색 테두리
+    //팀 로고 칸 5 × 2. 고른 팀은 금색 테두리
     private void BuildTeamContent()
     {
         _teamContent = CreateBottomRow("TeamContent", ContentBottom, ContentHeight);
@@ -280,40 +265,9 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
             int index = i;
             float left = gridLeft + i % TeamColumns * (TeamTileWidth + TeamTileGap);
             float top = gridTop + i / TeamColumns * (TeamTileHeight + TeamTileGap);
-            Button tile = UiBuilder.CreateButton(_teamContent, "Team", TeamNames[i], 26f, false, () => SelectTeam(index),
-                out TextMeshProUGUI label);
 
-            UiBuilder.Place(tile.GetComponent<RectTransform>(), left, top, TeamTileWidth, TeamTileHeight);
-            UiBuilder.Place(label.rectTransform, 0f, TeamTileHeight - 44f, TeamTileWidth, 36f);
-
-            Image logo = UiBuilder.CreateImage(tile.transform, "Logo", Color.white);
-            UiBuilder.Place(logo.rectTransform, (TeamTileWidth - TeamLogoSize) * 0.5f, 14f, TeamLogoSize, TeamLogoSize);
-            logo.preserveAspect = true;
-            logo.material = Resources.Load<Material>(StickerMaterialPath);
-            logo.gameObject.SetActive(false);
-            _teamLogos[i] = logo;
-
-            _teamTiles[i] = tile;
-            _teamFrames[i] = (Image)tile.targetGraphic;
-            _teamLabels[i] = label;
-        }
-    }
-
-    //처음 보일 때 한 번만 로고를 불러 붙인다. 로고 파일이 없는 환경이면 이름만 보인다
-    //팀 로고는 공개 저장소에 없는 로컬 파일이라 프리팹이 참조하지 않게 실행 중에 넣는다
-    private void LoadTeamLogos()
-    {
-        if (_teamLogosLoaded)
-            return;
-
-        _teamLogosLoaded = true;
-
-        for (int i = 0; i < _teamLogos.Length; i++)
-        {
-            Sprite logo = UiSprites.GetTeamLogo(TeamNames[i]);
-
-            _teamLogos[i].sprite = logo;
-            _teamLogos[i].gameObject.SetActive(logo != null);
+            _teamTiles[i] = TeamLogoTileView.Create(_teamContent, TeamNames[i],
+                new Rect(left, top, TeamTileWidth, TeamTileHeight), TeamLogoSize, () => SelectTeam(index));
         }
     }
 
@@ -423,12 +377,12 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return affordable;
     }
 
-    //방금 만든 카드가 있으면 칸에 놓고 이름을, 없으면 ? 와 안내
+    //방금 만든 카드가 있으면 그 카드와 이름을, 없으면 실루엣 카드와 안내
     private void RefreshResult()
     {
         bool hasResult = CardDisplayInfo.TryCreate(_resultInstanceId, out CardDisplayInfo info);
 
-        _unknownMark.gameObject.SetActive(!hasResult);
+        _previewCard.Root.gameObject.SetActive(!hasResult);
         _resultCard.Root.gameObject.SetActive(hasResult);
 
         if (hasResult)
@@ -485,7 +439,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _craftRoutine = StartCoroutine(PlayCraft(result.InstanceId));
     }
 
-    //금빛이 차오르며 칸이 떨리다 번쩍이고, 새 카드가 튀어나온다
+    //금빛이 차오르며 실루엣 카드가 떨리고 광택이 훑다가 번쩍이고, 새 카드가 튀어나와 굵은 광택이 지나간다
     private IEnumerator PlayCraft(int instanceId)
     {
         _inputBlocker.gameObject.SetActive(true);
@@ -493,7 +447,8 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         RefreshResult();
 
         RectTransform bloom = _bloom.rectTransform;
-        Vector2 slotPosition = _slot.anchoredPosition;
+        RectTransform preview = _previewCard.Root;
+        Vector2 restPosition = preview.anchoredPosition;
 
         UiAnimator.Play(ChargeSeconds, t =>
         {
@@ -501,10 +456,16 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
 
             bloom.localScale = new Vector3(scale, scale, 1f);
             _bloom.color = UiPalette.WithAlpha(UiPalette.AccentGold, Mathf.Lerp(BloomRestAlpha, 1f, t));
-            _slot.anchoredPosition = slotPosition + new Vector2(Mathf.Sin(t * 60f) * 6f * t, 0f);
-        }, () => _slot.anchoredPosition = slotPosition, UiEase.InCubic);
+            preview.anchoredPosition = restPosition + new Vector2(Mathf.Sin(t * 60f) * 6f * t, 0f);
+        }, () => preview.anchoredPosition = restPosition, UiEase.InCubic);
 
-        yield return new WaitForSecondsRealtime(ChargeSeconds);
+        _previewCard.PlayGloss(ChargeGlossSeconds, ChargeGlossStrength);
+
+        yield return new WaitForSecondsRealtime(ChargeSeconds * 0.5f);
+
+        _previewCard.PlayGloss(ChargeGlossSeconds, RevealGlossStrength);
+
+        yield return new WaitForSecondsRealtime(ChargeSeconds * 0.5f);
 
         _resultInstanceId = instanceId;
         RefreshResult();
@@ -512,6 +473,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         UiEffects.Pop(_resultCard.Root, 0.6f, 0.4f);
         UiEffects.Pop(_resultLabel.transform, 0.7f, 0.3f);
         UiEffects.Burst(_resultCard.Root, UiEffectKind.Craft);
+        _resultCard.PlayGloss(RevealGlossSeconds, RevealGlossStrength, RevealGlossDelay);
 
         UiAnimator.Play(0.6f, t =>
         {

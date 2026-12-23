@@ -7,7 +7,7 @@
     python Design/ui_assets/render_gacha_reveal_fx.py
 
 출력
-    Assets/Resources/UI/Gacha/fx_gacha_summon.png   4x4 플립북 (한 장 512). 빛줄기가 가운데로 빨려 들어 모였다가 터진다 — 터지는 순간 카드를 나눠 준다
+    Assets/Resources/UI/Gacha/fx_gacha_summon.png   7x7 플립북 (한 장 384 · 48장 + 빈 칸). 0.85초를 화면 프레임마다 한 장꼴로 튼다. 빛줄기가 가운데로 빨려 들어 모였다가 터진다 — 터지는 순간 카드를 나눠 준다
     Assets/Resources/UI/Gacha/fx_reveal_burst.png   4x4 플립북 (한 장 448). 카드 둘레가 번쩍이고, 카드 가장자리에서 가시 · 깨진 파편이 곧게 뻗는다
                                                      (카드 폭 = 한 장 폭 / BURST_SCALE — GachaRevealCard 와 짝)
     모든 빛은 그림 가장자리 전에 둥글게 0 으로 사라진다 — 크게 키워도 네모 테두리가 드러나지 않는다
@@ -31,6 +31,9 @@ FX = PROJECT / "Assets" / "Resources" / "UI" / "Fx"
 COLS = ROWS = 4
 FRAMES = COLS * ROWS
 SS = 2
+#소환 플립북 격자 (GachaRevealStage.SummonGrid 와 같아야 한다) · 한 장 크기
+SUMMON_GRID = 7
+SUMMON_SIZE = 384
 #폭발 플립북 한 장 폭 ÷ 카드 폭 (GachaRevealCard.BurstScale 과 같아야 카드 테가 카드에 맞는다)
 BURST_SCALE = 2.6
 CARD_ASPECT = 1957 / 1398
@@ -85,7 +88,7 @@ class Summon:
                 gain = st["gain"] * min(1.0, u * 4) * (0.45 + 0.55 * u)
                 wedge(line_glow, big, head, tail, st["width"] * 2.2, gain)
                 wedge(line_hot, big, head, tail, st["width"] * 0.7, gain)
-            glow += blur(cv2.resize(line_glow, (n, n), interpolation=cv2.INTER_AREA), 2.5) * 0.9
+            glow += blur(cv2.resize(line_glow, (n, n), interpolation=cv2.INTER_AREA), 2.5 * n / 512) * 0.9
             hot += cv2.resize(line_hot, (n, n), interpolation=cv2.INTER_AREA) * 0.8
         else:
             flash = math.exp(-burst * 5)
@@ -109,7 +112,7 @@ class Summon:
                 gain = sh["gain"] * (1 - burst) ** 1.2
                 poly(spike_glow, big, shard_points(center, angle, sh["length"], sh["width"], sh["skew"]), gain)
                 poly(spike_hot, big, shard_points(center, angle, sh["length"] * 0.45, sh["width"] * 0.35, sh["skew"]), gain)
-            glow += blur(cv2.resize(spike_glow, (n, n), interpolation=cv2.INTER_AREA), 3) * 0.9
+            glow += blur(cv2.resize(spike_glow, (n, n), interpolation=cv2.INTER_AREA), 3 * n / 512) * 0.9
             hot += cv2.resize(spike_hot, (n, n), interpolation=cv2.INTER_AREA) * 0.9
 
         fade = round_fade(r)
@@ -229,13 +232,18 @@ def glint(size):
     return alpha
 
 
-def sheet(render, size, path):
-    out = np.zeros((size * ROWS, size * COLS, 4), np.float32)
-    for i in range(FRAMES - 1):
-        t = i / (FRAMES - 2)
+def sheet(render, size, path, grid_size=COLS, dither=False):
+    """dither: 옅은 번짐이 8비트 단계마다 동심원 띠로 보이지 않게 반 단계 안에서 흩뜨린다 (완전히 빈 자리는 그대로)"""
+    rng = np.random.default_rng(11)
+    frames = grid_size * grid_size
+    out = np.zeros((size * grid_size, size * grid_size, 4), np.float32)
+    for i in range(frames - 1):
+        t = i / (frames - 2)
         hot, glw = render(t, i)
-        r, c = divmod(i, COLS)
+        r, c = divmod(i, grid_size)
         cell = out[r * size:(r + 1) * size, c * size:(c + 1) * size]
+        if dither:
+            glw = np.where(glw > 1 / 2550, np.maximum(glw + rng.uniform(-0.5, 0.5, glw.shape) / 255, 0), glw)
         cell[..., 0], cell[..., 1], cell[..., 2], cell[..., 3] = hot, hot, hot, glw
     Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(path, optimize=True)
     print(path.name, out.shape[1], "x", out.shape[0])
@@ -257,10 +265,10 @@ def preview(summon, burst, glare_pair, glint_alpha):
         return np.clip(base + cell[..., 3:4] * tint + cell[..., 0:1], 0, 1)
 
     rows = []
-    for data, size, tint in ((summon, 512, blue), (burst, 448, pink)):
+    for data, size, cols, tint in ((summon, SUMMON_SIZE, SUMMON_GRID, blue), (burst, 448, COLS, pink)):
         frames = []
-        for i in (1, 4, 7, 9, 11, 13):
-            r, c = divmod(i, COLS)
+        for t in (0.07, 0.29, 0.5, 0.64, 0.79, 0.93):
+            r, c = divmod(round(t * (cols * cols - 2)), cols)
             frames.append(cv2.resize(lit(data[r * size:(r + 1) * size, c * size:(c + 1) * size], tint), (220, 220)))
         rows.append(np.hstack(frames))
     hot, glw = glare_pair
@@ -271,9 +279,9 @@ def preview(summon, burst, glare_pair, glint_alpha):
 
 
 if __name__ == "__main__":
-    summon = Summon(512, 3)
+    summon = Summon(SUMMON_SIZE, 3)
     burst = RevealBurst(448, 17)
-    s = sheet(summon.frame, 512, GACHA / "fx_gacha_summon.png")
+    s = sheet(summon.frame, SUMMON_SIZE, GACHA / "fx_gacha_summon.png", SUMMON_GRID, dither=True)
     b = sheet(burst.frame, 448, GACHA / "fx_reveal_burst.png")
     g = glare(1024, 29)
     save_single(*g, GACHA / "fx_reveal_glare.png")

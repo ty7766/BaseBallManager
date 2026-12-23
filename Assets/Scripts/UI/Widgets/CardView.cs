@@ -58,9 +58,9 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float OvrWidth = 320f;
     //조합 결과 자리에 띄우는 물음표 크기 (카드 좌표계)
     private const float UnknownMarkSize = 520f;
-    //이만큼 누르고 있으면 상세 보기로 넘긴다. 짧게 누를 때 게이지가 깜빡이지 않도록 조금 지나서 띄운다
-    private const float LongPressSeconds = 0.8f;
-    private const float PressGaugeDelay = 0.15f;
+    //이만큼 누르고 있으면 상세 보기로 넘긴다. 보통 터치(0.3초 안쪽)에는 게이지가 뜨지 않도록 그 뒤부터 채운다
+    private const float LongPressSeconds = 0.95f;
+    private const float PressGaugeDelay = 0.4f;
     //게이지 지름 (카드 폭 비율)
     private const float PressGaugeRatio = 0.42f;
     private const string PressRingSprite = "Common/press_ring";
@@ -71,6 +71,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float LockSize = 176f;
     private const string LockClosedSprite = "Card/lock_closed";
     private const string LockOpenSprite = "Card/lock_open";
+    private const string SilhouetteSprite = "Card/player_silhouette";
     private const string GlowSignatureSprite = "Card/card_fx_glow_signature";
     private const string GlowGoldenGloveSprite = "Card/card_fx_glow_goldenglove";
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
@@ -130,7 +131,9 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //지금 썸네일을 기다리는지. 그 사이 원본으로 바뀌면 늦게 온 썸네일을 버린다
     private bool _wantsThumb;
     private bool _cardFontApplied;
-    //게이지 · 자물쇠는 처음 쓸 때 만든다. 이미 구운 화면 프리팹을 다시 굽지 않아도 된다
+    //굵은 광택 · 게이지 · 자물쇠는 처음 쓸 때 만든다. 이미 구운 화면 프리팹을 다시 굽지 않아도 된다
+    private Image _gloss;
+    private UiTween _glossTween;
     private RectTransform _pressGauge;
     private Image _pressFill;
     private Button _lockButton;
@@ -143,6 +146,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private void OnDisable()
     {
         StopPress();
+        StopGloss();
     }
 
     /// <summary>
@@ -218,6 +222,40 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _emptyText.fontSize = UnknownMarkSize * _scale;
         _emptyText.color = UiPalette.Text2;
         Place(_emptyText.rectTransform, 60f, 700f, 1278f, 560f);
+    }
+
+    /// <summary>
+    /// 아직 만들지 않은 카드 (골든글러브 제작 자리). 종류에 맞는 카드 그림에 사진 대신 선수 실루엣만 세운다
+    /// </summary>
+    public void SetSilhouette(CardType cardType)
+    {
+        SetEmpty(string.Empty);
+        _emptyText.gameObject.SetActive(false);
+
+        DrawArt(CardStyle.Get(cardType, CardGrade.Star5));
+        ShowPhoto(UiSprites.Get(SilhouetteSprite));
+        ApplyGlow(cardType, CardVisualLookup.GetTypeColor(cardType));
+    }
+
+    /// <summary>
+    /// 굵은 광택이 카드를 한 번 훑고 지나간다 (제작 연출). strength 는 빛 세기 0 ~ 1
+    /// </summary>
+    public void PlayGloss(float duration, float strength, float delay = 0f)
+    {
+        StopGloss();
+
+        if (_gloss == null)
+            _gloss = CreateHiddenLayer(_front, "Gloss", 0f, 0f, BaseWidth, BaseHeight);
+
+        _gloss.material = CardMaterials.Gloss;
+        _gloss.color = UiPalette.WithAlpha(Color.white, strength);
+        _gloss.transform.SetAsLastSibling();
+
+        _glossTween = UiAnimator.Play(duration, t =>
+        {
+            CardMaterials.SetGlossSweep(t);
+            _gloss.gameObject.SetActive(true);
+        }, StopGloss, UiEase.Linear, delay);
     }
 
     /// <summary>
@@ -572,16 +610,11 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         CardStyle style = CardStyle.Get(info.CardType, info.CardGrade);
         Color typeColor = CardVisualLookup.GetTypeColor(info.CardType);
 
-        ApplyBase(_frontBase, style);
-        _frontBase.material = CardMaterials.GetHolo(style);
+        DrawArt(style);
 
         if (_hasBack)
             ApplyBase(_backBase, style);
 
-        ShowSprite(_overlay, style.OverlaySprite);
-        ShowSprite(_foreground, style.ForegroundSprite);
-
-        _photo.material = CardMaterials.GetPhoto(style);
         _photoKey = info.PhotoKey;
         ApplyPhoto();
 
@@ -606,9 +639,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         _nameText.text = GetNameText(info);
 
-        _shine.material = CardMaterials.Shine;
-        _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
-        _shine.gameObject.SetActive(true);
         ApplyGlow(info.CardType, typeColor);
 
         if (_hasBack)
@@ -616,6 +646,32 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         _showsCard = true;
         SetLocked(info.IsLocked);
+    }
+
+    //글자 · 사진을 뺀 앞면 그림. 배경(홀로) · 장식 · 물감 띠 · 사진 빛 · 광택
+    private void DrawArt(CardStyle style)
+    {
+        ApplyBase(_frontBase, style);
+        _frontBase.material = CardMaterials.GetHolo(style);
+
+        ShowSprite(_overlay, style.OverlaySprite);
+        ShowSprite(_foreground, style.ForegroundSprite);
+
+        _photo.material = CardMaterials.GetPhoto(style);
+
+        _shine.material = CardMaterials.Shine;
+        _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
+        _shine.gameObject.SetActive(true);
+    }
+
+    //훑던 굵은 광택을 멈추고 숨긴다
+    private void StopGloss()
+    {
+        UiAnimator.Cancel(_glossTween);
+        _glossTween = null;
+
+        if (_gloss != null)
+            _gloss.gameObject.SetActive(false);
     }
 
     //베이스 스프라이트가 없으면 어두운 패널로 떨어진다. 물음표 카드가 바꿔 둔 9-슬라이스도 되돌린다

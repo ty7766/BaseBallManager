@@ -42,6 +42,9 @@ public class TitleKeyArtView : UiWidgetBehaviour
     private const int HeroWave = 3;
     //선수 전체를 Slots 의 위 y 보다 이만큼 아래로 내린다
     private const float PlayerDrop = 40f;
+    //들어올 때 한 번 번쩍이는 흰빛 세기 (가산 사진의 최대 투명도). 주인공만 조금 더 세게
+    private const float HeroFlashAlpha = 0.3f;
+    private const float PlayerFlashAlpha = 0.18f;
 
     //10구단 대표 한 명씩. 뒤 넷 → 가운데 셋 → 앞 둘 → 주인공 순서로 깔고 같은 순서로 들어온다 (키 · 가운데 x · 위 y · 높이 · 밝기 · 들어오는 쪽)
     private static readonly PlayerSlot[] Slots =
@@ -328,7 +331,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
         sequence.Insert(at, player.Group.DOFade(1f, duration * 0.6f));
         sequence.Insert(at, player.Root.DOAnchorPos(player.Home, duration).SetEase(Ease.OutCubic));
         sequence.Insert(at, player.Root.DOScale(1f, duration).SetEase(Ease.OutCubic));
-        sequence.Insert(at + duration * 0.3f, player.Flash.DOFade(player.Slot.IsHero ? 0.45f : 0.28f, 0.05f));
+        sequence.Insert(at + duration * 0.3f, player.Flash.DOFade(player.Slot.IsHero ? HeroFlashAlpha : PlayerFlashAlpha, 0.05f));
         sequence.Insert(at + duration * 0.3f + 0.05f, player.Flash.DOFade(0f, 0.22f));
     }
 
