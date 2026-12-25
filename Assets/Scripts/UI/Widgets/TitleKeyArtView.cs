@@ -225,7 +225,7 @@ public class TitleKeyArtView : UiWidgetBehaviour
     {
         Sprite photo = PlayerPhotoProvider.Get(slot.PhotoKey, false);
 
-        if (photo == null)
+        if (photo == null || photo == PlayerPhotoProvider.Silhouette)
         {
             Debug.LogWarning($"[TitleKeyArtView]: '{slot.PhotoKey}' 사진이 없어 비웁니다");
             return null;
