@@ -75,7 +75,6 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float LockSize = 176f;
     private const string LockClosedSprite = "Card/lock_closed";
     private const string LockOpenSprite = "Card/lock_open";
-    private const string SilhouetteSprite = "Card/player_silhouette";
     private const string GlowSignatureSprite = "Card/card_fx_glow_signature";
     private const string GlowGoldenGloveSprite = "Card/card_fx_glow_goldenglove";
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
@@ -237,7 +236,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _emptyText.gameObject.SetActive(false);
 
         DrawArt(CardStyle.Get(cardType, CardGrade.Star5));
-        ShowPhoto(UiSprites.Get(SilhouetteSprite));
+        ShowPhoto(PlayerPhotoProvider.Silhouette);
         ApplyGlow(cardType, CardVisualLookup.GetTypeColor(cardType));
     }
 

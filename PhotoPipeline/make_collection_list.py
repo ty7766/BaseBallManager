@@ -7,10 +7,14 @@
 규칙 (CardMasterData.BuildPhotoKey 와 같다)
     노말 · 시그니쳐  →  이름_팀          (같은 사진을 함께 쓴다)
     골든글러브       →  이름_팀_골글
+
+사진을 구할 수 없는 선수
+    목록의 이름 뒤에 (사진 없음) 을 적어 두면 다시 만들어도 지워지지 않는다. 게임은 사진 대신 실루엣을 세운다
 """
 import csv
 import json
 import os
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -26,6 +30,8 @@ TEAMS = ["기아", "삼성", "LG", "한화", "두산", "SSG", "KT", "NC", "키�
 GOLDEN_GLOVE = "GG"
 GOLDEN_GLOVE_SUFFIX = "_골글"
 SEVERE = 2
+NO_PHOTO = "사진 없음"
+NO_PHOTO_RULE = re.compile(r"^- (.+?) \(사진 *없음\)", re.MULTILINE)
 ROLES = {"HitterCards.csv": "타자", "PitcherCards.csv": "투수"}
 SAME_NAME_MARKS = ("A", "B")
 
@@ -47,6 +53,7 @@ PhotoPipeline/input/김도영_기아.jpg
 - **CSV 는 건드리지 않는다.** 파일명만 맞으면 게임이 집는다
 - 다 넣은 뒤 `python PhotoPipeline/build_photos.py --install` 한 번이면 누끼부터 게임 폴더 복사까지 끝
 - 사진을 넣었으면 이 목록도 다시 만든다: `python PhotoPipeline/make_collection_list.py`
+- 도저히 못 구하는 선수는 이름 뒤에 ` (사진 없음)` 을 적는다. 목록을 다시 만들어도 표시가 남고, 게임에는 실루엣이 나온다
 
 ## 고르는 기준 (카드는 머리~허벅지로 잘린다)
 
@@ -92,8 +99,16 @@ def existing_keys():
     return keys
 
 
+def no_photo_keys():
+    """작성자가 지금 목록에 (사진 없음) 이라고 적어 둔 키"""
+    if not os.path.exists(OUT):
+        return set()
+    with open(OUT, encoding="utf-8") as f:
+        return set(NO_PHOTO_RULE.findall(f.read()))
+
+
 def recollect_keys():
-    """(실패 — 게임에 안 들어감, 반드시 확인 — 들어갔지만 흐리거나 잘림) 키 → 이유"""
+    """(실패 — 게임에 안 들어감, 흐림/잘림 — 들어갔지만 경고) 키 → 이유. 흐림/잘림은 목록에 쓰지 않고 실행할 때 개수만 알린다"""
     if not os.path.exists(REPORT):
         return {}, {}
     with open(REPORT, encoding="utf-8") as f:
@@ -129,6 +144,7 @@ def team_sections(keys_by_team, title, note, marks):
 def main():
     cards = load_cards()
     have = existing_keys()
+    no_photo = no_photo_keys() - have
     needed = {False: defaultdict(set), True: defaultdict(set)}
     marks = defaultdict(set)
     for key, team, golden, role in cards:
@@ -137,19 +153,22 @@ def main():
             marks[key].add(role)
 
     total = {g: sum(len(v) for v in needed[g].values()) for g in (False, True)}
-    missing = {g: {team: {k for k in keys if k not in have} for team, keys in needed[g].items()} for g in (False, True)}
+    missing = {g: {team: {k for k in keys if k not in have and k not in no_photo} for team, keys in needed[g].items()} for g in (False, True)}
     left = {g: sum(len(v) for v in missing[g].values()) for g in (False, True)}
+    drawn = {g: sum(len(keys & no_photo) for keys in needed[g].values()) for g in (False, True)}
+    found = {g: total[g] - left[g] - drawn[g] for g in (False, True)}
     all_needed = set().union(*(keys for g in (False, True) for keys in needed[g].values()))
+    no_photo &= all_needed
     unused = sorted(have - all_needed)
     failed, severe = recollect_keys()
     failed = {k: why for k, why in failed.items() if k in all_needed}
     severe = {k: why for k, why in severe.items() if k in all_needed}
 
     lines = [HEADER.format(today=date.today().isoformat()), "## 합계", "",
-             "| 구분 | 필요 | 있음 | **남음** |", "|---|---|---|---|"]
+             "| 구분 | 필요 | 있음 | 실루엣 | **남음** |", "|---|---|---|---|---|"]
     for golden, label in ((False, "노말 · 시그 공용"), (True, "골든글러브 전용")):
-        lines.append(f"| {label} | {total[golden]} | {total[golden] - left[golden]} | **{left[golden]}** |")
-    lines.append(f"| **합계** | {sum(total.values())} | {sum(total.values()) - sum(left.values())} | **{sum(left.values())}** |")
+        lines.append(f"| {label} | {total[golden]} | {found[golden]} | {drawn[golden]} | **{left[golden]}** |")
+    lines.append(f"| **합계** | {sum(total.values())} | {sum(found.values())} | {sum(drawn.values())} | **{sum(left.values())}** |")
     lines += ["", "---", ""]
 
     picked = review_recollect()
@@ -161,10 +180,6 @@ def main():
         lines += ["## 0-1. 다시 구해야 할 사진 — 실패 (게임에 안 들어감)", "",
                   "파일은 있지만 처리에 실패했다. 다른 사진으로 같은 이름에 덮어쓴다.", ""]
         lines += [f"- {labeled(key, marks)} — {why}" for key, why in sorted(failed.items())] + [""]
-    if severe:
-        lines += ["## 0-2. 다시 구하면 좋은 사진 — 게임에는 들어갔지만 흐리거나 잘림", "",
-                  "카드에 나오기는 한다. 더 큰 원본 · 머리 위 여백이 있는 사진으로 같은 이름에 덮어쓰면 좋아진다.", ""]
-        lines += [f"- {labeled(key, marks)} — {why}" for key, why in sorted(severe.items())] + [""]
     if unused:
         lines += ["## ⚠️ 목록에 없는 파일 (이름 확인)", "",
                   "input/ 에 있지만 CSV 의 어떤 카드와도 이름이 맞지 않는다. 오타 · 팀 표기를 확인한다.", ""]
@@ -173,11 +188,15 @@ def main():
     lines += team_sections(missing[False], "1. 노말 · 시그니쳐 공용", "노말과 시그니쳐가 같은 사진을 쓴다.", marks)
     lines += team_sections(missing[True], "2. 골든글러브 전용",
                            "골든글러브 카드는 수상 사진을 따로 쓴다. 파일명 끝에 `_골글` 이 붙는다.", marks)
+    if no_photo:
+        lines += ["## 3. 사진 없음 — 실루엣으로 대신한다", "",
+                  "구할 수 있는 사진이 없는 선수. 사진을 찾으면 그냥 `input/` 에 넣으면 된다 (다시 만들 때 여기서 빠진다).", ""]
+        lines += [f"- {key} ({NO_PHOTO})" for key in sorted(no_photo)] + [""]
 
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines).rstrip() + "\n")
 
-    print(f"필요 {sum(total.values())} · 있음 {sum(total.values()) - sum(left.values())} · 남음 {sum(left.values())}"
+    print(f"필요 {sum(total.values())} · 있음 {sum(found.values())} · 실루엣 {sum(drawn.values())} · 남음 {sum(left.values())}"
           f" · 실패 {len(failed)} · 흐림/잘림 {len(severe)} · 이름 안 맞는 파일 {len(unused)}")
     print(OUT)
 

@@ -5,12 +5,14 @@ using UnityEngine;
 
 /// <summary>
 /// 선수 누끼 사진을 필요할 때만 올린다. 작은 카드는 썸네일(320×400, 백그라운드로 읽기 가능), 큰 카드는 원본(768×960)을 쓴다.
-/// 원본은 동시에 들고 있는 장수를 제한하고, 썸네일은 화면을 떠날 때 한꺼번에 내린다
+/// 원본은 동시에 들고 있는 장수를 제한하고, 썸네일은 화면을 떠날 때 한꺼번에 내린다.
+/// 사진이 없는 선수(옛날 골든글러브 수상자 등)는 모두 실루엣 한 장을 같이 쓴다
 /// </summary>
 public static class PlayerPhotoProvider
 {
     private const string PhotoRoot = "Photos/";
     private const string ThumbRoot = "Photos/Thumb/";
+    private const string SilhouetteSprite = "Card/player_silhouette";
     private const int MaxFullCount = 12;
 
     private static readonly Dictionary<string, Sprite> FullLoaded = new Dictionary<string, Sprite>(MaxFullCount);
@@ -25,12 +27,20 @@ public static class PlayerPhotoProvider
     private static readonly ProfilerMarker LoadFullMarker = new ProfilerMarker("BBM.Photo.LoadFull");
 
     /// <summary>
-    /// 사진 1장. 썸네일이 없으면 원본으로 대신한다. 키가 비었거나 파일이 없으면 null
+    /// 사진 대신 세우는 선수 실루엣. 사진과 같은 틀(768×960)이라 자리를 따로 맞추지 않는다
+    /// </summary>
+    public static Sprite Silhouette => UiSprites.Get(SilhouetteSprite);
+
+    /// <summary>
+    /// 사진 1장. 썸네일이 없으면 원본으로, 원본도 없으면 실루엣으로 대신한다. 키가 비었으면 null
     /// </summary>
     public static Sprite Get(string photoKey, bool thumbnail)
     {
-        if (string.IsNullOrEmpty(photoKey) || Missing.Contains(photoKey))
+        if (string.IsNullOrEmpty(photoKey))
             return null;
+
+        if (Missing.Contains(photoKey))
+            return Silhouette;
 
         if (thumbnail)
         {
@@ -40,17 +50,20 @@ public static class PlayerPhotoProvider
                 return thumb;
         }
 
-        return GetFull(photoKey);
+        return GetFullOrSilhouette(photoKey);
     }
 
     /// <summary>
     /// 썸네일이 올라와 있으면 바로 돌려주고, 없으면 백그라운드로 읽기 시작하고 null 을 돌려준다.
-    /// 다 읽히면 onLoaded(사진 키, 사진)를 부른다 — 썸네일 파일이 없으면 원본을 넘긴다
+    /// 다 읽히면 onLoaded(사진 키, 사진)를 부른다 — 썸네일이 없으면 원본, 원본도 없으면 실루엣을 넘긴다
     /// </summary>
     public static Sprite RequestThumb(string photoKey, Action<string, Sprite> onLoaded)
     {
-        if (string.IsNullOrEmpty(photoKey) || Missing.Contains(photoKey))
+        if (string.IsNullOrEmpty(photoKey))
             return null;
+
+        if (Missing.Contains(photoKey))
+            return Silhouette;
 
         if (ThumbLoaded.TryGetValue(photoKey, out Sprite cached))
             return cached;
@@ -140,10 +153,18 @@ public static class PlayerPhotoProvider
         if (photo != null)
             ThumbLoaded[photoKey] = photo;
         else
-            photo = GetFull(photoKey);
+            photo = GetFullOrSilhouette(photoKey);
 
         foreach (Action<string, Sprite> callback in waiting)
             callback(photoKey, photo);
+    }
+
+    //실루엣은 여러 카드가 같이 쓰므로 내릴 사진 목록(FullLoaded · ThumbLoaded)에 넣지 않는다
+    private static Sprite GetFullOrSilhouette(string photoKey)
+    {
+        Sprite photo = GetFull(photoKey);
+
+        return photo != null ? photo : Silhouette;
     }
 
     //원본은 큰 카드 몇 장에만 쓰이므로 오래 안 쓴 것부터 내린다

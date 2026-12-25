@@ -12,6 +12,7 @@
                                                 [사진 위치 조정 창 전용] 지금 사진을 키우고 옮긴 자리를 조정표에 적고 다시 만들어 설치한다
 
 폴더
+    restored/       복원본 (restore_photos.py 가 만든다). 여기 있으면 input/ 의 원본 대신 쓴다
     input/          원본 사진. 파일명(확장자 제외)이 곧 사진 키다 — `이름_팀` (골든글러브는 `이름_팀_골글`)
     output/         768x960 PNG + thumb/(320x400) + review.html(검수 시트) + report.csv
     cutout/         틀에 맞춰 자르기 전 누끼 (사진 위치 조정 창용). 지워도 필요할 때 다시 만든다
@@ -27,6 +28,7 @@
     크기는 얼굴로만 정한다. 보이는 몸 길이로 맞추면 원본이 어디서 잘렸느냐에 따라 카드마다 크기가 달라진다
     원본이 다리 쪽에서 끝나 끊긴 선이 카드 이름 띠 위로 보이면, 끊긴 선이 띠 뒤로 숨을 때까지 내리고 키운다
     사진별 손보기(확대 · 축소 · 상하좌우)는 photo_adjust.json — 자동 정렬 뒤에 얹고, 그다음 끊긴 선 숨기기를 한다
+    뿌옇거나 바랜 옛날 사진은 photo_adjust.json 의 "tone" 으로 색 · 밝기 · 선명도를 맞춘다 (photo_tone.py)
 """
 
 import argparse
@@ -46,6 +48,8 @@ from collections import namedtuple
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
+
+from photo_tone import apply_tone
 
 # rembg·pymatting은 불러오는 데만 5초가 걸려 쓰는 곳에서 부른다 (fetch_photos가 얼굴 검출만 빌려 쓴다)
 
@@ -69,6 +73,8 @@ AUTO_HEAD_ROOM = 0.02    # 키우다 머리가 위로 넘치지 않게 남기는
 #사진별 손보기 — {"키": {"zoom": 1.1, "down": 0.04, "right": -0.02, "face": 3, "erase": [[x0, y0, x1, y1]], "bat": true}}.
 #zoom 은 배율, down · right 는 출력 높이 · 폭 비율, face 는 주인공 얼굴 검출 순번, erase 는 지울 칸(출력 비율),
 #bat 은 인물 모델이 지운 배트를 사물 모델 누끼로 되살린다.
+#add 는 모델이 놓친 배트 · 팔을 두른 다각형 [[x, y], ...] 목록(누끼 전 사진 비율 0~1). 그 안을 그대로 살린다.
+#cut 은 반대로 누끼에서 도려낼 다각형 목록. 비율 기준이 사진이라 위치를 옮겨도 함께 따라간다 (erase 는 출력 기준).
 #hand 는 Unity 사진 위치 조정 창에서 맞춘 사진(값 = 그때 원본 파일 크기). 자동 정렬을 끄고 zoom · down · right 를 그대로 쓴다
 ADJUST_FILE = "photo_adjust.json"
 #인물 모델(birefnet-portrait)은 손에 든 배트를 배경으로 지운다. "bat" 사진만 이 모델 누끼를 겹친다
@@ -81,6 +87,9 @@ BOTTOM_CUT_OK = CUT_HIDE_LINE   # 원본 하단 끝이 이 높이보다 아래�
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(ROOT)
+INPUT_DIR = os.path.join(ROOT, "input")
+#restore_photos.py 가 워터마크를 지우고 키운 사진. 있으면 input/ 대신 쓴다
+RESTORED_DIR = os.path.join(ROOT, "restored")
 UNITY_PHOTOS = os.path.join(PROJECT, "Assets", "Resources", "Photos")
 CARD_ART = os.path.join(PROJECT, "Assets", "Resources", "UI", "Card")
 MODEL_DIR = os.path.join(ROOT, "models")
@@ -215,6 +224,33 @@ def added_time(path):
     """폴더에 넣은 때. 받은 파일은 수정 시각이 옛날일 수 있어 만든 시각(Windows 는 폴더에 들어온 때)도 본다"""
     stat = os.stat(path)
     return max(stat.st_mtime, stat.st_ctime)
+
+
+def find_sources(in_dir):
+    """폴더의 사진들 {키: 파일명}. 확장자만 다른 새 사진을 올리면 이전 사진과 함께 남으므로 나중에 넣은 것을 쓴다"""
+    sources = {}
+    for name in sorted(os.listdir(in_dir)):
+        if not name.lower().endswith(EXTS):
+            continue
+        key = os.path.splitext(name)[0]
+        if key in sources:
+            old, new = sorted((sources[key], name), key=lambda f: added_time(os.path.join(in_dir, f)))
+            print(f"[알림] 키 중복: {old} 대신 나중에 넣은 {new} 를 씁니다")
+            name = new
+        sources[key] = name
+    return sources
+
+
+def is_restored(source, restored):
+    """쓸 수 있는 복원본인지. 원본을 새로 넣었으면(복원보다 나중) 옛 복원본은 쓰지 않는다"""
+    return os.path.exists(restored) and os.path.getmtime(restored) >= added_time(source)
+
+
+def source_path(in_dir, name):
+    """누끼를 딸 사진 경로. 복원본이 있으면 복원본, 없으면 넣은 원본"""
+    source = os.path.join(in_dir, name)
+    restored = os.path.join(RESTORED_DIR, os.path.splitext(name)[0] + ".png")
+    return restored if is_restored(source, restored) else source
 
 
 def load_rgb(path):
@@ -424,7 +460,7 @@ def drop_stale_hand(adjusts, sources, in_dir):
     for key, adjust in adjusts.items():
         if "hand" not in adjust or key not in sources:
             continue
-        if os.path.getsize(os.path.join(in_dir, sources[key])) != adjust["hand"]:
+        if os.path.getsize(source_path(in_dir, sources[key])) != adjust["hand"]:
             print(f"[알림] {key}: 원본 사진이 바뀌어 손으로 맞춘 자리를 쓰지 않습니다")
             adjusts[key] = {}
 
@@ -488,6 +524,10 @@ def cut_subject(path, key, detector, segmenter, adjust, room=None):
     rx0, ry0, region, alpha = segment_region(rgb, segmenter, face["eye"], base_scale, zoom, 0.25 + moved)
     if adjust.get("bat"):
         alpha = np.maximum(alpha, segmenter.object_alpha(region))
+    for polygon in adjust.get("add", ()):
+        alpha = np.maximum(alpha, polygon_alpha(polygon, rgb.shape, (rx0, ry0), alpha.shape).astype(alpha.dtype))
+    for polygon in adjust.get("cut", ()):
+        alpha = np.minimum(alpha, 255 - polygon_alpha(polygon, rgb.shape, (rx0, ry0), alpha.shape)).astype(alpha.dtype)
     alpha = keep_subject(alpha, face["eye"] - (rx0, ry0), face["width"])
     save_mask(key, path, segmenter.model, adjust, rx0, ry0, alpha)
     return build(rx0, ry0, region, alpha)
@@ -571,6 +611,8 @@ def process(path, key, detector, segmenter, adjust=None):
     alpha_out = warp(subject.alpha, x0, y0, scale, cv2.BORDER_CONSTANT)
     erase_cells(alpha_out, adjust.get("erase", []))
     rgb_out = decontaminate(rgb_out, alpha_out)
+    if "tone" in adjust:
+        rgb_out = apply_tone(rgb_out, alpha_out, adjust["tone"])
 
     margin = (subject.top - y0) * scale / OUT_H
     cuts = edge_cuts(subject.alpha, subject.origin, subject.image_size, window)
@@ -591,10 +633,19 @@ def mask_paths(key):
     return os.path.join(CUTOUT_DIR, key + ".mask.png"), os.path.join(CUTOUT_DIR, key + ".mask.json")
 
 
+def polygon_alpha(polygon, image_shape, origin, region_shape):
+    """사진 비율로 적은 다각형을 오린 영역 크기의 누끼로 그린다. 가장자리는 모델 누끼처럼 살짝 흐리게"""
+    points = np.float64(polygon) * (image_shape[1], image_shape[0]) - origin
+    mask = np.zeros(region_shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(points * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
+    return cv2.GaussianBlur(mask, (0, 0), 1.0)
+
+
 def mask_source(path, model, adjust):
     """저장해 둔 누끼를 그대로 써도 되는지 가르는 값. 원본 · 모델 · 주인공 얼굴이 바뀌면 다시 오린다"""
     stat = os.stat(path)
-    return [os.path.basename(path), stat.st_size, int(stat.st_mtime), model, adjust.get("face"), bool(adjust.get("bat"))]
+    source = [os.path.basename(path), stat.st_size, int(stat.st_mtime), model, adjust.get("face"), bool(adjust.get("bat"))]
+    return source + [adjust[name] for name in ("add", "cut") if name in adjust]
 
 
 def load_mask(key, path, model, adjust):
@@ -638,6 +689,8 @@ def write_cutout(path, key, detector, segmenter, adjust):
     rgb = cv2.resize(subject.region, size, interpolation=cv2.INTER_AREA)
     alpha = cv2.resize(alpha, size, interpolation=cv2.INTER_AREA)
     rgb = decontaminate(rgb, alpha)
+    if "tone" in adjust:
+        rgb = apply_tone(rgb, alpha, adjust["tone"], detail / frame.scale)
     os.makedirs(CUTOUT_DIR, exist_ok=True)
     Image.fromarray(np.dstack([rgb, alpha]), "RGBA").save(os.path.join(CUTOUT_DIR, key + ".png"), compress_level=1)
 
@@ -824,7 +877,7 @@ def parse_args():
     parser.add_argument("--move", nargs=4, metavar=("KEY", "ZOOM", "RIGHT", "DOWN"),
                         help="지금 사진을 ZOOM 배 키우고 옮긴 자리를 조정표에 적고 다시 만들어 설치한다")
     parser.add_argument("--model", default="birefnet-portrait", help="rembg 모델 (기본 birefnet-portrait)")
-    parser.add_argument("--input", default=os.path.join(ROOT, "input"))
+    parser.add_argument("--input", default=INPUT_DIR)
     parser.add_argument("--output", default=os.path.join(ROOT, "output"))
     return parser.parse_args()
 
@@ -837,17 +890,7 @@ def main():
         sys.exit(f"[중단] {args.input} 를 만들었습니다. 원본 사진을 넣고 다시 실행하세요")
     os.makedirs(os.path.join(args.output, "thumb"), exist_ok=True)
 
-    sources = {}
-    for name in sorted(os.listdir(args.input)):
-        if not name.lower().endswith(EXTS):
-            continue
-        key = os.path.splitext(name)[0]
-        if key in sources:
-            # 확장자만 다른 새 사진을 올리면 이전 사진과 함께 남는다. 나중에 넣은 것을 쓴다
-            old, new = sorted((sources[key], name), key=lambda f: added_time(os.path.join(args.input, f)))
-            print(f"[알림] 키 중복: {old} 대신 나중에 넣은 {new} 를 씁니다")
-            name = new
-        sources[key] = name
+    sources = find_sources(args.input)
     if not sources:
         sys.exit(f"[중단] {args.input} 에 사진이 없습니다")
 
@@ -860,11 +903,11 @@ def main():
     if target is not None and target not in sources:
         sys.exit(f"{args.input} 에 {target} 원본 사진이 없습니다")
     if args.cutout:
-        write_cutout(os.path.join(args.input, sources[target]), target, detector, segmenter, adjusts.get(target, {}))
+        write_cutout(source_path(args.input, sources[target]), target, detector, segmenter, adjusts.get(target, {}))
         return
     if args.move:
         zoom, right, down = (float(value) for value in args.move[1:])
-        adjusts[target] = move_adjust(os.path.join(args.input, sources[target]), target, detector, segmenter,
+        adjusts[target] = move_adjust(source_path(args.input, sources[target]), target, detector, segmenter,
                                       adjusts.get(target, {}), zoom, right, down)
         save_adjust(target, adjusts[target])
         args.only, args.install = [target], True
@@ -876,7 +919,7 @@ def main():
         args.only = [k for k in adjusts if k in sources]
     todo = []
     for key, name in sources.items():
-        src = os.path.join(args.input, name)
+        src = source_path(args.input, name)
         dst = os.path.join(args.output, key + ".png")
         if args.only and key not in args.only:
             continue
@@ -892,7 +935,7 @@ def main():
         for i, key in enumerate(todo, 1):
             t = time.time()
             try:
-                image, entry = process(os.path.join(args.input, sources[key]), key, detector, segmenter,
+                image, entry = process(source_path(args.input, sources[key]), key, detector, segmenter,
                                        adjusts.get(key))
             except Exception as error:   # 한 장이 깨져도 나머지는 계속 돈다
                 image, entry = None, {"error": f"처리 오류: {error}"}
