@@ -11,6 +11,9 @@ public class ToastView
     //화면 아래에서 띄워 두는 높이
     private const float RestBottom = 300f;
 
+    //뒤에 무엇이 있어도 글자가 읽히게 비치지 않는 붉은 바탕
+    private static readonly Color FailureBackground = Color.Lerp(UiPalette.BgPanel, UiPalette.StateOut, 0.45f);
+
     private readonly RectTransform _root;
     private readonly CanvasGroup _group;
     private readonly Image _background;
@@ -44,7 +47,7 @@ public class ToastView
     }
 
     /// <summary>
-    /// 안내를 띄운다. 실패는 붉은 테두리색으로 구분한다
+    /// 안내를 띄운다. 실패는 붉은 바탕으로 구분한다
     /// </summary>
     public void Show(string message, bool success = true)
     {
@@ -52,8 +55,7 @@ public class ToastView
             return;
 
         _messageText.text = message;
-        _messageText.color = success ? UiPalette.Text1 : UiPalette.StateOut;
-        _background.color = success ? UiPalette.BgSelected : UiPalette.WithAlpha(UiPalette.StateOut, 0.18f);
+        _background.color = success ? UiPalette.BgSelected : FailureBackground;
 
         _remainingSeconds = ShowSeconds;
         _hiding = false;

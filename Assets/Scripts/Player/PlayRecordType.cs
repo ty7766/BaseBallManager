@@ -17,5 +17,7 @@ public enum PlayRecordType
     CardRolled = 9,              //뽑은 카드 (일반 + 시그니쳐)
     CardCombined = 10,           //카드 조합
     CardDismantled = 11,         //분해한 카드
-    GoldenGloveCrafted = 12      //골든글러브 제작
+    GoldenGloveCrafted = 12,     //골든글러브 제작
+
+    ClubLevelReached = 13        //오른 구단 레벨. 횟수가 아니라 레벨
 }

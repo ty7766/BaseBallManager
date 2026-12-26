@@ -1,4 +1,5 @@
-﻿using TMPro;
+﻿using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -394,6 +395,36 @@ public static class UiBuilder
     /// </summary>
     public static TMP_InputField CreateNumberInput(Transform parent, string name, float fontSize, int maxDigits)
     {
+        TMP_InputField input = CreateInput(parent, name, fontSize, maxDigits,
+            viewport => BroadcastPanel.CreateNumber(viewport, "Text", fontSize, UiPalette.Text1));
+
+        input.characterValidation = TMP_InputField.CharacterValidation.Digit;
+        input.keyboardType = TouchScreenKeyboardType.NumberPad;
+        input.onFocusSelectAll = true;
+        input.gameObject.SetActive(true);
+
+        return input;
+    }
+
+    /// <summary>
+    /// 글자를 받는 한 줄 입력 칸. isAllowed 가 false 인 글자는 받지 않는다
+    /// </summary>
+    public static TMP_InputField CreateTextInput(Transform parent, string name, float fontSize, int maxLength,
+        Func<char, bool> isAllowed)
+    {
+        TMP_InputField input = CreateInput(parent, name, fontSize, maxLength,
+            viewport => CreateText(viewport, "Text", fontSize, UiPalette.Text1, TextAlignmentOptions.Center));
+        input.onFocusSelectAll = false;
+        input.onValidateInput = (_, _, character) => isAllowed(character) ? character : '\0';
+        input.gameObject.SetActive(true);
+
+        return input;
+    }
+
+    //입력 칸의 바탕 · 글자 자리 · 커서. 글자 만들기는 호출부가 정하고, 설정을 마치면 호출부가 켠다
+    private static TMP_InputField CreateInput(Transform parent, string name, float fontSize, int characterLimit,
+        Func<RectTransform, TextMeshProUGUI> createText)
+    {
         Image background = CreateImage(parent, name, UiPalette.BgApp, UiSprites.CutFill, Image.Type.Sliced);
         background.raycastTarget = true;
         background.gameObject.SetActive(false);
@@ -402,7 +433,7 @@ public static class UiBuilder
         Stretch(viewport, 12f, 0f, 12f, 0f);
         viewport.gameObject.AddComponent<RectMask2D>();
 
-        TextMeshProUGUI text = BroadcastPanel.CreateNumber(viewport, "Text", fontSize, UiPalette.Text1);
+        TextMeshProUGUI text = createText(viewport);
         Stretch(text.rectTransform, 0f, 0f, 0f, 0f);
 
         TMP_InputField input = background.gameObject.AddComponent<TMP_InputField>();
@@ -415,17 +446,12 @@ public static class UiBuilder
         input.fontAsset = text.font;
         input.pointSize = fontSize;
         input.lineType = TMP_InputField.LineType.SingleLine;
-        input.characterValidation = TMP_InputField.CharacterValidation.Digit;
-        input.keyboardType = TouchScreenKeyboardType.NumberPad;
-        input.characterLimit = maxDigits;
+        input.characterLimit = characterLimit;
         input.shouldHideMobileInput = true;
-        input.onFocusSelectAll = true;
         input.customCaretColor = true;
         input.caretColor = UiPalette.AccentGold;
         input.caretWidth = 4;
         input.selectionColor = UiPalette.WithAlpha(UiPalette.AccentGold, 0.35f);
-
-        background.gameObject.SetActive(true);
 
         return input;
     }

@@ -30,9 +30,10 @@ public static class SimulationContextBuilder
             return null;
         }
 
-        HitterSnapshot[] lineup = BuildHitterSnapshots(LineUpManager.Instance.GetHittersInBattingOrder());
-        HitterSnapshot[] bench = BuildHitterSnapshots(LineUpManager.Instance.GetBenchInstanceIds());
-        PitcherSnapshot[] pitchers = BuildPitcherStaff(playerRotationIndex);
+        int hitterBonus = GetLineUpBonus(LineUpRole.Hitter);
+        HitterSnapshot[] lineup = BuildHitterSnapshots(LineUpManager.Instance.GetHittersInBattingOrder(), hitterBonus);
+        HitterSnapshot[] bench = BuildHitterSnapshots(LineUpManager.Instance.GetBenchInstanceIds(), hitterBonus);
+        PitcherSnapshot[] pitchers = BuildPitcherStaff(playerRotationIndex, GetLineUpBonus(LineUpRole.Pitcher));
 
         HitterSnapshot[] opponentLineup = CopyLineup(opponent.Lineup);
         PitcherSnapshot[] opponentPitchers = opponent.GetPitcherStaff(opponentRotationIndex);
@@ -70,9 +71,9 @@ public static class SimulationContextBuilder
     }
 
     /// <summary>
-    /// 강화·훈련이 반영된 타자 스냅샷. 조회 실패 시 기본값
+    /// 강화·훈련과 라인업 보너스가 반영된 타자 스냅샷. 조회 실패 시 기본값
     /// </summary>
-    public static HitterSnapshot BuildHitterSnapshot(int instanceId)
+    public static HitterSnapshot BuildHitterSnapshot(int instanceId, int lineUpBonus)
     {
         CardInstance card = InventoryManager.Instance.GetCard(instanceId);
 
@@ -91,16 +92,16 @@ public static class SimulationContextBuilder
         }
 
         return new HitterSnapshot(instanceId, cardData.Name, cardData.Year, cardData.Position,
-            CardStatsCalculator.CalculateFinalStat(hitterData.Power, card.EnhanceLevel, card.TrainDelta[0]),
-            CardStatsCalculator.CalculateFinalStat(hitterData.Contact, card.EnhanceLevel, card.TrainDelta[1]),
-            CardStatsCalculator.CalculateFinalStat(hitterData.Run, card.EnhanceLevel, card.TrainDelta[2]),
-            CardStatsCalculator.CalculateFinalStat(hitterData.Defense, card.EnhanceLevel, card.TrainDelta[3]));
+            CardStatsCalculator.CalculateFinalStat(hitterData.Power, card.EnhanceLevel, card.TrainDelta[0]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(hitterData.Contact, card.EnhanceLevel, card.TrainDelta[1]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(hitterData.Run, card.EnhanceLevel, card.TrainDelta[2]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(hitterData.Defense, card.EnhanceLevel, card.TrainDelta[3]) + lineUpBonus);
     }
 
     /// <summary>
-    /// 강화·훈련이 반영된 투수 스냅샷. 조회 실패 시 기본값
+    /// 강화·훈련과 라인업 보너스가 반영된 투수 스냅샷. 조회 실패 시 기본값
     /// </summary>
-    public static PitcherSnapshot BuildPitcherSnapshot(int instanceId)
+    public static PitcherSnapshot BuildPitcherSnapshot(int instanceId, int lineUpBonus)
     {
         CardInstance card = InventoryManager.Instance.GetCard(instanceId);
 
@@ -119,10 +120,19 @@ public static class SimulationContextBuilder
         }
 
         return new PitcherSnapshot(instanceId, cardData.Name, cardData.Year, cardData.Position,
-            CardStatsCalculator.CalculateFinalStat(pitcherData.Velocity, card.EnhanceLevel, card.TrainDelta[0]),
-            CardStatsCalculator.CalculateFinalStat(pitcherData.Stuff, card.EnhanceLevel, card.TrainDelta[1]),
-            CardStatsCalculator.CalculateFinalStat(pitcherData.Control, card.EnhanceLevel, card.TrainDelta[2]),
-            CardStatsCalculator.CalculateFinalStat(pitcherData.Stamina, card.EnhanceLevel, card.TrainDelta[3]));
+            CardStatsCalculator.CalculateFinalStat(pitcherData.Velocity, card.EnhanceLevel, card.TrainDelta[0]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(pitcherData.Stuff, card.EnhanceLevel, card.TrainDelta[1]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(pitcherData.Control, card.EnhanceLevel, card.TrainDelta[2]) + lineUpBonus,
+            CardStatsCalculator.CalculateFinalStat(pitcherData.Stamina, card.EnhanceLevel, card.TrainDelta[3]) + lineUpBonus);
+    }
+
+    //타자 또는 투수의 4개 능력치에 더할 값 (팀 보너스 + 연도 보너스). AI 팀은 받지 않는다
+    private static int GetLineUpBonus(LineUpRole role)
+    {
+        int teamBonus = TeamBonusManager.Instance == null ? 0 : TeamBonusManager.Instance.GetStatus(role).StatBonus;
+        int yearBonus = YearBonusManager.Instance == null ? 0 : YearBonusManager.Instance.GetStatus(role).StatBonus;
+
+        return teamBonus + yearBonus;
     }
 
     //AI 고정 로스터 원본 보호. 시뮬이 대타 교체로 라인업 배열에 직접 덮어쓴다
@@ -135,7 +145,7 @@ public static class SimulationContextBuilder
     }
 
     //빈 슬롯(벤치)은 기본값으로 남겨 둔다. 시뮬이 InstanceId 0으로 걸러낸다
-    private static HitterSnapshot[] BuildHitterSnapshots(int[] instanceIds)
+    private static HitterSnapshot[] BuildHitterSnapshots(int[] instanceIds, int lineUpBonus)
     {
         HitterSnapshot[] result = new HitterSnapshot[instanceIds.Length];
 
@@ -144,25 +154,25 @@ public static class SimulationContextBuilder
             if (instanceIds[i] == LineUpManager.EmptySlot)
                 continue;
 
-            result[i] = BuildHitterSnapshot(instanceIds[i]);
+            result[i] = BuildHitterSnapshot(instanceIds[i], lineUpBonus);
         }
 
         return result;
     }
 
     //인스턴스 ID 배열 -> 투수 스냅샷 배열
-    private static PitcherSnapshot[] BuildPitcherSnapshots(int[] instanceIds)
+    private static PitcherSnapshot[] BuildPitcherSnapshots(int[] instanceIds, int lineUpBonus)
     {
         PitcherSnapshot[] result = new PitcherSnapshot[instanceIds.Length];
 
         for (int i = 0; i < instanceIds.Length; i++)
-            result[i] = BuildPitcherSnapshot(instanceIds[i]);
+            result[i] = BuildPitcherSnapshot(instanceIds[i], lineUpBonus);
 
         return result;
     }
 
     //선발 로테이션 1명 + 불펜 전원 + 마무리로 투수진 7칸을 조립한다
-    private static PitcherSnapshot[] BuildPitcherStaff(int rotationIndex)
+    private static PitcherSnapshot[] BuildPitcherStaff(int rotationIndex, int lineUpBonus)
     {
         int[] spInstanceIds = LineUpManager.Instance.GetPitcherInstanceIds(PitcherPosition.SP);
         int[] rpInstanceIds = LineUpManager.Instance.GetPitcherInstanceIds(PitcherPosition.RP);
@@ -176,6 +186,6 @@ public static class SimulationContextBuilder
 
         staffIds[SimulationContext.CloserSlot] = cpInstanceIds[0];
 
-        return BuildPitcherSnapshots(staffIds);
+        return BuildPitcherSnapshots(staffIds, lineUpBonus);
     }
 }

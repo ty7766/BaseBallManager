@@ -54,6 +54,7 @@ public sealed class GachaRevealView
     private readonly List<GachaRevealCard> _shownCards = new List<GachaRevealCard>(MaxCards);
 
     private readonly Action<GachaRevealCard> _onCardRevealed;
+    private readonly Action<GachaRevealCard, float> _onCardCharged;
 
     private Action _onConfirm;
     private GachaRevealCard _singleCard;
@@ -67,11 +68,13 @@ public sealed class GachaRevealView
     public bool IsAllRevealed => _faceDownCount == 0;
 
     /// <summary>
-    /// 결과 자리를 만든다. 카드가 한 장 뒤집힐 때마다 onCardRevealed(무대가 같은 색으로 반응한다)
+    /// 결과 자리를 만든다. 카드가 한 장 뒤집힐 때마다 onCardRevealed, 시그 · 골글을 드는 동안 onCardCharged(무대가 같은 색으로 반응한다)
     /// </summary>
-    public GachaRevealView(RectTransform area, Action<GachaRevealCard> onCardRevealed)
+    public GachaRevealView(RectTransform area, Action<GachaRevealCard> onCardRevealed,
+        Action<GachaRevealCard, float> onCardCharged)
     {
         _onCardRevealed = onCardRevealed;
+        _onCardCharged = onCardCharged;
 
         RectTransform cardsArea = UiBuilder.CreateRect(area, "RevealArea");
         UiBuilder.Stretch(cardsArea, 0f, 0f, 0f, SkipHeight + SkipGap);
@@ -181,7 +184,7 @@ public sealed class GachaRevealView
         SetGroupSize(SingleWidth, height);
         UiBuilder.Place(_singleCard.Root, 0f, 0f, SingleWidth, height);
         _singleCard.SetVisible(true);
-        _singleCard.SetCard(info, onOpen, OnCardRevealed);
+        _singleCard.SetCard(info, onOpen, OnCardRevealed, _onCardCharged);
         _shownCards.Add(_singleCard);
 
         _singleCard.PlayDeal(new Vector2(0f, -height * SingleDealRise), DealPause, SingleDealSeconds);
@@ -227,7 +230,7 @@ public sealed class GachaRevealView
                 Vector2 from = dealCenter - slotCenter;
 
                 UiBuilder.Place(card.Root, x, y, MultiWidth, height);
-                card.SetCard(cards[index], onOpen, OnCardRevealed);
+                card.SetCard(cards[index], onOpen, OnCardRevealed, _onCardCharged);
                 card.PlayDeal(new Vector2(from.x, -from.y), DealPause + index * DealStagger, DealSeconds);
                 _shownCards.Add(card);
             }

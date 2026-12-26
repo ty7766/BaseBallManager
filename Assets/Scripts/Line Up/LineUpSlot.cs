@@ -9,6 +9,11 @@ public readonly struct LineUpSlot
     public int Index { get; }
 
     /// <summary>
+    /// 타자 칸인지 투수 칸인지
+    /// </summary>
+    public LineUpRole Role => Kind == LineUpSlotKind.Pitcher ? LineUpRole.Pitcher : LineUpRole.Hitter;
+
+    /// <summary>
     /// 화면에 적는 자리 이름 ("1B" · "벤치 2" · "SP 3" · "CP")
     /// </summary>
     public string Label => Kind switch

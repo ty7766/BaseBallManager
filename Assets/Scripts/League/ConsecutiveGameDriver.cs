@@ -40,9 +40,9 @@ public class ConsecutiveGameDriver : MonoBehaviour
             return false;
         }
 
-        if (LeagueManager.Instance == null || CurrencyManager.Instance == null)
+        if (LeagueManager.Instance == null || CurrencyManager.Instance == null || ClubLevelManager.Instance == null)
         {
-            Debug.LogError("[ConsecutiveGameDriver]: 필요한 매니저가 씬에 없습니다 (League / Currency)");
+            Debug.LogError("[ConsecutiveGameDriver]: 필요한 매니저가 씬에 없습니다 (League / Currency / ClubLevel)");
             return false;
         }
 
@@ -62,6 +62,7 @@ public class ConsecutiveGameDriver : MonoBehaviour
     {
         LeagueManager league = LeagueManager.Instance;
         ConsecutiveGameResult result = new ConsecutiveGameResult(league.CurrentSeason.PlayerTeamName, league.GetPlayerRank());
+        int startClubExp = ClubLevelManager.Instance.TotalExp;
 
         CaptureCurrencies();
 
@@ -94,6 +95,7 @@ public class ConsecutiveGameDriver : MonoBehaviour
         }
 
         CollectGains(result);
+        result.SetClubExp(ClubLevelManager.Instance.GetGainSince(startClubExp));
         result.SetRankAfter(league.GetPlayerRank());
         _loop = null;
 

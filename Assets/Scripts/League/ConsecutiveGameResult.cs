@@ -28,6 +28,11 @@ public class ConsecutiveGameResult
     /// </summary>
     public IReadOnlyList<CurrencyCost> Gains => _gains;
 
+    /// <summary>
+    /// 이번 묶음에서 얻은 구단 경험치와 레벨 변화
+    /// </summary>
+    public ClubExpGain ClubExp { get; private set; }
+
     private readonly List<CurrencyCost> _gains = new List<CurrencyCost>(4);
     private int _currentWinStreak;
 
@@ -61,6 +66,14 @@ public class ConsecutiveGameResult
     {
         if (amount > 0)
             _gains.Add(new CurrencyCost(type, amount));
+    }
+
+    /// <summary>
+    /// 얻은 구단 경험치를 적는다
+    /// </summary>
+    public void SetClubExp(ClubExpGain clubExp)
+    {
+        ClubExp = clubExp;
     }
 
     /// <summary>

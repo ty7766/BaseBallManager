@@ -9,6 +9,9 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class AppFlowController : MonoBehaviour
 {
+    //화면이 나타난 뒤 창(구단 레벨 업 · 닉네임)을 띄우기까지의 시간. 나타나는 중에 찍으면 흐린 배경이 비어 보인다
+    private const float PopupDelay = 0.35f;
+
     private UiRouter _router;
     private GamePlaybackDriver _driver;
     private ConsecutiveGameDriver _consecutiveDriver;
@@ -19,6 +22,14 @@ public class AppFlowController : MonoBehaviour
     private AppBackdrop _backdrop;
     //재화 설명 창. 어느 화면에서 눌러도 이것 하나를 띄운다. 처음 누를 때 만든다
     private CurrencyInfoPopupView _currencyInfoPopup;
+    //구단 레벨 업 창. 처음 오를 때 만든다
+    private ClubLevelUpPopupView _clubLevelUpPopup;
+    //닉네임 창. 처음 물을 때 만든다
+    private NicknamePopupView _nicknamePopup;
+    //새 게임에서 정한 닉네임. 팀을 고르다 타이틀로 돌아왔다 다시 시작해도 남아 있다
+    private string _newGameNickname = string.Empty;
+    //마지막으로 알린 구단 레벨. 이보다 높아졌으면 로비 · 리그 화면으로 돌아올 때 축하한다
+    private int _announcedClubLevel;
 
     private TitleScreen _titleScreen;
     private TeamSelectScreen _teamSelectScreen;
@@ -117,9 +128,21 @@ public class AppFlowController : MonoBehaviour
         return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
     }
 
-    //재화 설명 창 → 덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
+    //구단 레벨 업 창 → 닉네임 창 → 재화 설명 창 → 덮어 띄운 화면 → 화면 안에 열린 창 순서로 먼저 닫고, 없으면 로비로. 로비·타이틀에서는 아무것도 하지 않는다
     private void GoBack()
     {
+        if (_clubLevelUpPopup != null && _clubLevelUpPopup.IsOpen)
+        {
+            _clubLevelUpPopup.Close();
+            return;
+        }
+
+        if (_nicknamePopup != null && _nicknamePopup.IsOpen)
+        {
+            _nicknamePopup.Close();
+            return;
+        }
+
         if (_currencyInfoPopup != null && _currencyInfoPopup.IsOpen)
         {
             _currencyInfoPopup.Close();
@@ -220,7 +243,7 @@ public class AppFlowController : MonoBehaviour
         _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
         _postGameScreen.Initialize(ShowLeague);
         _consecutiveGameScreen.Initialize(ShowLeague);
-        _postSeasonScreen.Initialize(ShowLobby, ShowToast);
+        _postSeasonScreen.Initialize(ShowLobby, ShowToast, AnnounceClubLevelUp);
 
         _inventoryScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast);
         _gachaScreen.Initialize(ShowLobby, OpenCardDetail, ShowToast, covered => _backdrop.SetVisible(!covered));
@@ -242,21 +265,37 @@ public class AppFlowController : MonoBehaviour
         bool hasSave = GameFlowManager.Instance != null && GameFlowManager.Instance.HasSave();
         string notice = hasSave
             ? "저장된 진행이 있습니다"
-            : "새 게임을 시작하면 팀을 고르고 선수단과 뽑기권을 받습니다";
+            : "새 게임을 시작하면 닉네임과 팀을 정하고 선수단과 뽑기권을 받습니다";
 
         _titleScreen.SetSaveAvailable(hasSave, notice);
         _backdrop.ResetBrushColor();
         _router.Show(_titleScreen);
     }
 
-    //새 게임 → 팀 선택
+    //새 게임 → 닉네임
     private void OnNewGameRequested()
+    {
+        AskNickname(_newGameNickname, "취소", OnNewGameNicknameConfirmed);
+    }
+
+    //닉네임 → 팀 선택
+    private void OnNewGameNicknameConfirmed(string nickname)
     {
         if (GameFlowManager.Instance == null)
             return;
 
+        _newGameNickname = nickname;
         _teamSelectScreen.SetTeams(GameFlowManager.Instance.SelectableTeamNames);
         ShowTeamSelect();
+    }
+
+    //닉네임 창을 지금 화면 위에 띄운다
+    private void AskNickname(string initial, string cancelLabel, Action<string> onConfirm)
+    {
+        if (_nicknamePopup == null)
+            _nicknamePopup = NicknamePopupView.Create(_canvasRoot);
+
+        _nicknamePopup.Show(initial, cancelLabel, onConfirm);
     }
 
     //팀 선택으로 (시작 시그니쳐 화면에서 돌아올 때는 고르던 팀이 그대로 남는다)
@@ -291,8 +330,25 @@ public class AppFlowController : MonoBehaviour
         if (PlayerDataManager.Instance != null)
             _backdrop.SetTeam(PlayerDataManager.Instance.PlayerTeamName);
 
+        _announcedClubLevel = GetClubLevel();
         ShowToast(filledSlotCount > 0 ? $"비어 있던 라인업 {filledSlotCount}칸을 채웠습니다" : "이어하기", true);
         ShowLobby();
+        AskMissingNickname();
+    }
+
+    //닉네임이 생기기 전 저장을 이어하면 로비에서 한 번 묻는다. 나중에를 누르면 다음 이어하기 때 다시 묻는다
+    private void AskMissingNickname()
+    {
+        PlayerDataManager player = PlayerDataManager.Instance;
+
+        if (player == null || player.Nickname.Length > 0)
+            return;
+
+        UiAnimator.Play(PopupDelay, null, () => AskNickname(string.Empty, "나중에", nickname =>
+        {
+            player.SetNickname(nickname);
+            AutoSave();
+        }), UiEase.Linear);
     }
 
     //팀 확정 → 그 팀 시작 시그니쳐 후보 중 1장 고르기. 후보가 없는 팀은 카드 없이 바로 시작한다
@@ -317,7 +373,7 @@ public class AppFlowController : MonoBehaviour
     //팀 · 시작 카드로 새 게임(라인업이 찬 선수단)을 만들고 튜토리얼 뽑기권을 준 뒤 로비로
     private void StartNewGame(string teamName, int startingCardId)
     {
-        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(teamName, startingCardId))
+        if (GameFlowManager.Instance == null || !GameFlowManager.Instance.StartNewGame(_newGameNickname, teamName, startingCardId))
         {
             ShowToast("새 게임을 시작하지 못했습니다", false);
             return;
@@ -325,6 +381,7 @@ public class AppFlowController : MonoBehaviour
 
         GameFlowManager.Instance.CompleteTutorial();
         _backdrop.SetTeam(teamName);
+        _announcedClubLevel = GetClubLevel();
 
         ShowToast("시작 선수단과 뽑기권을 받았습니다", true);
         ShowLobby();
@@ -338,6 +395,29 @@ public class AppFlowController : MonoBehaviour
         PlayerPhotoProvider.UnloadAll();
         CardScreenPreloader.Preload();
         CardTextWarmer.WarmOnce(this);
+        AnnounceClubLevelUp();
+    }
+
+    //지난번에 알린 뒤로 구단 레벨이 올랐으면 잠시 뒤 축하 창을 띄운다
+    private void AnnounceClubLevelUp()
+    {
+        int previousLevel = _announcedClubLevel;
+
+        _announcedClubLevel = GetClubLevel();
+
+        if (_announcedClubLevel <= previousLevel)
+            return;
+
+        if (_clubLevelUpPopup == null)
+            _clubLevelUpPopup = ClubLevelUpPopupView.Create(_canvasRoot);
+
+        UiAnimator.Play(PopupDelay, null, () => _clubLevelUpPopup.Show(previousLevel), UiEase.Linear);
+    }
+
+    //지금 구단 레벨
+    private static int GetClubLevel()
+    {
+        return ClubLevelManager.Instance == null ? ClubLevelManager.FirstLevel : ClubLevelManager.Instance.Progress.Level;
     }
 
     //로비 메뉴에서 여는 화면
@@ -362,15 +442,17 @@ public class AppFlowController : MonoBehaviour
             GameFlowManager.Instance.AutoSave();
     }
 
-    //리그 입장. 진행 중인 시즌이 없으면 최고 해금 티어로 새로 연다
+    //리그 입장. 라인업에 문제가 있으면 까닭을 알리고 막는다. 진행 중인 시즌이 없으면 최고 해금 티어로 새로 연다
     private void EnterLeague()
     {
         if (LeagueManager.Instance == null || PlayerDataManager.Instance == null)
             return;
 
-        if (LineUpManager.Instance == null || !LineUpManager.Instance.IsLineupComplete())
+        string problem = LineUpProblem.Describe();
+
+        if (problem.Length > 0)
         {
-            ShowToast("라인업을 완성해야 리그에 입장할 수 있습니다", false);
+            ShowToast($"리그 입장 불가 · {problem}", false);
             return;
         }
 
@@ -405,6 +487,7 @@ public class AppFlowController : MonoBehaviour
             league.PostSeason != null);
 
         _router.Show(_leagueScreen);
+        AnnounceClubLevelUp();
     }
 
     //다음 경기 → 경기 전 화면
@@ -627,6 +710,8 @@ public class AppFlowController : MonoBehaviour
         if (result == null)
             return;
 
+        int startClubExp = ClubLevelManager.Instance == null ? 0 : ClubLevelManager.Instance.TotalExp;
+
         LeagueManager.Instance.CommitPlayerGame(result);
 
         BoxScore boxScore = BoxScoreBuilder.Build(result.BatterLogs, result.StealLogs);
@@ -636,6 +721,10 @@ public class AppFlowController : MonoBehaviour
 
         _router.Show(_postGameScreen);
         _postGameScreen.SetResult(boxScore, game.AwayTeamName, game.HomeTeamName, isPlayerHome);
+
+        if (ClubLevelManager.Instance != null)
+            _postGameScreen.ShowClubExp(ClubLevelManager.Instance.GetGainSince(startClubExp));
+
         _postGameScreen.ShowMvp(LeagueManager.Instance.SelectMvp(boxScore, isPlayerHome));
 
         SaveLeagueProgress();

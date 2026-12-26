@@ -6,16 +6,17 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 연속 경기 화면. 경기를 치르는 동안 가운데 고리로 진행률을 보이고,
-/// 끝나면 고리가 위로 올라가 승률 고리가 되면서 승 · 패 · 무, 순위 · 연승 · 득실, 받은 보상이 아래로 이어진다
+/// 끝나면 고리가 위로 올라가 승률 고리가 되면서 승 · 패 · 무, 순위 · 연승 · 득실 · 구단 경험치, 받은 보상이 아래로 이어진다
 /// </summary>
 public class ConsecutiveGameScreen : UiScreenBehaviour
 {
-    private const int InfoRowCount = 3;
+    private const int InfoRowCount = 4;
     private const int MaxGainItems = 4;
     private const float SideMargin = 24f;
     private const float PanelWidth = 1032f;
     private const float Gap = 16f;
     private const float RowIconSize = 60f;
+    private const float ClubLogoSize = 72f;
     private const float RowIconLeft = 36f;
     private const float RowLabelLeft = 122f;
     private const float GainIconSize = 96f;
@@ -60,6 +61,8 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _rankText;
     [SerializeField] private TextMeshProUGUI _streakText;
     [SerializeField] private TextMeshProUGUI _runsText;
+    [SerializeField] private TextMeshProUGUI _clubExpText;
+    [SerializeField] private TeamLogoBadgeView _clubLogo;
     [SerializeField] private CurrencyInfoTrigger[] _gainCells = new CurrencyInfoTrigger[MaxGainItems];
     [SerializeField] private Image[] _gainIcons = new Image[MaxGainItems];
     [SerializeField] private TextMeshProUGUI[] _gainAmounts = new TextMeshProUGUI[MaxGainItems];
@@ -130,6 +133,8 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
         _rankText.text = GetRankText(result.RankBefore, result.RankAfter);
         _streakText.text = $"{result.BestWinStreak}연승";
         _runsText.text = $"{record.RunsScored} : {record.RunsAllowed}";
+        _clubExpText.text = GetClubExpText(result.ClubExp);
+        _clubLogo.ShowPlayerTeam();
         FillGains(result.Gains);
 
         _winTile.PlayCount(record.Wins, SectionDelay);
@@ -223,7 +228,7 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
         return group;
     }
 
-    //순위 · 최다 연승 · 득실 세 줄
+    //순위 · 최다 연승 · 득실 · 구단 경험치 네 줄
     private CanvasGroup BuildInfoSection()
     {
         RectTransform section = CreateSection("InfoSection", out CanvasGroup group);
@@ -236,19 +241,25 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
         _rankText = BuildInfoRow(section, 0, "리그 순위", "Lobby/Icons/icon_rank", UiPalette.StateReserved);
         _streakText = BuildInfoRow(section, 1, "최다 연승", "Lobby/Icons/icon_streak", UiPalette.LogOffense);
         _runsText = BuildInfoRow(section, 2, "득점 : 실점", "Lobby/Icons/icon_league", UiPalette.StaminaHigh);
+        _clubExpText = BuildInfoRow(section, 3, "구단 경험치", null, UiPalette.AccentGold);
+        _clubLogo = TeamLogoBadgeView.Bake(_clubExpText.transform.parent, ClubLogoSize);
+        UiBuilder.PlaceMiddle(_clubLogo.Root, RowIconLeft - (ClubLogoSize - RowIconSize) * 0.5f, 0f, ClubLogoSize, ClubLogoSize);
 
         return group;
     }
 
-    //아이콘 · 이름 · 오른쪽 값 한 줄. 줄 사이는 가는 선으로 나눈다
+    //아이콘 · 이름 · 오른쪽 값 한 줄. 줄 사이는 가는 선으로 나눈다. iconPath 가 null 이면 아이콘 자리를 비운다
     private static TextMeshProUGUI BuildInfoRow(RectTransform section, int index, string label, string iconPath, Color iconColor)
     {
         RectTransform row = UiBuilder.CreateRect(section, $"Row{index}");
         UiBuilder.PlaceRowSlot(row, index, InfoRowCount);
 
-        Image icon = UiBuilder.CreateImage(row, "Icon", iconColor, iconPath);
-        icon.preserveAspect = true;
-        UiBuilder.PlaceMiddle(icon.rectTransform, RowIconLeft, 0f, RowIconSize, RowIconSize);
+        if (iconPath != null)
+        {
+            Image icon = UiBuilder.CreateImage(row, "Icon", iconColor, iconPath);
+            icon.preserveAspect = true;
+            UiBuilder.PlaceMiddle(icon.rectTransform, RowIconLeft, 0f, RowIconSize, RowIconSize);
+        }
 
         TextMeshProUGUI labelText = UiBuilder.CreateText(row, "Label", 36f, UiPalette.Text2);
         UiBuilder.PlaceMiddle(labelText.rectTransform, RowLabelLeft, 0f, 300f, 50f);
@@ -380,6 +391,14 @@ public class ConsecutiveGameScreen : UiScreenBehaviour
 
         return $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.Text3)}>{before}위  →</color>  "
             + $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{after}위</color>";
+    }
+
+    //얻은 경험치. 레벨이 올랐으면 앞에 새 레벨을 금색으로 붙인다
+    private static string GetClubExpText(ClubExpGain gain)
+    {
+        return gain.IsLevelUp
+            ? $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.AccentGold)}>{gain.After.Level}레벨 달성</color>   +{gain.Exp:N0}"
+            : $"+{gain.Exp:N0}";
     }
 
     //받은 재화를 수에 맞춰 같은 폭으로 나눠 놓는다

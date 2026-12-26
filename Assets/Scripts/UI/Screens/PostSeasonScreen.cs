@@ -21,14 +21,16 @@ public class PostSeasonScreen : UiScreenBehaviour
 
     private Action _onBack;
     private Action<string, bool> _onNotify;
+    private Action _onGamePlayed;
     //우승 연출을 이미 튼 포스트시즌. 다음 시즌의 포스트시즌은 다른 객체라 다시 튼다
     private PostSeasonRunner _celebratedPostSeason;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
     /// </summary>
-    public void Initialize(Action onBack, Action<string, bool> onNotify)
+    public void Initialize(Action onBack, Action<string, bool> onNotify, Action onGamePlayed)
     {
+        _onGamePlayed = onGamePlayed;
         _onBack = onBack;
         _onNotify = onNotify;
     }
@@ -177,6 +179,7 @@ public class PostSeasonScreen : UiScreenBehaviour
 
         LeagueManager.Instance.SavePostSeason();
         Refresh();
+        _onGamePlayed?.Invoke();
     }
 
     //포스트시즌 보상 받기

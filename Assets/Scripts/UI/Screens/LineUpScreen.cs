@@ -10,9 +10,6 @@ using UnityEngine.UI;
 /// </summary>
 public class LineUpScreen : UiScreenBehaviour
 {
-    //투수 칸 전체 (선발 · 중계 · 마무리)
-    private const int PitcherSlotCount = LineUpManager.StartingPitcherCount + LineUpManager.RelieverCount
-        + LineUpManager.CloserCount;
     //야수 칸: 카드 폭 · 위 포지션 글자 · 아래 타순 줄 · 그 사이 간격
     private const float SlotCardWidth = 170f;
     private const float SlotLabelHeight = 34f;
@@ -25,6 +22,12 @@ public class LineUpScreen : UiScreenBehaviour
     private const float PitcherColumnGap = 44f;
     private const float PitcherRowGap = 50f;
     private const float FieldWidth = 1016f;
+    //탭 줄 · 보너스 줄(팀 | 연도) · 맨 아래 줄(자동 편성 | 로비로)은 같은 두 칸으로 나눈다
+    private const float HalfWidth = 500f;
+    private const float RightHalfLeft = 548f;
+    private const float HeadRowHeight = 88f;
+    private const float FootRowHeight = 120f;
+    private const float FootRowBottom = 40f;
     //야수 영역 = 버튼 줄 아래 ~ 로비 버튼 위. 수비 배치 + 벤치 묶음을 이 안의 세로 가운데에 둔다
     private const float FieldTop = 320f;
     private const float FieldBottom = 180f;
@@ -60,6 +63,8 @@ public class LineUpScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _stateText;
     [SerializeField] private Button _hitterTabButton;
     [SerializeField] private Button _pitcherTabButton;
+    [SerializeField] private LineUpBonusView _teamBonus;
+    [SerializeField] private LineUpBonusView _yearBonus;
     [SerializeField] private RectTransform _fieldArea;
     [SerializeField] private RectTransform _formation;
     [SerializeField] private RectTransform _pitcherArea;
@@ -67,13 +72,15 @@ public class LineUpScreen : UiScreenBehaviour
 
     private readonly List<FieldSlot> _fieldSlots = new List<FieldSlot>(LineUpManager.HitterSlotCount);
     private readonly List<FieldSlot> _benchSlots = new List<FieldSlot>(LineUpManager.BenchSlotCount);
-    private readonly List<FieldSlot> _pitcherSlots = new List<FieldSlot>(PitcherSlotCount);
+    private readonly List<FieldSlot> _pitcherSlots = new List<FieldSlot>(LineUpManager.PitcherSlotCount);
 
     private Action _onBack;
     private Action<string, int, Func<CardDisplayInfo, bool>, Func<CardDisplayInfo, string>, Action<List<int>>> _onPickCard;
     private Action<string, bool> _onNotify;
     private Action<int> _onOpenDetail;
-    private Tab _tab = Tab.Hitter;
+    private LineUpRole _tab = LineUpRole.Hitter;
+    //연도 보너스의 연도를 고르는 창. 처음 누를 때 만든다
+    private YearBonusPopupView _yearPopup;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -96,40 +103,46 @@ public class LineUpScreen : UiScreenBehaviour
         if (LineUpManager.Instance == null)
             return;
 
-        List<int> duplicated = LineUpManager.Instance.GetDuplicatedBattingOrders();
-        bool complete = LineUpManager.Instance.IsLineupComplete();
+        bool hitterTab = _tab == LineUpRole.Hitter;
+        string problem = LineUpProblem.Describe();
 
-        if (duplicated.Count > 0)
-        {
-            _stateText.text = $"타순 {string.Join(" · ", duplicated)}번이 겹칩니다";
-            _stateText.color = UiPalette.StateOut;
-        }
-        else
-        {
-            _stateText.text = complete ? "라인업 완성" : "비어 있는 슬롯이 있습니다";
-            _stateText.color = complete ? UiPalette.StatePitching : UiPalette.StateOut;
-        }
+        _stateText.text = problem.Length == 0 ? "라인업 완성" : $"● {problem}";
+        _stateText.color = problem.Length == 0 ? UiPalette.StatePitching : UiPalette.StateOut;
 
-        UiTabStyle.Apply(_hitterTabButton, _tab == Tab.Hitter);
-        UiTabStyle.Apply(_pitcherTabButton, _tab == Tab.Pitcher);
+        RefreshBonus();
 
-        bool hitterTab = _tab == Tab.Hitter;
+        UiTabStyle.Apply(_hitterTabButton, hitterTab);
+        UiTabStyle.Apply(_pitcherTabButton, !hitterTab);
 
         _fieldArea.gameObject.SetActive(hitterTab);
         _pitcherArea.gameObject.SetActive(!hitterTab);
 
         if (hitterTab)
-            RefreshHitterField(duplicated);
+            RefreshHitterField(LineUpManager.Instance.GetDuplicatedBattingOrders());
         else
             RefreshPitcherField();
 
         FitFormation();
     }
 
+    /// <summary>
+    /// 열려 있는 연도 창을 먼저 닫는다
+    /// </summary>
+    public override bool HandleBack()
+    {
+        if (_yearPopup == null || !_yearPopup.IsOpen)
+            return false;
+
+        _yearPopup.Close();
+
+        return true;
+    }
+
     protected override void BindEvents()
     {
-        Bind(_hitterTabButton, () => SelectTab(Tab.Hitter));
-        Bind(_pitcherTabButton, () => SelectTab(Tab.Pitcher));
+        Bind(_hitterTabButton, () => SelectTab(LineUpRole.Hitter));
+        Bind(_pitcherTabButton, () => SelectTab(LineUpRole.Pitcher));
+        Bind(_yearBonus.Button, OpenYearPopup);
         BindButton("AutoFill", AutoFill);
         BindButton("BackButton", OnBackClicked);
     }
@@ -144,15 +157,18 @@ public class LineUpScreen : UiScreenBehaviour
         UiBuilder.PlaceRight(_stateText.rectTransform, 32f, 42f, 520f, 48f);
 
         _hitterTabButton = UiBuilder.CreateButton(Root, "HitterTab", "타자", 34f, true,
-            () => SelectTab(Tab.Hitter));
-        UiBuilder.Place(_hitterTabButton.GetComponent<RectTransform>(), 32f, 110f, 500f, 88f);
+            () => SelectTab(LineUpRole.Hitter));
+        UiBuilder.Place(_hitterTabButton.GetComponent<RectTransform>(), 32f, 110f, HalfWidth, HeadRowHeight);
 
         _pitcherTabButton = UiBuilder.CreateButton(Root, "PitcherTab", "투수", 34f, false,
-            () => SelectTab(Tab.Pitcher));
-        UiBuilder.Place(_pitcherTabButton.GetComponent<RectTransform>(), 548f, 110f, 500f, 88f);
+            () => SelectTab(LineUpRole.Pitcher));
+        UiBuilder.Place(_pitcherTabButton.GetComponent<RectTransform>(), RightHalfLeft, 110f, HalfWidth, HeadRowHeight);
 
-        Button autoFillButton = UiBuilder.CreateButton(Root, "AutoFill", "자동 편성", 34f, false, AutoFill);
-        UiBuilder.Place(autoFillButton.GetComponent<RectTransform>(), 32f, 212f, FieldWidth, 88f);
+        _teamBonus = LineUpBonusView.Bake(Root, "TeamBonus", false);
+        UiBuilder.Place(_teamBonus.Root, 32f, 212f, HalfWidth, HeadRowHeight);
+
+        _yearBonus = LineUpBonusView.Bake(Root, "YearBonus", true);
+        UiBuilder.Place(_yearBonus.Root, RightHalfLeft, 212f, HalfWidth, HeadRowHeight);
 
         _fieldArea = UiBuilder.CreateRect(Root, "Field");
         UiBuilder.Stretch(_fieldArea, 32f, FieldTop, 32f, FieldBottom);
@@ -180,14 +196,11 @@ public class LineUpScreen : UiScreenBehaviour
         pitcherLines.rectTransform.anchoredPosition = Vector2.zero;
         pitcherLines.gameObject.SetActive(pitcherLines.sprite != null);
 
-        Button backButton = UiBuilder.CreateButton(Root, "BackButton", "로비로", 34f, true, OnBackClicked);
-        RectTransform backRect = backButton.GetComponent<RectTransform>();
+        Button autoFillButton = UiBuilder.CreateButton(Root, "AutoFill", "자동 편성", 34f, false, AutoFill);
+        PlaceFootButton(autoFillButton, 32f);
 
-        backRect.anchorMin = new Vector2(0f, 0f);
-        backRect.anchorMax = new Vector2(1f, 0f);
-        backRect.pivot = new Vector2(0.5f, 0f);
-        backRect.offsetMin = new Vector2(32f, 40f);
-        backRect.offsetMax = new Vector2(-32f, 160f);
+        Button backButton = UiBuilder.CreateButton(Root, "BackButton", "로비로", 34f, true, OnBackClicked);
+        PlaceFootButton(backButton, RightHalfLeft);
     }
 
     protected override void OnShown()
@@ -198,7 +211,46 @@ public class LineUpScreen : UiScreenBehaviour
     //다시 들어오면 야수 탭부터
     protected override void OnHidden()
     {
-        _tab = Tab.Hitter;
+        _tab = LineUpRole.Hitter;
+
+        if (_yearPopup != null)
+            _yearPopup.CloseImmediately();
+    }
+
+    //화면 맨 아래 줄의 반 칸 버튼
+    private static void PlaceFootButton(Button button, float left)
+    {
+        RectTransform rect = (RectTransform)button.transform;
+
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(left, FootRowBottom);
+        rect.sizeDelta = new Vector2(HalfWidth, FootRowHeight);
+    }
+
+    //지금 탭(타자 · 투수)이 받는 팀 보너스와 연도 보너스
+    private void RefreshBonus()
+    {
+        if (TeamBonusManager.Instance != null)
+            _teamBonus.SetStatus("내 구단", TeamBonusManager.Instance.GetStatus(_tab));
+
+        if (YearBonusManager.Instance == null)
+            return;
+
+        int year = YearBonusManager.Instance.GetYear(_tab);
+
+        if (year == YearBonusManager.NoYear)
+            _yearBonus.SetEmpty("연도 보너스", "눌러서 연도 고르기");
+        else
+            _yearBonus.SetStatus($"{year}년", YearBonusManager.Instance.GetStatus(_tab));
+    }
+
+    //지금 탭의 연도를 고르는 창을 연다
+    private void OpenYearPopup()
+    {
+        if (_yearPopup == null)
+            _yearPopup = YearBonusPopupView.Create(Root);
+
+        _yearPopup.Show(_tab, RefreshBonus);
     }
 
     //야수 칸도 프리팹에 굽지 않고 런타임에 한 번만 만든다. 칸마다 누를 때의 동작은 자리가 정해져 있어 이때 묶어 둔다
@@ -367,12 +419,12 @@ public class LineUpScreen : UiScreenBehaviour
     {
         bool filled = LineUpAutoFill.Fill();
 
-        _onNotify?.Invoke(filled ? "가장 좋은 카드로 편성했습니다" : "보유 카드가 부족해 편성을 바꾸지 못했습니다", filled);
+        _onNotify?.Invoke(filled ? "자동 편성 완료" : "보유 카드가 부족해 편성을 바꾸지 못했습니다", filled);
         Refresh();
     }
 
     //타자 · 투수 탭
-    private void SelectTab(Tab tab)
+    private void SelectTab(LineUpRole tab)
     {
         _tab = tab;
         Refresh();
@@ -382,13 +434,6 @@ public class LineUpScreen : UiScreenBehaviour
     private void OnBackClicked()
     {
         _onBack?.Invoke();
-    }
-
-    //야수 · 투수 판 탭
-    private enum Tab
-    {
-        Hitter,
-        Pitcher
     }
 
     //야구장 자리에 놓이는 1칸. 카드 그림 + 포지션 + (야수면) 타순 조절. 누를 때의 동작은 자리마다 고정이라 만들 때 받는다
@@ -485,22 +530,16 @@ public class LineUpScreen : UiScreenBehaviour
             _onOpenDetail?.Invoke(_instanceId);
         }
 
-        //1번 아래와 9번 위는 없는 타순이라 아무 일도 하지 않는다
+        //타순 ◀. 1번에서 누르면 9번으로 돈다
         private void DecreaseOrder()
         {
-            if (_battingOrder <= 1)
-                return;
-
-            _onOrderChanged?.Invoke(_battingOrder - 1);
+            _onOrderChanged?.Invoke(_battingOrder <= 1 ? LineUpManager.HitterSlotCount : _battingOrder - 1);
         }
 
-        //타순 ▶
+        //타순 ▶. 9번에서 누르면 1번으로 돈다
         private void IncreaseOrder()
         {
-            if (_battingOrder >= LineUpManager.HitterSlotCount)
-                return;
-
-            _onOrderChanged?.Invoke(_battingOrder + 1);
+            _onOrderChanged?.Invoke(_battingOrder >= LineUpManager.HitterSlotCount ? 1 : _battingOrder + 1);
         }
     }
 }

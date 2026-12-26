@@ -13,6 +13,9 @@ public class GameUiBootstrap : MonoBehaviour
     /// </summary>
     public const string CanvasName = "GameCanvas";
 
+    //이만큼(인치) 움직여야 끌기로 본다. 기본값 10픽셀은 화면이 촘촘한 폰에서 너무 짧아 누르다 살짝 흔들려도 버튼이 눌리지 않는다
+    private const float DragStartInches = 0.07f;
+
     [SerializeField, Tooltip("씬에 미리 깔아 둔 UI 캔버스. 비워 두면 실행할 때 만든다")]
     private Canvas _sceneCanvas;
 
@@ -22,6 +25,7 @@ public class GameUiBootstrap : MonoBehaviour
         RectTransform canvasRoot = ResolveCanvas();
 
         EnsureEventSystem();
+        FitDragThreshold();
 
         GamePlaybackDriver driver = gameObject.AddComponent<GamePlaybackDriver>();
         ConsecutiveGameDriver consecutiveDriver = gameObject.AddComponent<ConsecutiveGameDriver>();
@@ -77,6 +81,15 @@ public class GameUiBootstrap : MonoBehaviour
         }
 
         return CreateCanvas(CanvasName);
+    }
+
+    //끌기로 보는 거리를 화소 밀도에 맞춘다. 밀도를 모르는 기기(0)와 PC 는 기본값 그대로다
+    private static void FitDragThreshold()
+    {
+        EventSystem eventSystem = EventSystem.current;
+
+        if (eventSystem != null)
+            eventSystem.pixelDragThreshold = Mathf.Max(eventSystem.pixelDragThreshold, Mathf.RoundToInt(Screen.dpi * DragStartInches));
     }
 
     //버튼 입력을 받으려면 EventSystem이 필요하다. 이 프로젝트는 새 입력 시스템을 쓴다

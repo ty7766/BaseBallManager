@@ -8,8 +8,6 @@ using UnityEngine.UI;
 public class GameMvpPopupView : BlurPopupView
 {
     private const int StatCount = 4;
-    private const string RaysPath = "UI/Gacha/gacha_banner_rays";
-    private const string BloomSprite = "Fx/card_bloom";
     private const string CrownSprite = "Lobby/Icons/icon_postseason";
     private const float WindowWidth = 1032f;
     private const float WindowHeight = 1330f;
@@ -27,9 +25,6 @@ public class GameMvpPopupView : BlurPopupView
     private const float StatGap = 16f;
     private const float HintTop = StatTop + StatHeight + 40f;
     private const float RaysSize = 1900f;
-    private const float RaysAlpha = 0.55f;
-    private const float RaysSpinSpeed = 6f;
-    private const float BloomAlpha = 0.45f;
     //번짐 그림은 가장자리가 흐려 카드보다 크게 깔아야 테두리 밖으로 비친다
     private const float BloomScale = 1.65f;
 
@@ -39,19 +34,12 @@ public class GameMvpPopupView : BlurPopupView
     private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[StatCount];
     private readonly TextMeshProUGUI[] _statLabels = new TextMeshProUGUI[StatCount];
 
-    private RectTransform _rays;
     private RectTransform _title;
     private CardView _card;
     private TextMeshProUGUI _nameText;
     private TextMeshProUGUI _teamText;
     private RectTransform _stats;
     private CanvasGroup _statsGroup;
-
-    //뒤 빛살을 천천히 돌린다 (열려 있을 때만 돈다)
-    private void Update()
-    {
-        _rays.localEulerAngles = new Vector3(0f, 0f, -Time.unscaledTime * RaysSpinSpeed);
-    }
 
     /// <summary>
     /// 화면 위에 덮을 MVP 창을 만든다. 처음엔 닫혀 있다
@@ -102,39 +90,25 @@ public class GameMvpPopupView : BlurPopupView
     {
         RectTransform window = PlaceCenter(UiBuilder.CreateRect(Root, "Window"), WindowWidth, WindowHeight);
 
-        BuildLight(window);
+        CelebrationLightView light = CelebrationLightView.Create(window, RaysSize, new Vector2(CardWidth, CardHeight) * BloomScale,
+            CelebrationLightView.CardBloomSprite);
+        PlaceTopCenter(light.Root, CardTop, CardWidth, CardHeight);
+
         BuildTitle(window);
 
         _card = CardView.Bake(window, CardWidth, false);
         PlaceTopCenter(_card.Root, CardTop, CardWidth, CardHeight);
         _card.SetClickHandler(Close);
 
-        _nameText = CreateLine(window, "Name", 50f, UiPalette.Text1, NameTop, 64f);
-        _teamText = CreateLine(window, "Team", 32f, UiPalette.Text2, TeamTop, 44f);
+        _nameText = CreateCenterLine(window, "Name", 50f, UiPalette.Text1, NameTop, 64f);
+        _teamText = CreateCenterLine(window, "Team", 32f, UiPalette.Text2, TeamTop, 44f);
 
         BuildStats(window);
 
-        TextMeshProUGUI hint = CreateLine(window, "Hint", 26f, UiPalette.Text3, HintTop, 36f);
+        TextMeshProUGUI hint = CreateCenterLine(window, "Hint", 26f, UiPalette.Text3, HintTop, 36f);
         hint.text = "화면을 누르면 닫힙니다";
 
         return window;
-    }
-
-    //카드 뒤에서 도는 빛살과 금빛 번짐
-    private void BuildLight(RectTransform window)
-    {
-        float cardCenter = CardTop + CardHeight * 0.5f;
-
-        _rays = UiBuilder.CreateRect(window, "Rays");
-        PlaceTopCenter(_rays, cardCenter - RaysSize * 0.5f, RaysSize, RaysSize);
-
-        RawImage raysImage = _rays.gameObject.AddComponent<RawImage>();
-        raysImage.texture = Resources.Load<Texture2D>(RaysPath);
-        raysImage.color = UiPalette.WithAlpha(UiPalette.AccentGold, RaysAlpha);
-        raysImage.raycastTarget = false;
-
-        Image bloom = UiBuilder.CreateImage(window, "Bloom", UiPalette.WithAlpha(UiPalette.AccentGold, BloomAlpha), BloomSprite);
-        PlaceTopCenter(bloom.rectTransform, cardCenter - CardHeight * BloomScale * 0.5f, CardWidth * BloomScale, CardHeight * BloomScale);
     }
 
     //왕관 아래 큰 MVP 글자
@@ -173,24 +147,6 @@ public class GameMvpPopupView : BlurPopupView
             _statLabels[i] = UiBuilder.CreateText(cell.transform, "Label", 26f, UiPalette.Text2, TextAlignmentOptions.Center);
             UiBuilder.Place(_statLabels[i].rectTransform, 0f, 80f, StatWidth, 36f);
         }
-    }
-
-    //창 폭을 채우는 가운데 글자 한 줄
-    private static TextMeshProUGUI CreateLine(RectTransform window, string name, float fontSize, Color color, float top, float height)
-    {
-        TextMeshProUGUI line = UiBuilder.CreateText(window, name, fontSize, color, TextAlignmentOptions.Center);
-        PlaceTopCenter(line.rectTransform, top, WindowWidth, height);
-
-        return line;
-    }
-
-    //창 위쪽 가운데 기준 배치. 피벗이 가운데라 크기 연출이 가운데를 축으로 일어난다
-    private static void PlaceTopCenter(RectTransform rect, float top, float width, float height)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, -(top + height * 0.5f));
-        rect.sizeDelta = new Vector2(width, height);
     }
 
     //타자 기록: 안타/타수 · 홈런 · 타점 · 득점
