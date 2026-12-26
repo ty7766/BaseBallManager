@@ -9,8 +9,11 @@
     Assets/Resources/UI/Gacha/swipe_arrow.png   두꺼운 화살표(몸통 76) + 끊어진 꼬리 막대 셋(왼쪽으로 갈수록 가늘다) 330×164 → 2배
     Assets/Resources/UI/Fx/card_spill.png       들린 가장자리에서 카드 자리로 새는 빛 띠 256×512. 오른쪽 변 = 들린 가장자리, 카드 높이 전체에 고르게 퍼지고
                                                 위아래는 카드 모서리 너머로 살짝 번진 뒤 옅어진다 (높이 = 카드 × SPILL_HEIGHT_RATIO)
+    Assets/Resources/UI/Fx/card_spill_fan.png   시그 · 골글을 들 때 새는 빛 512×1024. 오른쪽 변 가운데가 카드 높이이고, 멀어질수록 위아래로 벌어지는 부챗살
+                                                (높이 = 카드 × FAN_HEIGHT_RATIO)
     Assets/Resources/UI/Fx/card_sheen.png       카드가 기울 때 표면에 비치는 반사광 280×392. 카드 모양 안에서 왼쪽(들린 쪽)이 밝다
     Assets/Resources/UI/Fx/card_bloom.png       앞면이 드러날 때 카드에서 번지는 빛. 카드 실루엣을 흐린 것, 카드 둘레에 카드 폭 절반씩 여백
+    Assets/Resources/UI/Fx/round_bloom.png      둥근 배지 뒤에서 번지는 빛 320. 가운데 원이 그림 폭의 절반 (구단 레벨 업 창)
     Assets/Resources/UI/Fx/card_mask.png        카드 모양(모서리 둥근 흰 판). 공개 순간 앞면이 번쩍이는 덮개
     Assets/Resources/UI/Fx/card_rimlight.png    카드 밑에서 가장자리로 새는 윤곽 빛. 들린 왼쪽이 밝고 경첩 쪽(오른쪽)은 거의 꺼진다
     Assets/Resources/UI/Fx/light_mote.png       틈에서 떠오르는 빛 알갱이 64
@@ -43,6 +46,8 @@ BASE_SIZE = 62
 CARD_CHAMFER = CW * CHAMFER_RATIO   # 카드 모서리 사선 (card_shape.py 와 같다)
 SPILL_W, SPILL_H = 256, 512
 SPILL_HEIGHT_RATIO = 1.3 # 새는 빛 그림 높이 ÷ 카드 높이. Unity 의 SpillHeightRatio 와 같다
+FAN_W, FAN_H = 512, 1024
+FAN_HEIGHT_RATIO = 2.2   # 부챗살 빛 그림 높이 ÷ 카드 높이. Unity 의 FanHeightRatio 와 같다
 BLOOM_CARD_W = 180       # 번짐 그림에서 카드 폭(픽셀)
 BLOOM_MARGIN = 0.5       # 카드 둘레 여백 (카드 폭 비율). Unity 의 BloomMarginRatio 와 같다
 MASK_W = 280
@@ -156,6 +161,27 @@ def card_spill():
     return np.clip(along * across * fade_far, 0, 1) ** (0.75 * LINEAR_ALPHA_GAMMA)
 
 
+def card_spill_fan():
+    """들린 가장자리(오른쪽 변)에서 부채꼴로 퍼지는 빛. 가장자리에서는 카드 높이에 딱 맞고, 멀어질수록 위아래로 벌어지며 옅어진다.
+    틈을 지나며 갈라진 빛줄기 결이 있다. 꺼지는 끝에 띠가 지지 않게 한 단계짜리 잡음을 섞는다"""
+    ys, xs = np.mgrid[0:FAN_H, 0:FAN_W].astype(np.float32) + 0.5
+    u = (FAN_W - xs) / FAN_W
+    v = (ys - FAN_H / 2) / (FAN_H / 2) * FAN_HEIGHT_RATIO
+    half = 1 + 0.62 * u
+    soft = 0.03 + 0.5 * u
+    across = 1 - np.clip((np.abs(v) - (half - soft)) / (2 * soft), 0, 1)
+    across = across * across * (3 - 2 * across)
+    along = 0.5 * np.exp(-u / 0.09) + 0.5 * np.exp(-u / 0.36)
+    fade_far = (1 - np.clip((u - 0.35) / 0.65, 0, 1)) ** 1.5
+    ray = v / half
+    rng = np.random.default_rng(7)
+    knots = np.linspace(-2.4, 2.4, 57)
+    streak = np.interp(ray, knots, rng.random(knots.size)) * 0.6 + np.interp(ray, knots[::3], rng.random(knots[::3].size)) * 0.4
+    streak = 1 - np.clip(u / 0.25, 0, 1) * 0.55 * (1 - streak)
+    alpha = np.clip(along * across * fade_far * streak, 0, 1) ** (0.75 * LINEAR_ALPHA_GAMMA)
+    return np.where(alpha > 0.0002, alpha + (rng.random(alpha.shape) - 0.5) / 255, 0)
+
+
 def card_bloom():
     """카드 실루엣을 좁게 · 넓게 두 번 흐려 섞는다. 가까이는 진하고 멀리까지 옅게 남아 네모 테두리가 생기지 않는다"""
     card_w = BLOOM_CARD_W
@@ -168,6 +194,16 @@ def card_bloom():
     bloom = 0.6 * near + 0.4 * far
     bloom /= bloom[height // 2, width // 2]
     fade = rounded_rect_mask(width, height, width - 4, height - 4, margin)
+    return (np.clip(bloom, 0, 1) * gaussian_blur(fade, 3)) ** LINEAR_ALPHA_GAMMA
+
+
+def round_bloom():
+    """원 실루엣을 card_bloom 과 같은 방법으로 흐린 것. 원 지름은 그림 폭의 절반"""
+    size, disc = 320, 160
+    silhouette = rounded_rect_mask(size, size, disc, disc, disc / 2)
+    bloom = 0.6 * gaussian_blur(silhouette, disc * 0.07) + 0.4 * gaussian_blur(silhouette, disc * 0.16)
+    bloom /= bloom[size // 2, size // 2]
+    fade = rounded_rect_mask(size, size, size - 4, size - 4, size / 2 - 2)
     return (np.clip(bloom, 0, 1) * gaussian_blur(fade, 3)) ** LINEAR_ALPHA_GAMMA
 
 
@@ -304,7 +340,9 @@ if __name__ == "__main__":
         render(UI / "Gacha" / f"ticket_once_{color}.png", ticket(color, False), TICKET_W, TICKET_H, 2)
         render(UI / "Gacha" / f"ticket_ten_{color}.png", ticket(color, True), TICKET_W, TICKET_H, 2)
     save_alpha(UI / "Fx" / "card_spill.png", card_spill())
+    save_alpha(UI / "Fx" / "card_spill_fan.png", card_spill_fan())
     save_alpha(UI / "Fx" / "card_bloom.png", card_bloom())
+    save_alpha(UI / "Fx" / "round_bloom.png", round_bloom())
     save_alpha(UI / "Fx" / "card_mask.png", card_mask())
     save_alpha(UI / "Fx" / "card_sheen.png", card_sheen())
     save_alpha(UI / "Fx" / "card_rimlight.png", card_rimlight())

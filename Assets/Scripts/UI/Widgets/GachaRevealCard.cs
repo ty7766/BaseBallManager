@@ -7,12 +7,14 @@ using UnityEngine.UI;
 /// <summary>
 /// 뽑기 결과 카드 1장. 누르거나 오른쪽으로 밀면 가운데를 축으로 뒤집히며 왼쪽으로 쏠려 앞면이 왼쪽에서 나온다.
 /// 앞면이 빛난다고 보고 왼쪽 가장자리에서 등급색 빛(띠 · 윤곽 · UIParticle 알갱이, 가산 합성)이 카드 높이 전체로 샌다.
+/// 시그 · 골글은 들기 시작하면 카드 뒤에서 빛살이 펼쳐지고 틈이 하얗게 달아오르며 무대가 어두워진다.
 /// 뒤집히는 순간 카드 뒤에서 등급색 폭발이 터지고, 시그 · 골글은 눈부신 빛살이 돌며 카드 둘레가 반짝인다
 /// </summary>
 public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     private const string BackSprite = "Card/card_back";
     private const string SpillSprite = "Fx/card_spill";
+    private const string SpillFanSprite = "Fx/card_spill_fan";
     private const string BloomSprite = "Fx/card_bloom";
     private const string RimSprite = "Fx/card_rimlight";
     private const string SheenSprite = "Fx/card_sheen";
@@ -23,8 +25,9 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private const string BurstTexturePath = "UI/Gacha/fx_reveal_burst";
     private const string GlareTexturePath = "UI/Gacha/fx_reveal_glare";
     private const string FlareMaterialPath = "UI/Materials/AdditiveFlare";
-    //새는 빛 그림 높이(카드 높이 배수) · 번짐 · 윤곽 빛 그림의 카드 둘레 여백(카드 폭 비율). 그림과 짝이 맞아야 한다
+    //새는 빛(일반 띠 · 시그와 골글의 부챗살) 그림 높이(카드 높이 배수) · 번짐 · 윤곽 빛 그림의 카드 둘레 여백(카드 폭 비율). 그림과 짝이 맞아야 한다
     private const float SpillHeightRatio = 1.3f;
+    private const float FanHeightRatio = 2.2f;
     private const float BloomMarginRatio = 0.5f;
     private const float RimMarginRatio = 0.3f;
     //새는 빛 세기 · 윤곽 빛이 가득 차는 들림 정도 · 빛 알갱이가 새는 틈 길이(카드 높이 비율)
@@ -48,8 +51,27 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private const float SlideRatio = 0.18f;
     private const float TiltDegrees = 7f;
     //시그 · 골글은 빛이 셀수록 카드가 떨린다 (폭 비율 · 초당 흔들림)
-    private const float ShakeRatio = 0.012f;
+    private const float ShakeRatio = 0.015f;
     private const float ShakeSpeed = 70f;
+    //시그 · 골글을 드는 동안 차오르는 빛. 이만큼 밀면 가득 차서 공개까지 이어진다
+    private const float ChargeFullProgress = 0.42f;
+    //가득 찼을 때: 새는 빛이 닿는 거리 배수 · 틈의 흰 심이 닿는 비율과 세기 · 카드 뒤 빛살 크기와 세기 · 카드 둘레 번짐 · 앞면 빛
+    private const float ChargeSpillReach = 1.8f;
+    private const float ChargeCoreReach = 0.62f;
+    private const float ChargeCoreAlpha = 0.95f;
+    private const float ChargeCoreWhiteness = 0.8f;
+    private const float ChargeGlareScale = 0.78f;
+    private const float ChargeGlareAlpha = 0.85f;
+    private const float ChargeBloomAlpha = 0.9f;
+    private const float ChargeFaceGlow = 0.8f;
+    //초당 새는 알갱이 · 튀어 나가는 힘 배수 · 반짝임이 터지는 간격 · 빛이 일렁이는 정도 · 빛살이 도는 속도(초당 각도)
+    private const float ChargeMoteRate = 130f;
+    private const float ChargeMotePower = 1.9f;
+    private const float ChargeGlintGap = 0.055f;
+    private const float ChargeFlicker = 0.09f;
+    private const float ChargeSpinSpeed = 48f;
+    //시그 · 골글은 밀지 않고 눌러도 빛이 차오를 만큼 천천히 들린 뒤 넘어간다
+    private const float ChargeLiftSeconds = 0.75f;
     private const float FlipSeconds = 0.42f;
     private const float FlashSeconds = 0.32f;
     private const float BloomSeconds = 0.9f;
@@ -78,7 +100,8 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private const float GlareResidual = 0.3f;
     private const float GlareSpinSpeed = 14f;
     //반짝임: 개수 · 한 번 길이 · 크기(카드 폭 비율) · 공개 직후 잇따라 터지는 간격 · 그 뒤 가끔 반짝이는 간격 · 흰색 섞는 정도
-    private const int GlintCount = 7;
+    private const int GlintCount = 10;
+    private const int RevealGlintCount = 7;
     private const float GlintSeconds = 0.42f;
     private const float GlintMinSize = 0.3f;
     private const float GlintMaxSize = 0.55f;
@@ -94,8 +117,11 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     //카드 한 장이 쓰는 스프라이트 (미리 읽기 목록)
     private static readonly string[] RevealSprites =
     {
-        BackSprite, SpillSprite, BloomSprite, RimSprite, SheenSprite, MaskSprite, ArrowSprite, GlintSprite
+        BackSprite, SpillSprite, SpillFanSprite, BloomSprite, RimSprite, SheenSprite, MaskSprite, ArrowSprite, GlintSprite
     };
+
+    //시그니쳐 알갱이에 섞는 금빛
+    private static readonly Color SignatureSpark = new Color(1f, 0.86f, 0.55f);
 
     private static Material _lightMaterial;
     private static Material _flareMaterial;
@@ -123,6 +149,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private CardView _front;
     private Image _back;
     private Image _spill;
+    private Image _spillCore;
     private Image _rim;
     private Image _sheen;
     private Image _bloom;
@@ -146,6 +173,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private bool _tierShakes;
     private Action<int> _onOpen;
     private Action<GachaRevealCard> _onRevealed;
+    private Action<GachaRevealCard, float> _onCharged;
     private UiTween _flipTween;
     private UiTween _bloomTween;
     private UiTween _dealTween;
@@ -154,7 +182,9 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     private UiTween _popTween;
     private bool _specialLit;
     private float _revealTime;
-    private float _nextIdleGlint;
+    private float _nextGlint;
+    private float _charge;
+    private float _glareAngle;
     private GachaLightParticles _particles;
     private float _emitRate;
     private Vector2 _gapStart;
@@ -167,7 +197,9 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         if (_emitRate > 0f)
             _particles.Emit(Time.unscaledDeltaTime, _emitRate, _gapStart, _gapEnd, _outward);
 
-        if (_specialLit)
+        if (_charge > 0f)
+            UpdateCharge(Time.unscaledTime);
+        else if (_specialLit)
             UpdateSpecialLight(Time.unscaledTime);
     }
 
@@ -205,9 +237,11 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
     }
 
     /// <summary>
-    /// 새 결과를 뒷면으로 깐다. 뒤집히면 onRevealed, 그 뒤 앞면을 누르면 onOpen(상세 보기)
+    /// 새 결과를 뒷면으로 깐다. 뒤집히면 onRevealed, 그 뒤 앞면을 누르면 onOpen(상세 보기).
+    /// 시그 · 골글은 드는 동안 onCharged 로 빛이 차오른 정도(0 ~ 1)를 알린다
     /// </summary>
-    public void SetCard(CardDisplayInfo info, Action<int> onOpen, Action<GachaRevealCard> onRevealed)
+    public void SetCard(CardDisplayInfo info, Action<int> onOpen, Action<GachaRevealCard> onRevealed,
+        Action<GachaRevealCard, float> onCharged)
     {
         CancelRevealTweens();
         FinishDeal();
@@ -217,12 +251,16 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _info = info;
         _onOpen = onOpen;
         _onRevealed = onRevealed;
+        _onCharged = onCharged;
+        _charge = 0f;
         _dragging = false;
         _flipping = false;
         IsFaceUp = false;
         GetTier(info, out _tierColor, out _tierStrength, out _tierShakes);
+        _spill.sprite = _spillCore.sprite = UiSprites.Get(_tierShakes ? SpillFanSprite : SpillSprite);
         _particles.Clear();
-        _particles.SetColor(_tierColor);
+        _particles.SetStyle(_tierColor, info.CardType == CardType.Signature ? SignatureSpark : Color.white,
+            _tierShakes ? ChargeMotePower : 1f);
 
         _front.SetDisplayWidth(_width);
         _front.SetCard(info);
@@ -299,7 +337,10 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         if (IsFaceUp || _flipping || _dragging || _dealing)
             return;
 
-        AnimateTo(1f);
+        if (_tierShakes)
+            LiftThenFlip();
+        else
+            AnimateTo(1f);
     }
 
     void IBeginDragHandler.OnBeginDrag(PointerEventData eventData)
@@ -356,6 +397,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _front.gameObject.SetActive(showFront);
         _back.gameObject.SetActive(!showFront);
 
+        SetCharge(IsFaceUp || !_tierShakes ? 0f : Mathf.SmoothStep(0f, 1f, progress / ChargeFullProgress), center);
         SetLeakLight(IsFaceUp ? 0f : lift, squash, center, tiltDegrees);
         SetSheen(squash);
         SetFaceGlow(showFront && !IsFaceUp ? lift : 0f);
@@ -368,20 +410,33 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         bool lit = light > 0.005f;
 
         _spill.gameObject.SetActive(lit);
+        _spillCore.gameObject.SetActive(lit && _charge > 0f);
         _rim.gameObject.SetActive(lit);
-        _emitRate = lit ? MoteMaxRate * light : 0f;
+        _emitRate = lit ? Mathf.Lerp(MoteMaxRate, ChargeMoteRate, _charge) * light : 0f;
 
         if (!lit)
             return;
 
-        float reach = _spillReach * (0.55f + 0.45f * _tierStrength) * (0.35f + 0.65f * lift);
+        float flicker = 1f + ChargeFlicker * _charge * GetFlicker(Time.unscaledTime);
+        float reach = _spillReach * (0.55f + 0.45f * _tierStrength) * (0.35f + 0.65f * lift)
+            * Mathf.Lerp(1f, ChargeSpillReach, _charge) * flicker;
         float height = _height * (1f + PerspectiveRatio * lift);
         float edgeX = -_width * 0.5f * squash;
+        float spillHeight = height * (_tierShakes ? FanHeightRatio : SpillHeightRatio);
         RectTransform spillRect = _spill.rectTransform;
 
-        spillRect.sizeDelta = new Vector2(reach, height * SpillHeightRatio);
+        spillRect.sizeDelta = new Vector2(reach, spillHeight);
         spillRect.anchoredPosition = new Vector2(edgeX, 0f);
-        _spill.color = UiPalette.WithAlpha(_tierColor, light * SpillStrength);
+        _spill.color = UiPalette.WithAlpha(_tierColor, light * Mathf.Lerp(SpillStrength, 1f, _charge));
+
+        if (_charge > 0f)
+        {
+            _spillCore.rectTransform.sizeDelta = new Vector2(reach * ChargeCoreReach, spillHeight);
+            _spillCore.rectTransform.anchoredPosition = spillRect.anchoredPosition;
+            _spillCore.color = UiPalette.WithAlpha(Color.Lerp(_tierColor, Color.white, ChargeCoreWhiteness),
+                light * _charge * ChargeCoreAlpha * flicker);
+        }
+
         _rim.color = UiPalette.WithAlpha(_tierColor, _tierStrength * Mathf.SmoothStep(0f, 1f, lift / RimFullLift));
 
         Quaternion rotation = Quaternion.Euler(0f, 0f, tiltDegrees);
@@ -390,6 +445,64 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _gapStart = center + (Vector2)(rotation * new Vector3(edgeX, -gapHalf, 0f));
         _gapEnd = center + (Vector2)(rotation * new Vector3(edgeX, gapHalf, 0f));
         _outward = rotation * Vector3.left;
+    }
+
+    //시그 · 골글이 들리는 만큼 카드 뒤 빛살 · 둘레 번짐이 차오른다. 빛살은 쏠리는 카드(center)를 따라가고, 놓아서 제자리로 돌아가면 함께 걷힌다
+    private void SetCharge(float charge, Vector2 center)
+    {
+        if (charge <= 0f && _charge <= 0f)
+            return;
+
+        if (_charge <= 0f)
+            Root.SetAsLastSibling();
+
+        _charge = charge;
+        _onCharged?.Invoke(this, charge);
+
+        if (charge <= 0f)
+        {
+            _bloom.gameObject.SetActive(false);
+            StopSpecialLight();
+            return;
+        }
+
+        float flicker = 1f + ChargeFlicker * GetFlicker(Time.unscaledTime + 0.5f);
+        float scale = Mathf.Lerp(0.3f, ChargeGlareScale, charge) * flicker;
+
+        _glare.gameObject.SetActive(true);
+        _glare.rectTransform.anchoredPosition = center;
+        _glare.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        _glare.color = UiPalette.WithAlpha(_tierColor, charge * ChargeGlareAlpha);
+        _bloom.gameObject.SetActive(true);
+        _bloom.rectTransform.localScale = Vector3.one;
+        _bloom.color = UiPalette.WithAlpha(_tierColor, Mathf.Min(1f, charge * ChargeBloomAlpha * flicker));
+    }
+
+    //빛이 일렁이는 값(-1 ~ 1). 주기가 다른 물결 둘을 겹쳐 되풀이가 눈에 띄지 않는다
+    private static float GetFlicker(float time)
+    {
+        return 0.6f * Mathf.Sin(time * 23f) + 0.4f * Mathf.Sin(time * 37f);
+    }
+
+    //손을 멈추고 있어도 떨림 · 일렁임 · 빛살이 이어지고, 틈 쪽에서 반짝임이 잇따라 터진다
+    private void UpdateCharge(float now)
+    {
+        SetProgress(_progress);
+        SpinGlare(ChargeSpinSpeed);
+        UpdateGlints(now);
+
+        if (now < _nextGlint)
+            return;
+
+        SpawnGlint(now, -GlintSpread * 1.5f, 0.1f);
+        _nextGlint = now + ChargeGlintGap / Mathf.Max(0.2f, _charge);
+    }
+
+    //카드 뒤 빛살을 돌린다
+    private void SpinGlare(float degreesPerSecond)
+    {
+        _glareAngle -= Time.unscaledDeltaTime * degreesPerSecond;
+        _glare.rectTransform.localEulerAngles = new Vector3(0f, 0f, _glareAngle);
     }
 
     //기울수록(눌린 폭이 좁을수록) 표면이 무대 조명을 세게 비춘다. 빛이 새는 왼쪽이 밝다
@@ -413,7 +526,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
 
         if (shown)
             _flash.color = UiPalette.WithAlpha(Color.Lerp(_tierColor, Color.white, FlashWhiteness),
-                _tierStrength * FaceGlowStrength * lift);
+                _tierStrength * Mathf.Lerp(FaceGlowStrength, ChargeFaceGlow, _charge) * lift);
     }
 
     //손을 뗀 자리에서 끝까지 넘기거나 원래대로 돌아간다. 남은 거리만큼만 시간을 쓴다
@@ -434,10 +547,18 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         }, UiEase.OutCubic);
     }
 
+    //천천히 들어 빛을 채운 뒤 넘긴다
+    private void LiftThenFlip()
+    {
+        _flipping = true;
+        _flipTween = UiAnimator.Play(ChargeLiftSeconds, t => SetProgress(ChargeFullProgress * t), () => AnimateTo(1f), UiEase.OutCubic);
+    }
+
     //앞면이 드러난 순간. 이제 누르면 상세 보기로 넘긴다
     private void Reveal()
     {
         IsFaceUp = true;
+        _charge = 0f;
 
         int instanceId = _info.InstanceId;
 
@@ -521,10 +642,10 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _glare.gameObject.SetActive(true);
         Root.SetAsLastSibling();
 
-        for (int i = 0; i < GlintCount; i++)
-            SpawnGlint(now + i * GlintStagger + UnityEngine.Random.Range(0f, GlintStagger * 0.5f));
+        for (int i = 0; i < RevealGlintCount; i++)
+            SpawnGlint(now + i * GlintStagger + UnityEngine.Random.Range(0f, GlintStagger * 0.5f), -GlintSpread, GlintSpread);
 
-        _nextIdleGlint = now + GlareOpenSeconds + GlareHoldSeconds + GlareSettleSeconds;
+        _nextGlint = now + GlareOpenSeconds + GlareHoldSeconds + GlareSettleSeconds;
         UpdateSpecialLight(now);
     }
 
@@ -541,27 +662,27 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         }
     }
 
-    //빛살은 펼쳐져 잠깐 가득 머물다 은은하게 잦아들어 계속 돈다. 그 사이 반짝임이 가끔 하나씩 터진다
+    //드는 동안 차오른 빛살이 마저 펼쳐져 잠깐 가득 머물다 은은하게 잦아들어 계속 돈다. 그 사이 반짝임이 가끔 하나씩 터진다
     private void UpdateSpecialLight(float now)
     {
         float elapsed = now - _revealTime;
         float open = 1f - Mathf.Pow(1f - Mathf.Clamp01(elapsed / GlareOpenSeconds), 3f);
         float settle = Mathf.Clamp01((elapsed - GlareOpenSeconds - GlareHoldSeconds) / GlareSettleSeconds);
         float twinkle = 0.88f + 0.12f * Mathf.Sin(elapsed * 5f);
-        float scale = Mathf.Lerp(0.3f, 1f, open) * Mathf.Lerp(1f, 0.85f, settle);
-        RectTransform glare = _glare.rectTransform;
+        float scale = Mathf.Lerp(ChargeGlareScale, 1f, open) * Mathf.Lerp(1f, 0.85f, settle);
 
-        glare.localScale = new Vector3(scale, scale, 1f);
-        glare.localEulerAngles = new Vector3(0f, 0f, -elapsed * GlareSpinSpeed);
-        _glare.color = UiPalette.WithAlpha(_tierColor, open * Mathf.Lerp(1f, GlareResidual * twinkle, settle));
+        _glare.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        _glare.color = UiPalette.WithAlpha(_tierColor,
+            Mathf.Lerp(ChargeGlareAlpha, 1f, open) * Mathf.Lerp(1f, GlareResidual * twinkle, settle));
 
+        SpinGlare(GlareSpinSpeed);
         UpdateGlints(now);
 
-        if (now < _nextIdleGlint)
+        if (now < _nextGlint)
             return;
 
-        SpawnGlint(now);
-        _nextIdleGlint = now + UnityEngine.Random.Range(IdleGlintMinGap, IdleGlintMaxGap);
+        SpawnGlint(now, -GlintSpread, GlintSpread);
+        _nextGlint = now + UnityEngine.Random.Range(IdleGlintMinGap, IdleGlintMaxGap);
     }
 
     //반짝임 하나하나가 커졌다 작아지며 살짝 돈다. 시작 전이면 숨겨 두고, 끝나면 자리를 비운다
@@ -599,8 +720,8 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         }
     }
 
-    //빈 반짝임 자리에 카드 둘레 아무 데나 하나를 startTime 에 터지도록 걸어 둔다. 빈자리가 없으면 건너뛴다
-    private void SpawnGlint(float startTime)
+    //빈 반짝임 자리에 하나를 startTime 에 터지도록 걸어 둔다. 가로 범위는 카드 폭 비율이다. 빈자리가 없으면 건너뛴다
+    private void SpawnGlint(float startTime, float minX, float maxX)
     {
         for (int i = 0; i < _glints.Length; i++)
         {
@@ -610,7 +731,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
             Image glint = _glints[i];
             float size = _width * UnityEngine.Random.Range(GlintMinSize, GlintMaxSize);
 
-            glint.rectTransform.anchoredPosition = new Vector2(UnityEngine.Random.Range(-GlintSpread, GlintSpread) * _width,
+            glint.rectTransform.anchoredPosition = new Vector2(UnityEngine.Random.Range(minX, maxX) * _width,
                 UnityEngine.Random.Range(-GlintSpread, GlintSpread) * _height);
             glint.rectTransform.sizeDelta = new Vector2(size, size);
             glint.color = Color.Lerp(_tierColor, Color.white, GlintWhiteness);
@@ -621,9 +742,10 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         }
     }
 
-    //카드에서 빛이 번지며 바깥으로 퍼졌다가 잦아든다. 5성 이상은 은은하게 남는다
+    //카드에서 빛이 번지며 바깥으로 퍼졌다가 잦아든다. 드는 동안 차오른 번짐이 있으면 거기서 이어진다. 5성 이상은 은은하게 남는다
     private void PlayBloom(bool rare)
     {
+        float start = _bloom.gameObject.activeSelf ? _bloom.color.a : 0f;
         float peak = _tierStrength;
         float rest = rare ? _tierStrength * BloomResidual : 0f;
         RectTransform rect = _bloom.rectTransform;
@@ -632,7 +754,7 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
 
         _bloomTween = UiAnimator.Play(BloomSeconds, t =>
         {
-            float alpha = t < 0.15f ? peak * t / 0.15f : Mathf.Lerp(peak, rest, (t - 0.15f) / 0.85f);
+            float alpha = t < 0.15f ? Mathf.Lerp(start, peak, t / 0.15f) : Mathf.Lerp(peak, rest, (t - 0.15f) / 0.85f);
             float scale = 1f + BloomGrow * Mathf.Sqrt(t);
 
             _bloom.color = UiPalette.WithAlpha(_tierColor, alpha);
@@ -670,12 +792,8 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _tilt = UiBuilder.CreateRect(_body, "Tilt");
         UiBuilder.Stretch(_tilt, 0f, 0f, 0f, 0f);
 
-        _spill = UiBuilder.CreateImage(_tilt, "Spill", Color.white, SpillSprite);
-        _spill.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-        _spill.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-        _spill.rectTransform.pivot = new Vector2(1f, 0.5f);
-        _spill.material = lightMaterial;
-        _spill.gameObject.SetActive(false);
+        _spill = CreateSpill("Spill", lightMaterial);
+        _spillCore = CreateSpill("SpillCore", lightMaterial);
 
         _pivot = UiBuilder.CreateRect(_tilt, "Pivot");
         UiBuilder.Stretch(_pivot, 0f, 0f, 0f, 0f);
@@ -722,6 +840,19 @@ public class GachaRevealCard : UiWidgetBehaviour, IPointerClickHandler, IBeginDr
         _flash.material = lightMaterial;
 
         BuildGlints(lightMaterial);
+    }
+
+    //카드 왼쪽 가장자리에서 바깥으로 뻗는 빛줄기 한 겹
+    private Image CreateSpill(string name, Material lightMaterial)
+    {
+        Image spill = UiBuilder.CreateImage(_tilt, name, Color.white, SpillSprite);
+
+        spill.rectTransform.anchorMin = spill.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        spill.rectTransform.pivot = new Vector2(1f, 0.5f);
+        spill.material = lightMaterial;
+        spill.gameObject.SetActive(false);
+
+        return spill;
     }
 
     //반짝임은 카드 앞(맨 위)에 두고 가운데 기준으로 흩뿌린다

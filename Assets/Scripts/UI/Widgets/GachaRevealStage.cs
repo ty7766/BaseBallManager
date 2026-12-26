@@ -7,7 +7,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 뽑기 연출 화면. 뽑기 로비 위를 통째로 덮는 차분한 남색 무대에서 빛이 가운데로 모였다 터지며 카드를 나눠 준다.
-/// 바탕은 가만히 두고, 카드가 뒤집힐 때마다 카드 뒤 빛 안개가 그 카드 등급 색으로 차올랐다 가라앉는다. 다 뒤집기 전에는 닫히지 않는다
+/// 카드가 뒤집힐 때마다 카드 뒤 빛 안개가 그 카드 등급 색으로 차올랐다 가라앉고, 시그 · 골글을 드는 동안에는 바탕이 어두워지며 안개가 짙어진다.
+/// 다 뒤집기 전에는 닫히지 않는다
 /// </summary>
 public sealed class GachaRevealStage
 {
@@ -28,6 +29,10 @@ public sealed class GachaRevealStage
     private const float HazeRiseRatio = 0.15f;
     private const float HazePulseSeconds = 1.1f;
     private const float HazeInSeconds = 0.6f;
+    //시그 · 골글을 활짝 들었을 때 안개 세기 · 바탕 밝기, 공개 뒤 바탕이 밝아지는 시간
+    private const float HazeChargeAlpha = 0.5f;
+    private const float ChargeShade = 0.55f;
+    private const float UnshadeSeconds = 0.7f;
     //소환: 빛이 모였다 터지는 플립북 크기 · 길이 (절반에서 터진다 — GachaRevealView.DealPause 와 짝).
     //7 × 7 칸이라 초당 56장꼴로 넘어간다. 마지막 칸은 비어 있다
     private const float SummonSize = 1100f;
@@ -42,6 +47,7 @@ public sealed class GachaRevealStage
     private const int CoveredCapacity = 16;
 
     private readonly RectTransform _root;
+    private readonly RawImage _background;
     private readonly RawImage _haze;
     private readonly RawImage _summon;
     private readonly Image _screenFlash;
@@ -55,6 +61,9 @@ public sealed class GachaRevealStage
     private UiTween _hazeTween;
     private UiTween _summonTween;
     private UiTween _flashTween;
+    private UiTween _shadeTween;
+    //바탕을 원래 색에서 얼마나 어둡게 눌렀는지 (1 = 그대로)
+    private float _shade = 1f;
 
     /// <summary>
     /// 열려 있는가
@@ -95,7 +104,7 @@ public sealed class GachaRevealStage
         _root = UiBuilder.CreateRect(parent, "RevealStage");
         UiBuilder.Stretch(_root, 0f, 0f, 0f, 0f);
 
-        CreateBackground();
+        _background = CreateBackground();
 
         Material additive = Resources.Load<Material>(AdditiveMaterialPath);
 
@@ -106,7 +115,7 @@ public sealed class GachaRevealStage
 
         RectTransform resultArea = UiBuilder.CreateRect(_root, "Result");
         UiBuilder.Stretch(resultArea, 32f, ResultTop, 32f, ResultBottom);
-        _reveal = new GachaRevealView(resultArea, OnCardRevealed);
+        _reveal = new GachaRevealView(resultArea, OnCardRevealed, OnCardCharged);
 
         _summon = CreateCenteredRaw("Summon", SummonPath, Resources.Load<Material>(FlareMaterialPath), SummonSize);
 
@@ -159,7 +168,7 @@ public sealed class GachaRevealStage
     }
 
     //1080 × 2340 불투명 바탕을 화면 비율과 상관없이 빈틈 없이 덮는다. 바탕이 입력도 받아 아래 로비를 누르지 못한다
-    private void CreateBackground()
+    private RawImage CreateBackground()
     {
         RectTransform art = UiBuilder.CreateRect(_root, "Background");
         art.anchorMin = art.anchorMax = new Vector2(0.5f, 0.5f);
@@ -178,6 +187,8 @@ public sealed class GachaRevealStage
             Debug.LogError($"[GachaRevealStage]: 바탕 텍스처 '{BackgroundPath}' 가 없습니다");
             background.color = UiPalette.BgApp;
         }
+
+        return background;
     }
 
     //무대는 불투명해 아래 로비 · 공용 배경이 보이지 않는다. 덮는 동안 켜져 있던 것만 꺼 GPU 가 가려진 층을 칠하지 않게 한다
@@ -250,26 +261,59 @@ public sealed class GachaRevealStage
             }, UiEase.Linear);
     }
 
-    //카드가 뒤집힐 때마다 안개가 그 카드 색으로 차올랐다 가라앉는다. 시그 · 골글은 무대 전체가 번쩍인다
+    //카드가 뒤집힐 때마다 안개가 그 카드 색으로 차올랐다 가라앉는다. 시그 · 골글은 무대 전체가 번쩍이고 어두워졌던 바탕이 돌아온다
     private void OnCardRevealed(GachaRevealCard card)
     {
         PulseHaze(card.LightColor, card.LightStrength);
 
-        if (card.IsSpecial)
-            PlayScreenFlash(card.LightColor);
+        if (!card.IsSpecial)
+            return;
+
+        PlayScreenFlash(card.LightColor);
+        PlayUnshade();
+    }
+
+    //시그 · 골글을 드는 만큼 바탕을 누르고 안개를 그 카드 색으로 짙게 한다. 놓아서 0 이 되면 원래대로다
+    private void OnCardCharged(GachaRevealCard card, float charge)
+    {
+        UiAnimator.Cancel(_hazeTween);
+        UiAnimator.Cancel(_shadeTween);
+        _hazeTween = null;
+        _shadeTween = null;
+
+        _haze.color = UiPalette.WithAlpha(Color.Lerp(_lightColor, card.LightColor, charge),
+            Mathf.Lerp(HazeRestAlpha, HazeChargeAlpha, charge));
+        SetShade(Mathf.Lerp(1f, ChargeShade, charge));
+    }
+
+    //바탕 밝기 (1 = 그대로)
+    private void SetShade(float shade)
+    {
+        _shade = shade;
+        _background.color = _background.texture == null ? UiPalette.BgApp : new Color(shade, shade, shade, 1f);
+    }
+
+    //어두워졌던 바탕이 천천히 밝아진다
+    private void PlayUnshade()
+    {
+        float from = _shade;
+
+        UiAnimator.Cancel(_shadeTween);
+        _shadeTween = UiAnimator.Play(UnshadeSeconds, t => SetShade(Mathf.Lerp(from, 1f, t)), () => _shadeTween = null, UiEase.Linear);
     }
 
     //안개가 뒤집힌 카드 색으로 확 차올랐다가 이번 최고 등급 색으로 천천히 가라앉는다
     private void PulseHaze(Color color, float strength)
     {
-        float peak = HazeRestAlpha + HazePulseAlpha * strength;
+        float start = Mathf.Max(HazeRestAlpha, _haze.color.a);
+        float peak = Mathf.Max(start, HazeRestAlpha + HazePulseAlpha * strength);
 
         UiAnimator.Cancel(_hazeTween);
         _hazeTween = UiAnimator.Play(HazePulseSeconds, t =>
         {
             float settle = t < HazeRiseRatio ? 0f : (t - HazeRiseRatio) / (1f - HazeRiseRatio);
             float alpha = t < HazeRiseRatio
-                ? Mathf.Lerp(HazeRestAlpha, peak, t / HazeRiseRatio)
+                ? Mathf.Lerp(start, peak, t / HazeRiseRatio)
                 : Mathf.Lerp(peak, HazeRestAlpha, settle * settle);
 
             _haze.color = UiPalette.WithAlpha(Color.Lerp(color, _lightColor, settle), alpha);
@@ -297,9 +341,12 @@ public sealed class GachaRevealStage
         UiAnimator.Cancel(_hazeTween);
         UiAnimator.Cancel(_summonTween);
         UiAnimator.Cancel(_flashTween);
+        UiAnimator.Cancel(_shadeTween);
         _hazeTween = null;
         _summonTween = null;
         _flashTween = null;
+        _shadeTween = null;
+        SetShade(1f);
         _haze.color = Color.clear;
         _summon.gameObject.SetActive(false);
         _screenFlash.gameObject.SetActive(false);

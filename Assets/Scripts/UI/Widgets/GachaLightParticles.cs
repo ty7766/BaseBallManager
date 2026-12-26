@@ -8,7 +8,9 @@ using UnityEngine;
 public sealed class GachaLightParticles
 {
     private const string MaterialPath = "UI/Materials/LightMote";
-    private const int MaxParticles = 160;
+    private const int MaxParticles = 280;
+    //렌더러의 크기 제한(화면 비율). 기본값 0.5 는 UIParticle 이 그릴 때 알갱이를 점 크기로 잘라 버려 사실상 푼다
+    private const float MaxViewportSize = 1000f;
     //아래 값은 카드 폭 540 기준 픽셀이다. 카드가 작으면 같은 비율로 줄인다
     private const float ReferenceWidth = 540f;
     //공기 저항 · 떠오르는 힘 · 흔들림(노이즈) 세기와 무늬 크기
@@ -31,11 +33,16 @@ public sealed class GachaLightParticles
     private const float BurstMaxLife = 1.15f;
     //알갱이 심은 흰색 쪽으로 이만큼 섞어 뜨겁게 보이게 한다
     private const float CoreWhiteness = 0.35f;
+    //알갱이 중 spark 색의 비율
+    private const float SparkRatio = 0.4f;
 
     private readonly ParticleSystem _system;
     private readonly float _scale;
 
     private Color32 _color = Color.white;
+    private Color32 _spark = Color.white;
+    //튀어 나가는 속도 배수. 크기는 제곱으로 커진다
+    private float _power = 1f;
     private float _emitDebt;
 
     /// <summary>
@@ -65,11 +72,13 @@ public sealed class GachaLightParticles
     }
 
     /// <summary>
-    /// 빛 색 (카드 등급색)
+    /// 빛 색(카드 등급색)과 힘. 힘이 1 보다 크면 더 크고 빠르게 튀고, spark 색 알갱이가 섞인다
     /// </summary>
-    public void SetColor(Color color)
+    public void SetStyle(Color color, Color spark, float power)
     {
         _color = Color.Lerp(color, Color.white, CoreWhiteness);
+        _spark = power > 1f ? spark : (Color)_color;
+        _power = power;
     }
 
     /// <summary>
@@ -86,7 +95,7 @@ public sealed class GachaLightParticles
             _emitDebt -= 1f;
 
             float spot = (Random.value + Random.value) * 0.5f;
-            Vector2 velocity = outward * Random.Range(LeakMinSpeed, LeakMaxSpeed)
+            Vector2 velocity = outward * (Random.Range(LeakMinSpeed, LeakMaxSpeed) * _power)
                                + along * Random.Range(-LeakSideSpeed, LeakSideSpeed);
 
             EmitOne(Vector2.Lerp(gapStart, gapEnd, spot), velocity * _scale, Random.Range(LeakMinLife, LeakMaxLife));
@@ -127,8 +136,8 @@ public sealed class GachaLightParticles
             position = position,
             velocity = velocity,
             startLifetime = life,
-            startSize = Random.Range(MinSize, MaxSize) * _scale,
-            startColor = _color,
+            startSize = Random.Range(MinSize, MaxSize) * _power * _power * _scale,
+            startColor = Random.value < SparkRatio ? _spark : _color,
             applyShapeToPosition = false
         };
 
@@ -190,5 +199,6 @@ public sealed class GachaLightParticles
 
         renderer.sharedMaterial = Resources.Load<Material>(MaterialPath);
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.maxParticleSize = MaxViewportSize;
     }
 }
