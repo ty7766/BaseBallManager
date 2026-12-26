@@ -46,13 +46,13 @@ public class CurrencyBarView : UiWidgetBehaviour
     [SerializeField] private TextMeshProUGUI[] _amountTexts;
 
     /// <summary>
-    /// 위젯을 조립한다 (프리팹 베이크 시점). 고른 재화만 같은 너비로 나눠 놓는다
+    /// 위젯을 조립한다 (프리팹 베이크 시점). 고른 재화만 같은 너비로 나눠 놓는다. 위치 · 크기는 호출부가 정한다
     /// </summary>
-    public static CurrencyBarView Bake(Transform parent, CurrencyType[] shownTypes)
+    public static CurrencyBarView Bake(Transform parent, CurrencyType[] shownTypes, float width = BarWidth)
     {
         CurrencyBarView view = CreateNode<CurrencyBarView>(parent, "CurrencyBar");
 
-        view.BuildWidget(shownTypes);
+        view.BuildWidget(shownTypes, width);
 
         return view;
     }
@@ -70,7 +70,7 @@ public class CurrencyBarView : UiWidgetBehaviour
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(CurrencyType[] shownTypes)
+    private void BuildWidget(CurrencyType[] shownTypes, float width)
     {
         _shownTypes = (CurrencyType[])shownTypes.Clone();
         _amountTexts = new TextMeshProUGUI[_shownTypes.Length];
@@ -79,7 +79,7 @@ public class CurrencyBarView : UiWidgetBehaviour
             UiSprites.ButtonPrimary, Image.Type.Sliced);
         UiBuilder.Stretch(background.rectTransform, 0f, 0f, 0f, 0f);
 
-        float cellWidth = BarWidth / _shownTypes.Length;
+        float cellWidth = width / _shownTypes.Length;
 
         for (int i = 0; i < _shownTypes.Length; i++)
         {

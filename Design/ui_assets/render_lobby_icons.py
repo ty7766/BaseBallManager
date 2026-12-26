@@ -36,6 +36,7 @@ ICONS = {
     "streak": "flame",
     "rank": "podium",
     "achievement": "medal",
+    "club": "shield-star",
 }
 
 

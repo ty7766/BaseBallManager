@@ -30,12 +30,23 @@ public class PostGameScreen : UiScreenBehaviour
     private const float NameColumnWidth = 300f;
     private const float ReturnHeight = 120f;
     private const float ReturnBottom = 32f;
+    //왼쪽 위 구단 레벨 배지와 그 아래 글자 두 줄. 글자는 배지 가운데에 맞춘다
+    private const float ClubLevelLeft = 64f;
+    private const float ClubLevelTop = 56f;
+    private const float ClubLevelSize = 140f;
+    private const float ClubTextWidth = 260f;
+    private const float ClubTextLeft = ClubLevelLeft + (ClubLevelSize - ClubTextWidth) * 0.5f;
+    private const float ClubExpSeconds = 0.9f;
+    private const float ClubExpDelay = 0.4f;
     //스코어와 승리 연출을 먼저 보여 주고 MVP 창을 띄우기까지의 시간
     private const float MvpDelaySeconds = 1.1f;
 
     [SerializeField] private TextMeshProUGUI _resultText;
     [SerializeField] private TextMeshProUGUI _scoreText;
     [SerializeField] private TextMeshProUGUI _detailText;
+    [SerializeField] private ClubLevelRingView _clubLevelRing;
+    [SerializeField] private TextMeshProUGUI _clubExpText;
+    [SerializeField] private TextMeshProUGUI _clubStateText;
     [SerializeField] private LineScoreView _lineScore;
     [SerializeField] private StatTableView _hitterTable;
     [SerializeField] private StatTableView _pitcherTable;
@@ -93,6 +104,17 @@ public class PostGameScreen : UiScreenBehaviour
     }
 
     /// <summary>
+    /// 이 경기로 얻은 구단 경험치를 왼쪽 위에 보이고 고리를 그만큼 채운다
+    /// </summary>
+    public void ShowClubExp(ClubExpGain gain)
+    {
+        _clubLevelRing.PlayGain(gain, ClubExpSeconds, ClubExpDelay);
+        _clubExpText.text = $"경험치 +{gain.Exp}";
+        _clubStateText.text = GetClubState(gain);
+        _clubStateText.color = gain.IsLevelUp ? UiPalette.AccentGold : UiPalette.Text3;
+    }
+
+    /// <summary>
     /// 잠시 뒤 MVP 창을 띄운다. null(지거나 비긴 경기)이면 아무것도 하지 않는다
     /// </summary>
     public void ShowMvp(GameMvp mvp)
@@ -134,6 +156,7 @@ public class PostGameScreen : UiScreenBehaviour
         _showPitchers = false;
         _hitterTable.ResetScroll();
         _pitcherTable.ResetScroll();
+        _clubLevelRing.Stop();
 
         UiAnimator.Cancel(_mvpDelayTween);
         _mvpDelayTween = null;
@@ -157,6 +180,15 @@ public class PostGameScreen : UiScreenBehaviour
 
         _detailText = UiBuilder.CreateText(Root, "Detail", 34f, UiPalette.Text2, TextAlignmentOptions.Center);
         UiBuilder.Place(_detailText.rectTransform, 290f, 288f, 500f, 44f);
+
+        _clubLevelRing = ClubLevelRingView.Bake(Root, ClubLevelSize);
+        UiBuilder.Place(_clubLevelRing.Root, ClubLevelLeft, ClubLevelTop, ClubLevelSize, ClubLevelSize);
+
+        _clubExpText = UiBuilder.CreateText(Root, "ClubExp", 30f, UiPalette.Text1, TextAlignmentOptions.Center);
+        UiBuilder.Place(_clubExpText.rectTransform, ClubTextLeft, 220f, ClubTextWidth, 42f);
+
+        _clubStateText = UiBuilder.CreateText(Root, "ClubState", 26f, UiPalette.Text3, TextAlignmentOptions.Center);
+        UiBuilder.Place(_clubStateText.rectTransform, ClubTextLeft, 262f, ClubTextWidth, 36f);
 
         _lineScore = LineScoreView.Bake(Root);
         UiBuilder.Place(_lineScore.Root, SideMargin, LineScoreTop, PanelWidth, LineScoreView.TotalHeight);
@@ -189,6 +221,15 @@ public class PostGameScreen : UiScreenBehaviour
         returnRect.anchorMin = returnRect.anchorMax = new Vector2(0.5f, 0f);
         returnRect.pivot = new Vector2(0.5f, 0f);
         returnRect.anchoredPosition = new Vector2(0f, ReturnBottom);
+    }
+
+    //경험치 아래 한 줄 — 레벨이 올랐으면 알리고, 아니면 다음 레벨까지 쌓은 양
+    private static string GetClubState(ClubExpGain gain)
+    {
+        if (gain.IsLevelUp)
+            return "레벨 업!";
+
+        return gain.After.IsMaxLevel ? "최고 레벨" : $"{gain.After.Exp:N0} / {gain.After.RequiredExp:N0}";
     }
 
     //탭 상태에 맞는 표만 보여준다

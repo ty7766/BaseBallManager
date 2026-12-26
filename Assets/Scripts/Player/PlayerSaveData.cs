@@ -57,6 +57,12 @@ public class LineUpSaveData
 public class PlayerSaveData
 {
     public string PlayerTeamName;
+
+    /// <summary>
+    /// 닉네임. 닉네임이 생기기 전 세이브는 비어 있다
+    /// </summary>
+    public string Nickname;
+
     public int HighestUnlockedTier;
     public bool TutorialCompleted;
 
@@ -78,7 +84,22 @@ public class PlayerSaveData
 
     public CardInstanceSaveData[] Cards;
     public int NextInstanceId;
+
+    /// <summary>
+    /// 구단 레벨 혜택을 뺀 보유 한도
+    /// </summary>
     public int MaxCapacity;
+
+    /// <summary>
+    /// 구단 경험치 누적. 레벨은 설정 수치로 다시 구한다. 구단 레벨이 생기기 전 세이브는 0 이다
+    /// </summary>
+    public int ClubExp;
+
+    /// <summary>
+    /// 연도 보너스로 고른 연도. 고르지 않았거나 연도 보너스가 생기기 전 세이브는 0 이다
+    /// </summary>
+    public int HitterBonusYear;
+    public int PitcherBonusYear;
 
     /// <summary>
     /// 누적 기록. 아래 2개 배열은 인덱스가 서로 대응한다. 기록이 생기기 전 세이브는 비어 있다

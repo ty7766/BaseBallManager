@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -156,6 +157,28 @@ public abstract class BlurPopupView : UiWidgetBehaviour
         rect.sizeDelta = new Vector2(width, height);
 
         return rect;
+    }
+
+    /// <summary>
+    /// 창 위쪽 가운데 기준 배치. 피벗이 가운데라 크기 연출이 가운데를 축으로 일어난다
+    /// </summary>
+    protected static void PlaceTopCenter(RectTransform rect, float top, float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(0f, -(top + height * 0.5f));
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    /// <summary>
+    /// 창 폭을 채우는 가운데 글자 한 줄
+    /// </summary>
+    protected static TextMeshProUGUI CreateCenterLine(RectTransform window, string name, float fontSize, Color color, float top, float height)
+    {
+        TextMeshProUGUI line = UiBuilder.CreateText(window, name, fontSize, color, TextAlignmentOptions.Center);
+        PlaceTopCenter(line.rectTransform, top, window.sizeDelta.x, height);
+
+        return line;
     }
 
     //이 프레임 화면에는 팝업이 투명하게 그려지므로 찍힌 그림엔 없다. 찍은 뒤 나타난다

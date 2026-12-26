@@ -462,8 +462,8 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         RecordPlayerGame(result.Scores[0]);
     }
 
-    //내 팀이 낀 경기만 누적 기록에 더한다 (포스트시즌에는 AI 끼리의 경기도 있다)
-    private static void RecordPlayerGame(LeagueGameScore score)
+    //내 팀이 낀 경기만 누적 기록과 구단 경험치에 더한다 (포스트시즌에는 AI 끼리의 경기도 있다)
+    private void RecordPlayerGame(LeagueGameScore score)
     {
         if (PlayerDataManager.Instance == null)
             return;
@@ -477,9 +477,13 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         PlayRecordManager.Add(PlayRecordType.GamePlayed);
 
         int runDifference = score.HomeScore - score.AwayScore;
+        bool isWin = isPlayerHome ? runDifference > 0 : runDifference < 0;
 
-        if (isPlayerHome ? runDifference > 0 : runDifference < 0)
+        if (isWin)
             PlayRecordManager.Add(PlayRecordType.GameWon);
+
+        if (ClubLevelManager.Instance != null)
+            ClubLevelManager.Instance.AddGameExp(_currentTier, isWin);
     }
 
     //도달 단계별 보상 수량. 우승은 한국시리즈 진출 보상을 대체한다

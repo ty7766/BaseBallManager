@@ -17,15 +17,24 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
     public int NextInstanceId => _nextInstanceId;
     public int ExpandUnit => _settings.ExpandUnit;
     public int ExpandGoldCost => _settings.ExpandGoldCost;
-    public int MaxCapacity => _maxCapacity;
-    public bool IsFull => Count >= _maxCapacity;
+    public bool IsFull => Count >= MaxCapacity;
+
+    /// <summary>
+    /// 지금 보유 한도 (기본 + 골드로 늘린 몫 + 구단 레벨 혜택)
+    /// </summary>
+    public int MaxCapacity => _ownedCapacity + GetClubLevelCapacity();
+
+    /// <summary>
+    /// 구단 레벨 혜택을 뺀 한도. 혜택은 레벨로 다시 구하므로 저장은 이 값만 한다
+    /// </summary>
+    public int OwnedCapacity => _ownedCapacity;
 
     [Header("게임 설정 연결")]
     [SerializeField, Tooltip("게임 설정 > 인벤토리")]
     private InventorySettings _settings;
 
-    //보유 한도. 깨어날 때 기본 한도로 시작하고 확장 · 세이브 복원으로 늘어난다
-    private int _maxCapacity;
+    //구단 레벨 혜택을 뺀 보유 한도. 깨어날 때 기본 한도로 시작하고 확장 · 세이브 복원으로 늘어난다
+    private int _ownedCapacity;
     private int _nextInstanceId = 1;
     private readonly Dictionary<int, CardInstance> _cards = new Dictionary<int, CardInstance>();
 
@@ -37,7 +46,7 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
             return;
         }
 
-        _maxCapacity = _settings.BaseCapacity;
+        _ownedCapacity = _settings.BaseCapacity;
     }
 
     /// <summary>
@@ -131,7 +140,7 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
             Debug.LogWarning("[InventoryManager] : 인벤토리 확장을 음수 또는 0으로 할 수 없습니다!");
             return;
         }
-        _maxCapacity += amount;
+        _ownedCapacity += amount;
     }
 
     /// <summary>
@@ -155,7 +164,7 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
     /// <summary>
     /// 세이브 복원용 일괄 주입
     /// </summary>
-    public bool Restore(List<CardInstance> cards, int nextInstanceId, int maxCapacity)
+    public bool Restore(List<CardInstance> cards, int nextInstanceId, int ownedCapacity)
     {
         if (cards == null)
         {
@@ -186,8 +195,8 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
 
         _nextInstanceId = nextInstanceId;
 
-        if (maxCapacity > _maxCapacity)
-            _maxCapacity = maxCapacity;
+        if (ownedCapacity > _ownedCapacity)
+            _ownedCapacity = ownedCapacity;
 
         return true;
     }
@@ -247,5 +256,11 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
     public Dictionary<int, CardInstance>.ValueCollection GetAllCards()
     {
         return _cards.Values;
+    }
+
+    //구단 레벨로 늘어난 한도
+    private static int GetClubLevelCapacity()
+    {
+        return ClubLevelManager.Instance == null ? 0 : ClubLevelManager.Instance.CapacityBonus;
     }
 }

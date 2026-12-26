@@ -39,6 +39,11 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
     public const int CloserCount = 1;
 
     /// <summary>
+    /// 투수 칸 수 (선발 + 중계 + 마무리)
+    /// </summary>
+    public const int PitcherSlotCount = StartingPitcherCount + RelieverCount + CloserCount;
+
+    /// <summary>
     /// 라인업 전체 칸. 들어갈 카드가 적은 자리부터 늘어놓아 앞에서부터 채워도 막히지 않는다
     /// </summary>
     public static IReadOnlyList<LineUpSlot> Slots => AllSlots;
@@ -320,6 +325,14 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
         }
 
         return duplicated;
+    }
+
+    /// <summary>
+    /// 타자(벤치 포함) 또는 투수 칸 수
+    /// </summary>
+    public static int GetSlotCount(LineUpRole role)
+    {
+        return role == LineUpRole.Hitter ? HitterSlotCount + BenchSlotCount : PitcherSlotCount;
     }
 
     /// <summary>

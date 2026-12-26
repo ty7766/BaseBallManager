@@ -173,6 +173,51 @@ MonoBehaviour:
   _normalStar5BreakthroughCost: 30
   _normalStar4BreakthroughCost: 10
   _normalStar3BreakthroughCost: 5
+--- !u!1 &127446451
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 127446452}
+  - component: {fileID: 127446453}
+  m_Layer: 0
+  m_Name: YearBonusManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &127446452
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 127446451}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 626819229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &127446453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 127446451}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 186584b1e64f48b4e851cf60bd6c7631, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YearBonusManager
+  _settings: {fileID: 228443236}
 --- !u!1001 &147242778
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -431,6 +476,80 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1300300061}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &228443234
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 228443235}
+  - component: {fileID: 228443236}
+  m_Layer: 0
+  m_Name: "\uC5F0\uB3C4 \uBCF4\uB108\uC2A4"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &228443235
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 228443234}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &228443236
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 228443234}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a20f4200b4b647d48ab933caaf209f57, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YearBonusSettings
+  _hitterStep1:
+    _cardCount: 3
+    _statBonus: 1
+  _hitterStep2:
+    _cardCount: 6
+    _statBonus: 2
+  _hitterStep3:
+    _cardCount: 9
+    _statBonus: 3
+  _hitterStep4:
+    _cardCount: 12
+    _statBonus: 4
+  _hitterStep5:
+    _cardCount: 14
+    _statBonus: 5
+  _pitcherStep1:
+    _cardCount: 2
+    _statBonus: 1
+  _pitcherStep2:
+    _cardCount: 4
+    _statBonus: 2
+  _pitcherStep3:
+    _cardCount: 6
+    _statBonus: 3
+  _pitcherStep4:
+    _cardCount: 9
+    _statBonus: 4
+  _pitcherStep5:
+    _cardCount: 11
+    _statBonus: 5
 --- !u!1001 &228494124
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -590,6 +709,9 @@ Transform:
   - {fileID: 1242474234}
   - {fileID: 1851272988}
   - {fileID: 899563595}
+  - {fileID: 466484607}
+  - {fileID: 464965416}
+  - {fileID: 228443235}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &270750372
@@ -944,6 +1066,152 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2222428336639384923, guid: ee8efbcd4a1cb4f499ac41507c1c9eec, type: 3}
   m_PrefabInstance: {fileID: 441628340}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &464965415
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 464965416}
+  - component: {fileID: 464965417}
+  m_Layer: 0
+  m_Name: "\uD300 \uBCF4\uB108\uC2A4"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &464965416
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 464965415}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &464965417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 464965415}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 089c10f914c45774c835a5c9c7fe9b4c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TeamBonusSettings
+  _hitterStep1:
+    _cardCount: 3
+    _statBonus: 1
+  _hitterStep2:
+    _cardCount: 6
+    _statBonus: 2
+  _hitterStep3:
+    _cardCount: 9
+    _statBonus: 3
+  _hitterStep4:
+    _cardCount: 12
+    _statBonus: 5
+  _hitterStep5:
+    _cardCount: 14
+    _statBonus: 7
+  _pitcherStep1:
+    _cardCount: 2
+    _statBonus: 1
+  _pitcherStep2:
+    _cardCount: 4
+    _statBonus: 2
+  _pitcherStep3:
+    _cardCount: 6
+    _statBonus: 3
+  _pitcherStep4:
+    _cardCount: 9
+    _statBonus: 5
+  _pitcherStep5:
+    _cardCount: 11
+    _statBonus: 7
+--- !u!1 &466484606
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 466484607}
+  - component: {fileID: 466484608}
+  m_Layer: 0
+  m_Name: "\uAD6C\uB2E8 \uB808\uBCA8"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &466484607
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466484606}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260215665}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &466484608
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466484606}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d735979c48045943979f2a8b427d492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClubLevelSettings
+  _maxLevel: 50
+  _firstLevelExp: 30
+  _expIncreasePerLevel: 60
+  _basicExp:
+    _win: 10
+    _notWin: 5
+  _rookieExp:
+    _win: 15
+    _notWin: 8
+  _amateurExp:
+    _win: 20
+    _notWin: 10
+  _proExp:
+    _win: 30
+    _notWin: 15
+  _minorExp:
+    _win: 40
+    _notWin: 20
+  _majorExp:
+    _win: 50
+    _notWin: 25
+  _legendExp:
+    _win: 60
+    _notWin: 30
+  _capacityLevelInterval: 5
+  _capacityPerInterval: 10
+  _statLevelInterval: 10
+  _statPerInterval: 1
 --- !u!1 &489553554
 GameObject:
   m_ObjectHideFlags: 0
@@ -1283,6 +1551,40 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1300300051}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &626819228
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 626819229}
+  m_Layer: 0
+  m_Name: "\uAD6C\uB2E8"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &626819229
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 626819228}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1955198532}
+  - {fileID: 1508623791}
+  - {fileID: 127446452}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &685424237
 PrefabInstance:
@@ -3706,6 +4008,51 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5004326048511352959, guid: 210556ca4955b15438949a8847be4f7f, type: 3}
   m_PrefabInstance: {fileID: 1490416911}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1508623790
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1508623791}
+  - component: {fileID: 1508623792}
+  m_Layer: 0
+  m_Name: TeamBonusManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1508623791
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1508623790}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 626819229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1508623792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1508623790}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 790729ebb9f810847b358b5d846a05e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TeamBonusManager
+  _settings: {fileID: 464965417}
 --- !u!1 &1544018889
 GameObject:
   m_ObjectHideFlags: 0
@@ -4284,6 +4631,51 @@ MonoBehaviour:
     _pitcherStrikeOut: 1
     _baseRunnerAllowed: -1
     _runAllowed: -7
+--- !u!1 &1955198531
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1955198532}
+  - component: {fileID: 1955198533}
+  m_Layer: 0
+  m_Name: ClubLevelManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1955198532
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1955198531}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 626819229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1955198533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1955198531}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ead34f851e68054283f61e30c95fed6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClubLevelManager
+  _settings: {fileID: 466484608}
 --- !u!1001 &2066840924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4552,6 +4944,7 @@ SceneRoots:
   - {fileID: 1300300021}
   - {fileID: 1300300031}
   - {fileID: 1300300041}
+  - {fileID: 626819229}
   - {fileID: 1300300051}
   - {fileID: 1300300061}
   - {fileID: 1297886794}

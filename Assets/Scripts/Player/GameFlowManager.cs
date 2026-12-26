@@ -113,10 +113,10 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
     }
 
     /// <summary>
-    /// 새 게임 시작 - 이전 리그 저장 삭제 + 팀 지정 + 고른 시작 시그니쳐 1장 + 라인업을 채울 시작 선수단 지급.
+    /// 새 게임 시작 - 이전 리그 저장 삭제 + 닉네임 · 팀 지정 + 고른 시작 시그니쳐 1장 + 라인업을 채울 시작 선수단 지급.
     /// startingCardId 는 그 팀 후보 중 하나여야 하고, 후보가 없는 팀만 NoCardId 로 시작할 수 있다
     /// </summary>
-    public bool StartNewGame(string teamName, int startingCardId)
+    public bool StartNewGame(string nickname, string teamName, int startingCardId)
     {
         if (PlayerDataManager.Instance == null || InventoryManager.Instance == null
             || CardDataManager.Instance == null || LineUpManager.Instance == null)
@@ -134,7 +134,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         if (!IsStartingCandidate(teamName, startingCardId))
             return false;
 
-        if (!PlayerDataManager.Instance.SetPlayerTeam(teamName))
+        if (!PlayerDataManager.Instance.SetNickname(nickname) || !PlayerDataManager.Instance.SetPlayerTeam(teamName))
             return false;
 
         if (LeagueManager.Instance != null)

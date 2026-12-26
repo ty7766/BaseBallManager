@@ -37,13 +37,17 @@ public class PlayerSaveService
         PlayerSaveData saveData = new PlayerSaveData
         {
             PlayerTeamName = PlayerDataManager.Instance.PlayerTeamName,
+            Nickname = PlayerDataManager.Instance.Nickname,
             HighestUnlockedTier = (int)PlayerDataManager.Instance.HighestUnlockedTier,
             TutorialCompleted = PlayerDataManager.Instance.TutorialCompleted,
             SubstitutionMode = (int)PlayerDataManager.Instance.CurrentSubstitutionMode,
             PlaybackSpeed = PlayerDataManager.Instance.PlaybackSpeed,
 
             NextInstanceId = InventoryManager.Instance.NextInstanceId,
-            MaxCapacity = InventoryManager.Instance.MaxCapacity,
+            MaxCapacity = InventoryManager.Instance.OwnedCapacity,
+            ClubExp = ClubLevelManager.Instance.TotalExp,
+            HitterBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Hitter),
+            PitcherBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Pitcher),
 
             NormalPityCount = GachaManager.Instance.NormalPityCount,
             SignaturePityCount = GachaManager.Instance.SignaturePityCount,
@@ -91,7 +95,7 @@ public class PlayerSaveService
         foreach (CardInstanceSaveData cardData in saveData.Cards)
             cards.Add(ToCardInstance(cardData));
 
-        if (!PlayerDataManager.Instance.Restore(saveData.PlayerTeamName,
+        if (!PlayerDataManager.Instance.Restore(saveData.PlayerTeamName, saveData.Nickname,
                 (LeagueTier)saveData.HighestUnlockedTier, saveData.TutorialCompleted,
                 (SubstitutionMode)saveData.SubstitutionMode, saveData.PlaybackSpeed)
             || !RestoreCurrencies(saveData)
@@ -104,6 +108,8 @@ public class PlayerSaveService
         GachaManager.Instance.RestorePityCounts(saveData.NormalPityCount, saveData.SignaturePityCount);
         GachaManager.Instance.RestoreHistory(ToHistoryEntries(saveData.GachaHistory));
 
+        ClubLevelManager.Instance.Restore(saveData.ClubExp);
+        YearBonusManager.Instance.Restore(saveData.HitterBonusYear, saveData.PitcherBonusYear);
         PlayRecordManager.Instance.Restore(saveData.PlayRecordTypes, saveData.PlayRecordValues);
         AchievementManager.Instance.Restore(saveData.AchievementIds, saveData.AchievementClaimedSteps);
 
@@ -151,6 +157,12 @@ public class PlayerSaveService
         if (saveData.NormalPityCount < 0 || saveData.SignaturePityCount < 0)
         {
             Debug.LogError($"[PlayerSaveService]: 세이브의 천장 카운터가 음수입니다 (일반 {saveData.NormalPityCount} / 시그 {saveData.SignaturePityCount})");
+            return false;
+        }
+
+        if (saveData.ClubExp < 0)
+        {
+            Debug.LogError($"[PlayerSaveService]: 세이브의 구단 경험치가 음수입니다 ({saveData.ClubExp})");
             return false;
         }
 
@@ -244,9 +256,10 @@ public class PlayerSaveService
         if (PlayerDataManager.Instance == null || InventoryManager.Instance == null
             || CurrencyManager.Instance == null || GachaManager.Instance == null
             || LineUpManager.Instance == null || PlayRecordManager.Instance == null
-            || AchievementManager.Instance == null)
+            || AchievementManager.Instance == null || ClubLevelManager.Instance == null
+            || YearBonusManager.Instance == null)
         {
-            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp / PlayRecord / Achievement)");
+            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp / PlayRecord / Achievement / ClubLevel / YearBonus)");
             return false;
         }
 

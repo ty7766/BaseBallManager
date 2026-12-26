@@ -46,6 +46,7 @@ public static class UiSprites
     public const string IconInning = "Match/icon_inning";
     public const string IconBack = "Match/icon_back";
     public const string IconStar = "Card/icon_star";
+    public const string IconClub = "Lobby/Icons/icon_club";
     public const string CardStarBack = "Card/card_star_back";
     public const string CardStarFill = "Card/card_star_fill";
     public const string CardSlotEmpty = "Card/card_slot_empty";

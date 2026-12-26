@@ -52,8 +52,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //강화 숫자 크기. 두 자리(+10)는 메달 안에 들도록 줄인다
     private const float EnhanceFontSize = 108f;
     private const float EnhanceWideFontSize = 92f;
-    //이름 뒤 연도는 조금 작게 붙인다 (곽빈'26)
-    private const string YearOpenTag = "<size=85%>'";
+    //이름 뒤 연도는 한 칸 띄우고 조금 작게 쓴다 (곽빈 '26)
+    private const string YearOpenTag = "<size=85%> '";
     private const string YearCloseTag = "</size>";
     //OVR 칸 (카드 좌표). 세 자리는 두 자리가 차지하는 가장 넓은 폭에 맞춰 가로로만 누른다
     private const float OvrLeft = 46f;
