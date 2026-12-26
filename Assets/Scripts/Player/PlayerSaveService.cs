@@ -44,7 +44,7 @@ public class PlayerSaveService
             PlaybackSpeed = PlayerDataManager.Instance.PlaybackSpeed,
 
             NextInstanceId = InventoryManager.Instance.NextInstanceId,
-            MaxCapacity = InventoryManager.Instance.OwnedCapacity,
+            MaxCapacity = InventoryManager.Instance.MaxCapacity,
             ClubExp = ClubLevelManager.Instance.TotalExp,
             HitterBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Hitter),
             PitcherBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Pitcher),
@@ -108,9 +108,9 @@ public class PlayerSaveService
         GachaManager.Instance.RestorePityCounts(saveData.NormalPityCount, saveData.SignaturePityCount);
         GachaManager.Instance.RestoreHistory(ToHistoryEntries(saveData.GachaHistory));
 
-        ClubLevelManager.Instance.Restore(saveData.ClubExp);
         YearBonusManager.Instance.Restore(saveData.HitterBonusYear, saveData.PitcherBonusYear);
         PlayRecordManager.Instance.Restore(saveData.PlayRecordTypes, saveData.PlayRecordValues);
+        ClubLevelManager.Instance.Restore(saveData.ClubExp);
         AchievementManager.Instance.Restore(saveData.AchievementIds, saveData.AchievementClaimedSteps);
 
         RestoreLineUp(saveData.LineUp);

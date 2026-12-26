@@ -126,14 +126,13 @@ public static class SimulationContextBuilder
             CardStatsCalculator.CalculateFinalStat(pitcherData.Stamina, card.EnhanceLevel, card.TrainDelta[3]) + lineUpBonus);
     }
 
-    //타자 또는 투수의 4개 능력치에 더할 값 (팀 보너스 + 연도 보너스 + 구단 레벨). AI 팀은 받지 않는다
+    //타자 또는 투수의 4개 능력치에 더할 값 (팀 보너스 + 연도 보너스). AI 팀은 받지 않는다
     private static int GetLineUpBonus(LineUpRole role)
     {
         int teamBonus = TeamBonusManager.Instance == null ? 0 : TeamBonusManager.Instance.GetStatus(role).StatBonus;
         int yearBonus = YearBonusManager.Instance == null ? 0 : YearBonusManager.Instance.GetStatus(role).StatBonus;
-        int clubLevelBonus = ClubLevelManager.Instance == null ? 0 : ClubLevelManager.Instance.StatBonus;
 
-        return teamBonus + yearBonus + clubLevelBonus;
+        return teamBonus + yearBonus;
     }
 
     //AI 고정 로스터 원본 보호. 시뮬이 대타 교체로 라인업 배열에 직접 덮어쓴다

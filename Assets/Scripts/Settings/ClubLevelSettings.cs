@@ -2,16 +2,12 @@
 using UnityEngine;
 
 /// <summary>
-/// 구단 레벨. 레벨마다 필요한 경험치, 리그마다 경기 1건에 받는 경험치, 레벨 혜택
+/// 구단 레벨. 레벨마다 필요한 경험치, 리그마다 경기 1건에 받는 경험치
 /// </summary>
-[SettingsPanel("구단 레벨", "내 경기를 치르면 경험치가 쌓인다. 레벨이 오르면 카드 보유 한도와 라인업 전원의 능력치가 늘어난다", "#6FB1FF")]
+[SettingsPanel("구단 레벨", "내 경기를 치르면 경험치가 쌓이고 레벨이 오른다. 보상은 업적(구단 N레벨 달성)으로 준다", "#6FB1FF")]
 public class ClubLevelSettings : GameSettingsBehaviour
 {
     public int MaxLevel => _maxLevel;
-    public int CapacityLevelInterval => _capacityLevelInterval;
-    public int CapacityPerInterval => _capacityPerInterval;
-    public int StatLevelInterval => _statLevelInterval;
-    public int StatPerInterval => _statPerInterval;
 
     [Header("레벨 · 필요 경험치")]
     [SerializeField, Min(1), Setting("최대 레벨", "레벨")]
@@ -45,20 +41,6 @@ public class ClubLevelSettings : GameSettingsBehaviour
     [SerializeField, Setting("레전드")]
     private ClubExpReward _legendExp = new ClubExpReward(60, 30);
 
-    [Header("혜택 1 · 카드 보유 한도")]
-    [SerializeField, Min(1), Setting("받는 간격", "레벨마다")]
-    private int _capacityLevelInterval = 5;
-
-    [SerializeField, Min(0), Setting("한 번에 늘어나는 한도", "장"), Tooltip("0 이면 이 혜택을 쓰지 않는다")]
-    private int _capacityPerInterval = 10;
-
-    [Header("혜택 2 · 라인업 전원 능력치")]
-    [SerializeField, Min(1), Setting("받는 간격", "레벨마다")]
-    private int _statLevelInterval = 10;
-
-    [SerializeField, Min(0), Setting("한 번에 오르는 능력치", "점"), Tooltip("라인업 25명의 4개 능력치에 모두 더한다. 0 이면 이 혜택을 쓰지 않는다")]
-    private int _statPerInterval = 1;
-
     /// <summary>
     /// 그 레벨에서 다음 레벨로 가는 데 필요한 경험치
     /// </summary>
@@ -85,7 +67,7 @@ public class ClubLevelSettings : GameSettingsBehaviour
     }
 
     /// <summary>
-    /// 지는 편이 더 많이 받거나, 간격이 최대 레벨보다 커서 한 번도 못 받는 혜택을 알린다
+    /// 지는 편이 경험치를 더 많이 받는 리그를 알린다
     /// </summary>
     public override void CollectWarnings(List<string> warnings)
     {
@@ -96,12 +78,6 @@ public class ClubLevelSettings : GameSettingsBehaviour
         WarnIfLosingPaysMore(warnings, "마이너", _minorExp);
         WarnIfLosingPaysMore(warnings, "메이저", _majorExp);
         WarnIfLosingPaysMore(warnings, "레전드", _legendExp);
-
-        if (_capacityPerInterval > 0 && _capacityLevelInterval > _maxLevel)
-            warnings.Add($"카드 보유 한도 혜택의 간격({_capacityLevelInterval})이 최대 레벨({_maxLevel})보다 커서 받을 수 없습니다");
-
-        if (_statPerInterval > 0 && _statLevelInterval > _maxLevel)
-            warnings.Add($"능력치 혜택의 간격({_statLevelInterval})이 최대 레벨({_maxLevel})보다 커서 받을 수 없습니다");
     }
 
     //진 경기의 경험치가 이긴 경기보다 많은지

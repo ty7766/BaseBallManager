@@ -84,10 +84,6 @@ public class PlayerSaveData
 
     public CardInstanceSaveData[] Cards;
     public int NextInstanceId;
-
-    /// <summary>
-    /// 구단 레벨 혜택을 뺀 보유 한도
-    /// </summary>
     public int MaxCapacity;
 
     /// <summary>

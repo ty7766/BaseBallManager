@@ -417,7 +417,7 @@ public class AppFlowController : MonoBehaviour
     //지금 구단 레벨
     private static int GetClubLevel()
     {
-        return ClubLevelManager.Instance == null ? ClubLevelManager.NoLevel : ClubLevelManager.Instance.Progress.Level;
+        return ClubLevelManager.Instance == null ? ClubLevelManager.FirstLevel : ClubLevelManager.Instance.Progress.Level;
     }
 
     //로비 메뉴에서 여는 화면
