@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 화면 상단 재화 표시 줄. 로비와 수급·육성 화면이 공유한다.
-/// 화면마다 보여 줄 재화를 고른다 (로비는 뽑기권을 빼고, 뽑기 화면은 모두). 재화를 누르면 설명 창이 뜬다
+/// 화면마다 보여 줄 재화를 고른다 (로비는 뽑기권을 빼고, 뽑기 화면은 뽑기권만). 재화를 누르면 설명 창이 뜬다
 /// </summary>
 public class CurrencyBarView : UiWidgetBehaviour
 {
@@ -19,16 +19,12 @@ public class CurrencyBarView : UiWidgetBehaviour
     public const float BarWidth = 1032f;
 
     /// <summary>
-    /// 모든 재화
+    /// 뽑기권만 (뽑기 화면)
     /// </summary>
-    public static readonly CurrencyType[] AllTypes =
+    public static readonly CurrencyType[] TicketsOnly =
     {
-        CurrencyType.Gold,
-        CurrencyType.Point,
-        CurrencyType.GoldenGlovePoint,
         CurrencyType.NormalTicket,
-        CurrencyType.SignatureTicket,
-        CurrencyType.TrainCard
+        CurrencyType.SignatureTicket
     };
 
     /// <summary>
@@ -42,17 +38,24 @@ public class CurrencyBarView : UiWidgetBehaviour
         CurrencyType.TrainCard
     };
 
+    private const float DefaultIconSize = 44f;
+    private const float DefaultFontSize = 28f;
+    private const float IconGap = 10f;
+
     [SerializeField] private CurrencyType[] _shownTypes;
+    [SerializeField] private Image[] _icons;
+    [SerializeField] private float _iconSize;
     [SerializeField] private TextMeshProUGUI[] _amountTexts;
 
     /// <summary>
     /// 위젯을 조립한다 (프리팹 베이크 시점). 고른 재화만 같은 너비로 나눠 놓는다. 위치 · 크기는 호출부가 정한다
     /// </summary>
-    public static CurrencyBarView Bake(Transform parent, CurrencyType[] shownTypes, float width = BarWidth)
+    public static CurrencyBarView Bake(Transform parent, CurrencyType[] shownTypes, float width = BarWidth,
+        float iconSize = DefaultIconSize, float fontSize = DefaultFontSize)
     {
         CurrencyBarView view = CreateNode<CurrencyBarView>(parent, "CurrencyBar");
 
-        view.BuildWidget(shownTypes, width);
+        view.BuildWidget(shownTypes, width, iconSize, fontSize);
 
         return view;
     }
@@ -66,13 +69,29 @@ public class CurrencyBarView : UiWidgetBehaviour
             return;
 
         for (int i = 0; i < _shownTypes.Length; i++)
+        {
             _amountTexts[i].text = FormatAmount(CurrencyManager.Instance.GetAmount(_shownTypes[i]));
+            CenterContent(_icons[i].rectTransform, _amountTexts[i]);
+        }
+    }
+
+    //아이콘과 숫자를 한 덩어리로 칸 가운데에 둔다. 숫자 자릿수가 달라져도 좌우 여백이 같다
+    private void CenterContent(RectTransform icon, TextMeshProUGUI amountText)
+    {
+        float cellWidth = ((RectTransform)icon.parent).rect.width;
+        float textWidth = Mathf.Min(amountText.GetPreferredValues(amountText.text).x, cellWidth - _iconSize - IconGap);
+        float left = (cellWidth - _iconSize - IconGap - textWidth) * 0.5f;
+
+        UiBuilder.PlaceMiddle(icon, left, 0f, _iconSize, _iconSize);
+        UiBuilder.PlaceMiddle(amountText.rectTransform, left + _iconSize + IconGap, 0f, textWidth, _iconSize);
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(CurrencyType[] shownTypes, float width)
+    private void BuildWidget(CurrencyType[] shownTypes, float width, float iconSize, float fontSize)
     {
+        _iconSize = iconSize;
         _shownTypes = (CurrencyType[])shownTypes.Clone();
+        _icons = new Image[_shownTypes.Length];
         _amountTexts = new TextMeshProUGUI[_shownTypes.Length];
 
         Image background = UiBuilder.CreateImage(Root, "Background", UiPalette.BgLight,
@@ -87,13 +106,12 @@ public class CurrencyBarView : UiWidgetBehaviour
             UiBuilder.Place(cell, i * cellWidth, 0f, cellWidth, BarHeight);
             CurrencyInfoTrigger.Attach(cell, _shownTypes[i]);
 
-            Image icon = UiBuilder.CreateImage(cell, "Icon", Color.white, GetIconPath(_shownTypes[i]));
-            UiBuilder.Place(icon.rectTransform, 8f, 22f, 44f, 44f);
-            icon.preserveAspect = true;
+            _icons[i] = UiBuilder.CreateImage(cell, "Icon", Color.white, GetIconPath(_shownTypes[i]));
+            _icons[i].preserveAspect = true;
 
-            _amountTexts[i] = UiBuilder.CreateText(cell, "Amount", 28f, UiPalette.ButtonPrimaryText);
+            _amountTexts[i] = UiBuilder.CreateText(cell, "Amount", fontSize, UiPalette.ButtonPrimaryText);
             _amountTexts[i].fontStyle = FontStyles.Bold;
-            UiBuilder.Place(_amountTexts[i].rectTransform, 58f, 26f, cellWidth - 66f, 36f);
+            CenterContent(_icons[i].rectTransform, _amountTexts[i]);
         }
     }
 

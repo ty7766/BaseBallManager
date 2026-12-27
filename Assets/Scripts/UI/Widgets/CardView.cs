@@ -41,9 +41,13 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float StarTop = 37f;
     private const float StatBarMaxStat = 150f;
     //뒷면 스탯 줄 (카드 좌표). 줄마다 이름 · 값을 쓰고 그 아래에 막대를 깐다
-    private const float StatRowTop = 700f;
-    private const float StatRowStep = 190f;
-    private const float StatBarOffset = 120f;
+    private const float StatRowTop = 690f;
+    private const float StatRowStep = 182f;
+    private const float StatBarOffset = 114f;
+    //뒷면 강화 · 훈련 줄. 스탯 아래에 한 줄씩 따로 쓴다 (왼쪽 아래 자물쇠 위에서 끝난다)
+    private const float EnhanceRowTop = 1450f;
+    private const float TrainRowTop = 1570f;
+    private const float BackRowHeight = 110f;
     //뒷면 왼쪽 여백 (스탯 이름 · 막대 · 성장 줄)
     private const float BackContentLeft = 90f;
     private const float StatBarHeight = 40f;
@@ -116,7 +120,10 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     [SerializeField] private Image[] _statBaseBars = new Image[StatCount];
     [SerializeField] private Image[] _statEnhanceBars = new Image[StatCount];
     [SerializeField] private Image[] _statTrainBars = new Image[StatCount];
-    [SerializeField] private TextMeshProUGUI _growthText;
+    [SerializeField] private Image[] _backStarBacks = new Image[MaxStars];
+    [SerializeField] private Image[] _backStars = new Image[MaxStars];
+    [SerializeField] private TextMeshProUGUI _backEnhanceText;
+    [SerializeField] private TextMeshProUGUI _backTrainText;
     [SerializeField] private Image _breakthroughIcon;
 
     [SerializeField] private Button _button;
@@ -201,7 +208,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _shine.gameObject.SetActive(false);
         _glow.gameObject.SetActive(false);
 
-        ApplyStars(CardGrade.None);
+        ApplyStars(_starBacks, _stars, CardGrade.None);
         ApplyEnhanceBadge(0);
 
         _emptyText.gameObject.SetActive(true);
@@ -410,17 +417,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _teamLogo = CreateLayer(_front, "TeamLogo", null, 1046f, 60f, 300f, 300f);
         _teamLogo.preserveAspect = true;
 
-        RectTransform starRow = UiBuilder.CreateRect(_front, "Stars");
-        Place(starRow, 0f, StarTop, BaseWidth, StarCell);
-
-        for (int i = 0; i < MaxStars; i++)
-        {
-            _starBacks[i] = CreateLayer(starRow, "StarBack", UiSprites.CardStarBack, 0f, 0f, StarCell, StarCell);
-            _starBacks[i].gameObject.SetActive(false);
-
-            _stars[i] = CreateLayer(starRow, "Star", UiSprites.CardStarFill, 0f, 0f, StarCell, StarCell);
-            _stars[i].gameObject.SetActive(false);
-        }
+        CreateStarRow(_front, _starBacks, _stars);
 
         _enhanceBadge = CreateHiddenLayer(_front, "EnhanceBadge", 1076f, 372f, 240f, 208f);
         _enhanceText = CreateCardText(_front, "EnhanceText", EnhanceFontSize, 1076f, 372f, 240f, 208f,
@@ -441,16 +438,17 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         Image cover = CreateLayer(_back, "Cover", null, 0f, 0f, BaseWidth, BaseHeight);
         cover.color = UiPalette.WithAlpha(UiPalette.BgApp, 0.87f);
 
-        _backNameText = CreateCardText(_back, "Name", 120f, 60f, 90f, 1278f, 170f, TextAlignmentOptions.Center);
-        _backDetailText = CreateCardText(_back, "Detail", 88f, 60f, 270f, 1278f, 120f, TextAlignmentOptions.Center);
-        _backOvrText = CreateCardText(_back, "Ovr", 180f, 60f, 400f, 1278f, 220f, TextAlignmentOptions.Center);
+        CreateStarRow(_back, _backStarBacks, _backStars);
+        _backNameText = CreateCardText(_back, "Name", 120f, 60f, 190f, 1278f, 150f, TextAlignmentOptions.Center);
+        _backDetailText = CreateCardText(_back, "Detail", 88f, 60f, 340f, 1278f, 110f, TextAlignmentOptions.Center);
+        _backOvrText = CreateCardText(_back, "Ovr", 180f, 60f, 450f, 1278f, 210f, TextAlignmentOptions.Center);
 
         for (int i = 0; i < StatCount; i++)
         {
             float rowY = StatRowTop + i * StatRowStep;
 
-            _statLabels[i] = CreateCardText(_back, "StatLabel", 80f, BackContentLeft, rowY, 300f, 110f);
-            _statValues[i] = CreateCardText(_back, "StatValue", 76f, 380f, rowY, 940f, 110f, TextAlignmentOptions.Right);
+            _statLabels[i] = CreateBackLabel("StatLabel", string.Empty, rowY);
+            _statValues[i] = CreateBackValue("StatValue", rowY);
 
             float barY = rowY + StatBarOffset;
 
@@ -464,8 +462,47 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             _statTrainBars[i].color = UiPalette.StaminaHigh;
         }
 
-        _growthText = CreateCardText(_back, "Growth", 84f, BackContentLeft, 1600f, 1100f, 120f);
-        _breakthroughIcon = CreateLayer(_back, "Breakthrough", "Card/icon_breakthrough", 1180f, 1590f, 140f, 140f);
+        CreateBackLabel("EnhanceLabel", "강화", EnhanceRowTop);
+        _backEnhanceText = CreateBackValue("Enhance", EnhanceRowTop);
+        CreateBackLabel("TrainLabel", "훈련", TrainRowTop);
+        _backTrainText = CreateBackValue("Train", TrainRowTop);
+        _breakthroughIcon = CreateLayer(_back, "Breakthrough", "Card/icon_breakthrough", 270f, TrainRowTop + 2f, 106f, 106f);
+    }
+
+    //앞 · 뒷면 맨 위의 별 자리. 등급을 알 때까지 꺼 둔다
+    private void CreateStarRow(Transform side, Image[] starBacks, Image[] stars)
+    {
+        RectTransform starRow = UiBuilder.CreateRect(side, "Stars");
+        Place(starRow, 0f, StarTop, BaseWidth, StarCell);
+
+        for (int i = 0; i < MaxStars; i++)
+        {
+            starBacks[i] = CreateLayer(starRow, "StarBack", UiSprites.CardStarBack, 0f, 0f, StarCell, StarCell);
+            starBacks[i].gameObject.SetActive(false);
+
+            stars[i] = CreateLayer(starRow, "Star", UiSprites.CardStarFill, 0f, 0f, StarCell, StarCell);
+            stars[i].gameObject.SetActive(false);
+        }
+    }
+
+    //뒷면 줄 왼쪽의 이름
+    private TextMeshProUGUI CreateBackLabel(string name, string label, float top)
+    {
+        TextMeshProUGUI text = CreateCardText(_back, name, 80f, BackContentLeft, top, 300f, BackRowHeight);
+
+        text.text = label;
+
+        return text;
+    }
+
+    //뒷면 줄 오른쪽의 숫자. 앞면 OVR 과 같은 카드 폰트
+    private TextMeshProUGUI CreateBackValue(string name, float top)
+    {
+        TextMeshProUGUI text = CreateCardText(_back, name, 84f, 380f, top, 928f, BackRowHeight, TextAlignmentOptions.MidlineRight);
+
+        text.font = UiFontProvider.Card;
+
+        return text;
     }
 
     //화면 폭이 작으면 썸네일을 쓴다(그리드 수백 장에 원본을 올리면 메모리가 터진다). 썸네일은 백그라운드로 읽어 다 읽히면 끼운다
@@ -637,7 +674,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _teamLogo.sprite = logo;
         _teamLogo.gameObject.SetActive(logo != null);
 
-        ApplyStars(info.CardGrade);
+        ApplyStars(_starBacks, _stars, info.CardGrade);
         ApplyEnhanceBadge(info.EnhanceLevel);
 
         _nameText.text = GetNameText(info);
@@ -697,7 +734,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     }
 
     //별은 등급 수만큼 가운데로 모아 그린다. 흰 테두리 별 위에 등급색 별을 얹는다 (명세 6-4 · 6-6)
-    private void ApplyStars(CardGrade cardGrade)
+    private void ApplyStars(Image[] starBacks, Image[] stars, CardGrade cardGrade)
     {
         int starCount = (int)cardGrade;
         Color starColor = CardStyle.GetStarColor(cardGrade);
@@ -708,17 +745,17 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         {
             bool shown = i < starCount;
 
-            _starBacks[i].gameObject.SetActive(shown);
-            _stars[i].gameObject.SetActive(shown);
+            starBacks[i].gameObject.SetActive(shown);
+            stars[i].gameObject.SetActive(shown);
 
             if (!shown)
                 continue;
 
             float x = startX + i * (StarSize + StarGap);
 
-            Place(_starBacks[i].rectTransform, x, 0f, StarCell, StarCell);
-            Place(_stars[i].rectTransform, x, 0f, StarCell, StarCell);
-            _stars[i].color = starColor;
+            Place(starBacks[i].rectTransform, x, 0f, StarCell, StarCell);
+            Place(stars[i].rectTransform, x, 0f, StarCell, StarCell);
+            stars[i].color = starColor;
         }
     }
 
@@ -760,11 +797,12 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _glow.gameObject.SetActive(_glow.sprite != null);
     }
 
-    //뒷면. 이름 · 포지션 · OVR 과 스탯마다 기본 · 강화 · 훈련 몫을 이은 막대
+    //뒷면. 별 · 이름 · 팀 · 포지션 · OVR 과 스탯마다 기본 · 강화 · 훈련 몫을 이은 막대
     private void FillBack(in CardDisplayInfo info, Color typeColor)
     {
+        ApplyStars(_backStarBacks, _backStars, info.CardGrade);
         _backNameText.text = PlayerLabelFormat.NameWithYear(info.Name, info.Year);
-        _backDetailText.text = $"{info.Position} · {info.TeamName} · {CardStyle.GetGradeLabel(info.CardGrade)}";
+        _backDetailText.text = $"{info.TeamName} · {info.Position}";
         _backOvrText.text = $"<size=80%>OVR</size> {UiFontProvider.WrapCardFont(NumberTexts.Get(info.FinalOvr))}";
         _backOvrText.color = typeColor;
 
@@ -791,7 +829,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             Place(_statTrainBars[i].rectTransform, BackContentLeft + baseWidth + enhanceWidth, barY, trainWidth, StatBarHeight);
         }
 
-        _growthText.text = $"강화 +{info.EnhanceLevel}   ·   훈련 Lv.{info.TrainLevel} / {info.GetMaxTrainLevel()}";
+        _backEnhanceText.text = $"+{info.EnhanceLevel}";
+        _backTrainText.text = $"Lv.{info.TrainLevel} / {info.GetMaxTrainLevel()}";
         _breakthroughIcon.gameObject.SetActive(info.BreakthroughUsed && _breakthroughIcon.sprite != null);
     }
 

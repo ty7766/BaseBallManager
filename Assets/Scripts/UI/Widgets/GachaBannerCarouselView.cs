@@ -21,8 +21,13 @@ public class GachaBannerCarouselView : UiWidgetBehaviour, IBeginDragHandler, IDr
     private const float ArrowInset = 16f;
     private const float ArrowTouchWidth = 190f;
     private const float ArrowTouchHeight = 200f;
-    private const float HistoryWidth = 132f;
-    private const float HistoryHeight = 64f;
+    //오른쪽 위 기록 · 확률 보기. 물든 무대 위에서도 또렷하도록 흰 버튼을 쓴다
+    private const float TopButtonInset = 24f;
+    private const float TopButtonGap = 14f;
+    private const float TopButtonHeight = 80f;
+    private const float TopButtonFontSize = 34f;
+    private const float HistoryWidth = 156f;
+    private const float OddsWidth = 216f;
 
     /// <summary>
     /// 지금 배너 번호. 넘기기 시작하는 순간 바뀐다
@@ -34,10 +39,16 @@ public class GachaBannerCarouselView : UiWidgetBehaviour, IBeginDragHandler, IDr
     /// </summary>
     public Button HistoryButton => _historyButton;
 
+    /// <summary>
+    /// 확률 보기 버튼 (화면이 핸들러를 건다)
+    /// </summary>
+    public Button OddsButton => _oddsButton;
+
     [SerializeField] private GachaBannerView[] _banners = Array.Empty<GachaBannerView>();
     [SerializeField] private Button _previousButton;
     [SerializeField] private Button _nextButton;
     [SerializeField] private Button _historyButton;
+    [SerializeField] private Button _oddsButton;
 
     private Action<int> _onAppearing;
     private Action _onIndexChanged;
@@ -49,7 +60,7 @@ public class GachaBannerCarouselView : UiWidgetBehaviour, IBeginDragHandler, IDr
     private float Step => Root.rect.width + BannerGap;
 
     /// <summary>
-    /// 배너 bannerCount 장과 화살표 · 기록 버튼을 조립한다 (프리팹 베이크 시점). 크기는 부모가 Stretch 로 정한다
+    /// 배너 bannerCount 장과 화살표 · 기록 · 확률 보기 버튼을 조립한다 (프리팹 베이크 시점). 크기는 부모가 Stretch 로 정한다
     /// </summary>
     public static GachaBannerCarouselView Bake(Transform parent, int bannerCount)
     {
@@ -186,7 +197,7 @@ public class GachaBannerCarouselView : UiWidgetBehaviour, IBeginDragHandler, IDr
         return (index + _banners.Length) % _banners.Length;
     }
 
-    //배너는 옆으로 미끄러지고, 화살표 · 기록은 그 위에 고정된다. 첫 배너만 켜 둔다
+    //배너는 옆으로 미끄러지고, 화살표 · 기록 · 확률 보기는 그 위에 고정된다. 첫 배너만 켜 둔다
     private void BuildWidget(int bannerCount)
     {
         _banners = new GachaBannerView[bannerCount];
@@ -201,8 +212,18 @@ public class GachaBannerCarouselView : UiWidgetBehaviour, IBeginDragHandler, IDr
         _previousButton = CreateArrow("PreviousButton", true);
         _nextButton = CreateArrow("NextButton", false);
 
-        _historyButton = UiBuilder.CreateButton(Root, "HistoryButton", "기록", 28f, false, null);
-        UiBuilder.PlaceRight(_historyButton.GetComponent<RectTransform>(), 24f, 24f, HistoryWidth, HistoryHeight);
+        _historyButton = CreateTopButton("HistoryButton", "기록", TopButtonInset, HistoryWidth);
+        _oddsButton = CreateTopButton("OddsButton", "확률 보기", TopButtonInset + HistoryWidth + TopButtonGap, OddsWidth);
+    }
+
+    //배너 오른쪽 위에 놓는 흰 버튼
+    private Button CreateTopButton(string name, string label, float rightOffset, float width)
+    {
+        Button button = UiBuilder.CreateButton(Root, name, label, TopButtonFontSize, true, null);
+
+        UiBuilder.PlaceRight(button.GetComponent<RectTransform>(), rightOffset, TopButtonInset, width, TopButtonHeight);
+
+        return button;
     }
 
     //무대 끝선 양끝의 넘김 화살표. 투명한 누르는 자리를 그림보다 넉넉히 깐다. 왼쪽은 오른쪽 화살표를 뒤집어 쓴다

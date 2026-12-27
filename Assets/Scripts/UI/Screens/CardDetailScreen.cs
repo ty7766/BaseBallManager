@@ -9,6 +9,12 @@ using UnityEngine.UI;
 public class CardDetailScreen : UiScreenBehaviour
 {
     private const float CardWidth = 700f;
+    private const float CardHeight = CardWidth * CardView.BaseHeight / CardView.BaseWidth;
+    private const float CardTop = 180f;
+    //안내 문구는 카드 바로 아래. 시그니쳐 · 골든글러브 카드의 둘레 빛과 겹치지 않게 띄운다
+    private const float HintTop = CardTop + CardHeight + 48f;
+    //뽑기 결과 카드가 문구 뒤에 비치므로 거의 다 가린다
+    private const float DimAlpha = 0.985f;
     private const string HintFront = "카드를 누르면 뒷면 · 왼쪽 아래 자물쇠로 잠금";
     private const string HintBack = "다시 누르면 앞면으로 돌아갑니다";
 
@@ -56,18 +62,17 @@ public class CardDetailScreen : UiScreenBehaviour
 
     protected override void Build()
     {
-        Image dim = UiBuilder.CreateImage(Root, "Dim", UiPalette.WithAlpha(UiPalette.BgApp, 0.94f));
+        Image dim = UiBuilder.CreateImage(Root, "Dim", UiPalette.WithAlpha(UiPalette.BgApp, DimAlpha));
         UiBuilder.Stretch(dim.rectTransform, 0f, 0f, 0f, 0f);
         dim.raycastTarget = true;
 
         _cardView = CardView.Bake(Root, CardWidth);
-        UiBuilder.Place(_cardView.Root, (UiBuilder.DesignSize.x - CardWidth) * 0.5f, 180f,
-            CardWidth, CardWidth * CardView.BaseHeight / CardView.BaseWidth);
+        UiBuilder.Place(_cardView.Root, (UiBuilder.DesignSize.x - CardWidth) * 0.5f, CardTop, CardWidth, CardHeight);
         _cardView.SetClickHandler(Flip);
         _cardView.SetLockToggleHandler(ToggleLock);
 
-        _hintText = UiBuilder.CreateText(Root, "Hint", 30f, UiPalette.Text3, TextAlignmentOptions.Center);
-        UiBuilder.Place(_hintText.rectTransform, 40f, 110f, 1000f, 44f);
+        _hintText = UiBuilder.CreateText(Root, "Hint", 30f, UiPalette.Text2, TextAlignmentOptions.Center);
+        UiBuilder.Place(_hintText.rectTransform, 40f, HintTop, 1000f, 44f);
         _hintText.text = HintFront;
 
         Button backButton = UiBuilder.CreateButton(Root, "BackButton", "←", 44f, false, OnCloseClicked);
