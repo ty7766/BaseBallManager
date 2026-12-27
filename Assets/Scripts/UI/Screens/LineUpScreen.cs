@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,27 +13,34 @@ public class LineUpScreen : UiScreenBehaviour
 {
     //야수 칸: 카드 폭 · 위 포지션 글자 · 아래 타순 줄 · 그 사이 간격
     private const float SlotCardWidth = 170f;
-    private const float SlotLabelHeight = 34f;
+    private const float SlotLabelHeight = 30f;
     private const float SlotOrderHeight = 44f;
     private const float SlotGap = 4f;
     //벤치는 DH 와 함께 6장이 한 줄에 들어가야 해 야수 칸보다 작다
     private const float SmallCardWidth = 150f;
-    //투수는 한 행 5장. 열 사이를 넓히려 야수 칸보다 조금 작다
-    private const float PitcherCardWidth = 160f;
-    private const float PitcherColumnGap = 44f;
-    private const float PitcherRowGap = 50f;
     private const float FieldWidth = 1016f;
-    //탭 줄 · 보너스 줄(팀 | 연도) · 맨 아래 줄(자동 편성 | 로비로)은 같은 두 칸으로 나눈다
+    //투수는 한 행 5장. 열 사이를 좁히고 남는 폭을 모두 카드에 쓴다
+    private const float PitcherColumnGap = 14f;
+    private const float PitcherRowGap = 96f;
+    private const float PitcherCardWidth = (FieldWidth + PitcherColumnGap) / LineUpManager.StartingPitcherCount - PitcherColumnGap;
+    private const float PitcherSlotHeight = SlotLabelHeight + SlotGap + PitcherCardWidth * CardView.BaseHeight / CardView.BaseWidth;
+    //탭 줄 · 보너스 줄(카드 | 연도) · 맨 아래 줄(자동 편성 | 로비로)은 같은 두 칸으로 나눈다
     private const float HalfWidth = 500f;
     private const float RightHalfLeft = 548f;
-    private const float HeadRowHeight = 88f;
+    private const float TabTop = 110f;
+    private const float TabHeight = 112f;
+    //아래에서부터 버튼 줄 → 팀 OVR 칸 → 보너스 줄
+    private const float RowGap = 16f;
+    private const float BoxHeight = 96f;
     private const float FootRowHeight = 120f;
     private const float FootRowBottom = 40f;
-    //야수 영역 = 버튼 줄 아래 ~ 로비 버튼 위. 수비 배치 + 벤치 묶음을 이 안의 세로 가운데에 둔다
-    private const float FieldTop = 320f;
-    private const float FieldBottom = 180f;
+    private const float AverageBottom = FootRowBottom + FootRowHeight + RowGap;
+    private const float BonusBottom = AverageBottom + BoxHeight + RowGap;
+    //야수 영역 = 탭 줄 아래 ~ 보너스 줄 위. 수비 배치 + 벤치 묶음을 이 안의 세로 가운데에 둔다
+    private const float FieldTop = TabTop + TabHeight + 20f;
+    private const float FieldBottom = BonusBottom + BoxHeight + 20f;
     //수비 배치 칸 높이(C·DH 타순 버튼 아래 끝) · 벤치와의 간격 · 벤치 카드 사이
-    private const float FormationHeight = 1070f;
+    private const float FormationHeight = 1066f;
     private const float BenchGap = 110f;
     private const float BenchCardGap = 30f;
     private const string FieldLinesSprite = "Lineup/lineup_field";
@@ -60,10 +68,11 @@ public class LineUpScreen : UiScreenBehaviour
         new Vector2(606f, 740f)   //DH  수비 자리가 없어 C 와 대칭인 홈 오른쪽 (2B 아래)
     };
 
-    [SerializeField] private TextMeshProUGUI _stateText;
+    [SerializeField] private TextMeshProUGUI _averageText;
+    [SerializeField] private LineUpStateBadgeView _stateBadge;
     [SerializeField] private Button _hitterTabButton;
     [SerializeField] private Button _pitcherTabButton;
-    [SerializeField] private LineUpBonusView _teamBonus;
+    [SerializeField] private LineUpBonusView _cardBonus;
     [SerializeField] private LineUpBonusView _yearBonus;
     [SerializeField] private RectTransform _fieldArea;
     [SerializeField] private RectTransform _formation;
@@ -79,7 +88,8 @@ public class LineUpScreen : UiScreenBehaviour
     private Action<string, bool> _onNotify;
     private Action<int> _onOpenDetail;
     private LineUpRole _tab = LineUpRole.Hitter;
-    //연도 보너스의 연도를 고르는 창. 처음 누를 때 만든다
+    //카드 보너스 상세 창 · 연도 보너스의 연도를 고르는 창. 처음 누를 때 만든다
+    private CardBonusPopupView _cardBonusPopup;
     private YearBonusPopupView _yearPopup;
 
     /// <summary>
@@ -104,11 +114,9 @@ public class LineUpScreen : UiScreenBehaviour
             return;
 
         bool hitterTab = _tab == LineUpRole.Hitter;
-        string problem = LineUpProblem.Describe();
 
-        _stateText.text = problem.Length == 0 ? "라인업 완성" : $"● {problem}";
-        _stateText.color = problem.Length == 0 ? UiPalette.StatePitching : UiPalette.StateOut;
-
+        _stateBadge.SetProblem(LineUpProblem.Describe());
+        RefreshAverage();
         RefreshBonus();
 
         UiTabStyle.Apply(_hitterTabButton, hitterTab);
@@ -122,26 +130,23 @@ public class LineUpScreen : UiScreenBehaviour
         else
             RefreshPitcherField();
 
-        FitFormation();
+        FitToArea(_fieldArea, _formation);
+        FitToArea(_pitcherArea, _pitcherFormation);
     }
 
     /// <summary>
-    /// 열려 있는 연도 창을 먼저 닫는다
+    /// 열려 있는 보너스 창을 먼저 닫는다
     /// </summary>
     public override bool HandleBack()
     {
-        if (_yearPopup == null || !_yearPopup.IsOpen)
-            return false;
-
-        _yearPopup.Close();
-
-        return true;
+        return TryClosePopup(_cardBonusPopup) || TryClosePopup(_yearPopup);
     }
 
     protected override void BindEvents()
     {
         Bind(_hitterTabButton, () => SelectTab(LineUpRole.Hitter));
         Bind(_pitcherTabButton, () => SelectTab(LineUpRole.Pitcher));
+        Bind(_cardBonus.Button, OpenCardBonusPopup);
         Bind(_yearBonus.Button, OpenYearPopup);
         BindButton("AutoFill", AutoFill);
         BindButton("BackButton", OnBackClicked);
@@ -153,22 +158,16 @@ public class LineUpScreen : UiScreenBehaviour
         UiBuilder.Place(title.rectTransform, 32f, 32f, 500f, 60f);
         title.text = "라인업";
 
-        _stateText = UiBuilder.CreateText(Root, "State", 32f, UiPalette.Text2, TextAlignmentOptions.Right);
-        UiBuilder.PlaceRight(_stateText.rectTransform, 32f, 42f, 520f, 48f);
+        _stateBadge = LineUpStateBadgeView.Bake(Root, "State");
+        UiBuilder.PlaceRight(_stateBadge.Root, 32f, 32f, 300f, 60f);
 
-        _hitterTabButton = UiBuilder.CreateButton(Root, "HitterTab", "타자", 34f, true,
+        _hitterTabButton = UiBuilder.CreateButton(Root, "HitterTab", "타자", 38f, true,
             () => SelectTab(LineUpRole.Hitter));
-        UiBuilder.Place(_hitterTabButton.GetComponent<RectTransform>(), 32f, 110f, HalfWidth, HeadRowHeight);
+        UiBuilder.Place(_hitterTabButton.GetComponent<RectTransform>(), 32f, TabTop, HalfWidth, TabHeight);
 
-        _pitcherTabButton = UiBuilder.CreateButton(Root, "PitcherTab", "투수", 34f, false,
+        _pitcherTabButton = UiBuilder.CreateButton(Root, "PitcherTab", "투수", 38f, false,
             () => SelectTab(LineUpRole.Pitcher));
-        UiBuilder.Place(_pitcherTabButton.GetComponent<RectTransform>(), RightHalfLeft, 110f, HalfWidth, HeadRowHeight);
-
-        _teamBonus = LineUpBonusView.Bake(Root, "TeamBonus", false);
-        UiBuilder.Place(_teamBonus.Root, 32f, 212f, HalfWidth, HeadRowHeight);
-
-        _yearBonus = LineUpBonusView.Bake(Root, "YearBonus", true);
-        UiBuilder.Place(_yearBonus.Root, RightHalfLeft, 212f, HalfWidth, HeadRowHeight);
+        UiBuilder.Place(_pitcherTabButton.GetComponent<RectTransform>(), RightHalfLeft, TabTop, HalfWidth, TabHeight);
 
         _fieldArea = UiBuilder.CreateRect(Root, "Field");
         UiBuilder.Stretch(_fieldArea, 32f, FieldTop, 32f, FieldBottom);
@@ -184,10 +183,8 @@ public class LineUpScreen : UiScreenBehaviour
         _pitcherArea = UiBuilder.CreateRect(Root, "PitcherField");
         UiBuilder.Stretch(_pitcherArea, 32f, FieldTop, 32f, FieldBottom);
 
-        float pitcherSlotHeight = SlotLabelHeight + SlotGap + PitcherCardWidth * CardView.BaseHeight / CardView.BaseWidth;
-
         _pitcherFormation = CreateCenteredGroup(_pitcherArea, "PitcherFormation",
-            pitcherSlotHeight * 3f + PitcherRowGap * 2f);
+            PitcherSlotHeight * 3f + PitcherRowGap * 2f);
 
         Image pitcherLines = UiBuilder.CreateImage(_pitcherFormation, "PitcherLines", Color.white, PitcherLinesSprite);
         pitcherLines.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
@@ -196,11 +193,19 @@ public class LineUpScreen : UiScreenBehaviour
         pitcherLines.rectTransform.anchoredPosition = Vector2.zero;
         pitcherLines.gameObject.SetActive(pitcherLines.sprite != null);
 
+        _cardBonus = LineUpBonusView.Bake(Root, "CardBonus");
+        PlaceFromBottom(_cardBonus.Root, 32f, BonusBottom, HalfWidth, BoxHeight);
+
+        _yearBonus = LineUpBonusView.Bake(Root, "YearBonus");
+        PlaceFromBottom(_yearBonus.Root, RightHalfLeft, BonusBottom, HalfWidth, BoxHeight);
+
+        BuildAverageBox();
+
         Button autoFillButton = UiBuilder.CreateButton(Root, "AutoFill", "자동 편성", 34f, false, AutoFill);
-        PlaceFootButton(autoFillButton, 32f);
+        PlaceFromBottom((RectTransform)autoFillButton.transform, 32f, FootRowBottom, HalfWidth, FootRowHeight);
 
         Button backButton = UiBuilder.CreateButton(Root, "BackButton", "로비로", 34f, true, OnBackClicked);
-        PlaceFootButton(backButton, RightHalfLeft);
+        PlaceFromBottom((RectTransform)backButton.transform, RightHalfLeft, FootRowBottom, HalfWidth, FootRowHeight);
     }
 
     protected override void OnShown()
@@ -213,35 +218,73 @@ public class LineUpScreen : UiScreenBehaviour
     {
         _tab = LineUpRole.Hitter;
 
+        if (_cardBonusPopup != null)
+            _cardBonusPopup.CloseImmediately();
+
         if (_yearPopup != null)
             _yearPopup.CloseImmediately();
     }
 
-    //화면 맨 아래 줄의 반 칸 버튼
-    private static void PlaceFootButton(Button button, float left)
+    //열려 있으면 닫고 true
+    private static bool TryClosePopup(BlurPopupView popup)
     {
-        RectTransform rect = (RectTransform)button.transform;
+        if (popup == null || !popup.IsOpen)
+            return false;
 
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
-        rect.anchoredPosition = new Vector2(left, FootRowBottom);
-        rect.sizeDelta = new Vector2(HalfWidth, FootRowHeight);
+        popup.Close();
+
+        return true;
     }
 
-    //지금 탭(타자 · 투수)이 받는 팀 보너스와 연도 보너스
+    //화면 아래 끝에서 잰 자리에 놓는다
+    private static void PlaceFromBottom(RectTransform rect, float left, float bottom, float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(left, bottom);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    //버튼 줄 바로 위의 팀 OVR(라인업 평균) 칸. 누를 수 없어 버튼보다 어둡게 깐다
+    private void BuildAverageBox()
+    {
+        Image box = UiBuilder.CreateImage(Root, "AverageBox", UiPalette.BgPanel, UiSprites.ButtonNormalFill, Image.Type.Sliced);
+        PlaceFromBottom(box.rectTransform, 32f, AverageBottom, FieldWidth, BoxHeight);
+
+        TextMeshProUGUI label = UiBuilder.CreateText(box.transform, "Label", 34f, UiPalette.Text1);
+        UiBuilder.PlaceMiddle(label.rectTransform, 28f, 0f, 400f, 48f);
+        label.text = "팀 OVR";
+
+        _averageText = BroadcastPanel.CreateNumber(box.transform, "Average", 56f, UiPalette.AccentGold, TextAlignmentOptions.MidlineRight);
+        UiBuilder.PlaceMiddleRight(_averageText.rectTransform, 28f, 0f, 240f, 70f);
+    }
+
+    //타자 · 투수 탭과 상관없이 라인업 전체의 평균 OVR
+    private void RefreshAverage()
+    {
+        _averageText.text = LineUpCards.GetAverageOvr().ToString("0.0", CultureInfo.InvariantCulture);
+    }
+
+    //지금 탭(타자 · 투수)이 받는 카드 보너스와 연도 보너스
     private void RefreshBonus()
     {
-        if (TeamBonusManager.Instance != null)
-            _teamBonus.SetStatus("내 구단", TeamBonusManager.Instance.GetStatus(_tab));
+        if (CardBonusManager.Instance != null)
+            _cardBonus.Set("카드 보너스", CardBonusManager.Instance.GetTotalStatBonus(_tab));
 
         if (YearBonusManager.Instance == null)
             return;
 
         int year = YearBonusManager.Instance.GetYear(_tab);
 
-        if (year == YearBonusManager.NoYear)
-            _yearBonus.SetEmpty("연도 보너스", "눌러서 연도 고르기");
-        else
-            _yearBonus.SetStatus($"{year}년", YearBonusManager.Instance.GetStatus(_tab));
+        _yearBonus.Set(year == YearBonusManager.NoYear ? "연도 보너스 고르기" : $"{year}년", YearBonusManager.Instance.GetStatBonus(_tab));
+    }
+
+    //지금 탭이 받는 카드 보너스의 상세 창을 연다
+    private void OpenCardBonusPopup()
+    {
+        if (_cardBonusPopup == null)
+            _cardBonusPopup = CardBonusPopupView.Create(Root);
+
+        _cardBonusPopup.Show(_tab);
     }
 
     //지금 탭의 연도를 고르는 창을 연다
@@ -294,14 +337,14 @@ public class LineUpScreen : UiScreenBehaviour
         return group;
     }
 
-    //16:9 처럼 세로가 짧은 기기에서는 수비 배치 묶음을 영역 높이에 맞춰 통째로 줄인다 (긴 기기는 그대로)
-    private void FitFormation()
+    //세로가 짧은 기기에서는 카드 묶음을 영역 높이에 맞춰 통째로 줄인다 (긴 기기는 그대로)
+    private static void FitToArea(RectTransform area, RectTransform group)
     {
-        float available = _fieldArea.rect.height;
-        float needed = _formation.sizeDelta.y;
+        float available = area.rect.height;
+        float needed = group.sizeDelta.y;
         float scale = available > 0f && needed > available ? available / needed : 1f;
 
-        _formation.localScale = new Vector3(scale, scale, 1f);
+        group.localScale = new Vector3(scale, scale, 1f);
     }
 
     //9포지션을 야구장 자리대로 깐다. 겹치는 타순은 붉게
@@ -328,8 +371,7 @@ public class LineUpScreen : UiScreenBehaviour
         if (_pitcherSlots.Count > 0)
             return;
 
-        float rowStep = SlotLabelHeight + SlotGap + PitcherCardWidth * CardView.BaseHeight / CardView.BaseWidth
-            + PitcherRowGap;
+        const float rowStep = PitcherSlotHeight + PitcherRowGap;
 
         AddPitcherRow(PitcherPosition.SP, LineUpManager.StartingPitcherCount, 0f);
         AddPitcherRow(PitcherPosition.RP, LineUpManager.RelieverCount, rowStep);
@@ -468,10 +510,15 @@ public class LineUpScreen : UiScreenBehaviour
 
             UiBuilder.Place(root, x, y, width, height);
 
-            TextMeshProUGUI positionLabel = UiBuilder.CreateText(root, "Position", 30f,
-                UiPalette.Text2, TextAlignmentOptions.Center);
+            //야구장 선 위에 놓이는 칸이 많아 글자 뒤에 하얀 이름표를 깐다
+            Image positionPlate = UiBuilder.CreateImage(root, "PositionPlate", UiPalette.ButtonPrimary,
+                UiSprites.CutFillSmall, Image.Type.Sliced);
+            UiBuilder.Place(positionPlate.rectTransform, 0f, 0f, width, SlotLabelHeight);
 
-            UiBuilder.Place(positionLabel.rectTransform, 0f, 0f, width, SlotLabelHeight);
+            TextMeshProUGUI positionLabel = UiBuilder.CreateText(positionPlate.transform, "Position", 24f,
+                UiPalette.TextOnLight, TextAlignmentOptions.Center);
+            UiBuilder.Stretch(positionLabel.rectTransform, 0f, 0f, 0f, 0f);
+            positionLabel.fontStyle = FontStyles.Bold;
             positionLabel.text = label;
 
             float cardTop = SlotLabelHeight + SlotGap;

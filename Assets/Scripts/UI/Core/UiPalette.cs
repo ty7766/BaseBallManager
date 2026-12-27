@@ -18,6 +18,7 @@ public static class UiPalette
     public static readonly Color Text1 = Hex("#F3F6FA");           //주 글자
     public static readonly Color Text2 = Hex("#A9B4C5");           //보조 글자
     public static readonly Color Text3 = Hex("#8693A9");           //약한 글자
+    public static readonly Color TextOnLight = Hex("#2E3035");     //하얀 이름표 위 검회색 글자
     public static readonly Color TextOff = Hex("#5D6A83");         //비활성 글자
 
     public static readonly Color ButtonPrimary = Hex("#F3F6FA");   //주 버튼 채움 · 선택 테두리

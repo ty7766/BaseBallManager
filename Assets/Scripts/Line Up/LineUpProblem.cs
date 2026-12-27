@@ -5,6 +5,9 @@
 /// </summary>
 public static class LineUpProblem
 {
+    //자리 이름을 이만큼만 적고 나머지는 수로 줄인다 (한 줄에 들어가야 한다)
+    private const int MaxListedLabels = 4;
+
     /// <summary>
     /// 겹친 타순이나 빈 자리. 문제가 없으면 빈 문자열
     /// </summary>
@@ -28,6 +31,14 @@ public static class LineUpProblem
                 emptyLabels.Add(slot.Label);
         }
 
-        return emptyLabels.Count == 0 ? string.Empty : $"{string.Join(" · ", emptyLabels)} 자리가 비어 있습니다";
+        if (emptyLabels.Count == 0)
+            return string.Empty;
+
+        if (emptyLabels.Count <= MaxListedLabels)
+            return $"{string.Join(" · ", emptyLabels)} 자리가 비어 있습니다";
+
+        string listed = string.Join(" · ", emptyLabels.GetRange(0, MaxListedLabels));
+
+        return $"{listed} 외 {emptyLabels.Count - MaxListedLabels}자리가 비어 있습니다";
     }
 }

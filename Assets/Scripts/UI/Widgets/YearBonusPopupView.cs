@@ -15,11 +15,11 @@ public class YearBonusPopupView : BlurPopupView
     private const float ContentWidth = WindowWidth - Padding * 2f;
     private const float TitleTop = 44f;
     private const float StatusTop = 112f;
-    private const float GridTop = 186f;
-    private const float CellGap = 12f;
+    private const float GridTop = 196f;
+    private const float CellGap = 14f;
     private const float CellWidth = (ContentWidth - CellGap * (ColumnCount - 1)) / ColumnCount;
-    private const float CellHeight = 88f;
-    private const float ButtonGap = 32f;
+    private const float CellHeight = 106f;
+    private const float ButtonGap = 38f;
     private const float ButtonHeight = 108f;
 
     private YearCell[] _cells;
@@ -116,10 +116,11 @@ public class YearBonusPopupView : BlurPopupView
             return;
         }
 
-        LineUpBonusStatus status = yearBonus.GetStatus(_role);
+        int statBonus = yearBonus.GetStatBonus(_role);
+        Color bonusColor = statBonus > 0 ? UiPalette.AccentGold : UiPalette.Text3;
 
-        _statusText.text = $"{selected}년 {status.CardCount}장  <b><color=#{ColorUtility.ToHtmlStringRGB(UiPalette.AccentGold)}>"
-            + $"능력치 +{status.StatBonus}</color></b>  {LineUpBonusView.DescribeNext(status)}";
+        _statusText.text = $"{selected}년  능력치 <size=40><color=#{ColorUtility.ToHtmlStringRGB(bonusColor)}>"
+            + $"{UiFontProvider.WrapCardFont($"+{statBonus}")}</color></size>";
     }
 
     //연도 한 칸. 라인업에 그 연도 카드가 있으면 아래에 장수를 적는다
@@ -135,12 +136,12 @@ public class YearBonusPopupView : BlurPopupView
         {
             Year = year;
 
-            Button button = UiBuilder.CreateButton(parent, "Year" + year, NumberTexts.Get(year), 34f, false, () => onClick(year), out _yearText);
+            Button button = UiBuilder.CreateButton(parent, "Year" + year, NumberTexts.Get(year), 38f, false, () => onClick(year), out _yearText);
             UiBuilder.Place((RectTransform)button.transform, x, y, CellWidth, CellHeight);
             _fill = (Image)button.targetGraphic;
 
-            _countText = UiBuilder.CreateText(button.transform, "Count", 24f, UiPalette.AccentGold, TextAlignmentOptions.Center);
-            UiBuilder.Stretch(_countText.rectTransform, 0f, 48f, 0f, 6f);
+            _countText = UiBuilder.CreateText(button.transform, "Count", 26f, UiPalette.AccentGold, TextAlignmentOptions.Center);
+            UiBuilder.Stretch(_countText.rectTransform, 0f, 58f, 0f, 10f);
         }
 
         /// <summary>
@@ -151,7 +152,7 @@ public class YearBonusPopupView : BlurPopupView
             bool hasCards = cardCount > 0;
 
             _countText.text = hasCards ? $"{cardCount}장" : string.Empty;
-            _yearText.rectTransform.offsetMin = new Vector2(0f, hasCards ? 30f : 0f);
+            _yearText.rectTransform.offsetMin = new Vector2(0f, hasCards ? 34f : 0f);
             _fill.color = selected ? UiPalette.ButtonPrimary : UiPalette.WithAlpha(UiPalette.BgRow, hasCards ? 1f : 0.55f);
             _yearText.color = selected ? UiPalette.ButtonPrimaryText : hasCards ? UiPalette.Text1 : UiPalette.Text2;
             _countText.color = selected ? UiPalette.ButtonPrimaryText : UiPalette.AccentGold;
