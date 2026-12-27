@@ -311,6 +311,22 @@ public static class UiBuilder
     }
 
     /// <summary>
+    /// 가로 스크롤 영역. content의 pivot은 왼쪽이라 오른쪽으로 이어 놓는다
+    /// </summary>
+    public static ScrollRect CreateHorizontalScroll(Transform parent, string name, out RectTransform content)
+    {
+        ScrollRect scroll = CreateVerticalScroll(parent, name, out content);
+
+        scroll.horizontal = true;
+        scroll.vertical = false;
+        content.anchorMin = new Vector2(0f, 0f);
+        content.anchorMax = new Vector2(0f, 1f);
+        content.pivot = new Vector2(0f, 0.5f);
+
+        return scroll;
+    }
+
+    /// <summary>
     /// 세로 스크롤 영역 오른쪽 바깥(gap 만큼 띄워)에 스크롤바를 붙인다. 내용이 영역보다 짧으면 숨는다
     /// </summary>
     public static Scrollbar AddVerticalScrollbar(ScrollRect scroll, float gap, float width)

@@ -2,7 +2,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 라인업 보너스 한 단계 (조건에 맞는 카드 수 → 능력치). 팀 보너스 · 연도 보너스가 같이 쓴다
+/// 라인업 보너스 한 단계 (조건에 맞는 카드 수 → 능력치). 팀 · 시그니쳐 · 골든글러브 · 연도 보너스가 같이 쓴다
 /// </summary>
 [Serializable]
 public struct LineUpBonusStep

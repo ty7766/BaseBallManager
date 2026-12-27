@@ -56,6 +56,8 @@ public static class UiSprites
     public const string ScrollHandle = "Common/scroll_handle";
     public const string Disc = "Common/press_disc";
     public const string ProgressRing = "Common/progress_ring";
+    //왼쪽 위가 직각인 세모. 칸 모서리에 색을 표시한다
+    public const string CornerTriangle = "Common/corner_triangle";
     //배속 단계 아이콘 경로 앞부분 (뒤에 옆세모 수 1 ~ 3)
     public const string IconSpeedPrefix = "Common/icon_speed_";
     //팀 로고 · 엠블럼 그림 경로 앞부분 (뒤에 팀 이름). 둘 다 공개 저장소에 없는 로컬 파일이다

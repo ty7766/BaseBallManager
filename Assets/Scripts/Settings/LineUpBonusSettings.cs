@@ -41,32 +41,21 @@ public abstract class LineUpBonusSettings : GameSettingsBehaviour
     private LineUpBonusStep _pitcherStep5;
 
     /// <summary>
-    /// 카드 수에 맞는 단계와 다음 단계를 찾는다. 채운 단계 중 카드 수가 가장 많은 단계를 받는다
+    /// 카드 수에 맞는 능력치. 채운 단계 중 카드 수가 가장 많은 단계를 받는다
     /// </summary>
-    public LineUpBonusStatus Evaluate(LineUpRole role, int cardCount)
+    public int GetStatBonus(LineUpRole role, int cardCount)
     {
         LineUpBonusStep reached = default;
-        LineUpBonusStep next = default;
 
         for (int i = 0; i < StepCount; i++)
         {
             LineUpBonusStep step = GetStep(role, i);
 
-            if (!step.IsUsed)
-                continue;
-
-            if (step.CardCount <= cardCount)
-            {
-                if (step.CardCount > reached.CardCount)
-                    reached = step;
-            }
-            else if (!next.IsUsed || step.CardCount < next.CardCount)
-            {
-                next = step;
-            }
+            if (step.IsUsed && step.CardCount <= cardCount && step.CardCount > reached.CardCount)
+                reached = step;
         }
 
-        return new LineUpBonusStatus(cardCount, reached.StatBonus, next);
+        return reached.StatBonus;
     }
 
     /// <summary>
@@ -83,17 +72,22 @@ public abstract class LineUpBonusSettings : GameSettingsBehaviour
     /// </summary>
     protected void SetDefaultSteps(int stat1, int stat2, int stat3, int stat4, int stat5)
     {
-        _hitterStep1 = new LineUpBonusStep(3, stat1);
-        _hitterStep2 = new LineUpBonusStep(6, stat2);
-        _hitterStep3 = new LineUpBonusStep(9, stat3);
-        _hitterStep4 = new LineUpBonusStep(12, stat4);
-        _hitterStep5 = new LineUpBonusStep(14, stat5);
+        SetSteps(LineUpRole.Hitter, new LineUpBonusStep(3, stat1), new LineUpBonusStep(6, stat2), new LineUpBonusStep(9, stat3),
+            new LineUpBonusStep(12, stat4), new LineUpBonusStep(14, stat5));
+        SetSteps(LineUpRole.Pitcher, new LineUpBonusStep(2, stat1), new LineUpBonusStep(4, stat2), new LineUpBonusStep(6, stat3),
+            new LineUpBonusStep(9, stat4), new LineUpBonusStep(11, stat5));
+    }
 
-        _pitcherStep1 = new LineUpBonusStep(2, stat1);
-        _pitcherStep2 = new LineUpBonusStep(4, stat2);
-        _pitcherStep3 = new LineUpBonusStep(6, stat3);
-        _pitcherStep4 = new LineUpBonusStep(9, stat4);
-        _pitcherStep5 = new LineUpBonusStep(11, stat5);
+    /// <summary>
+    /// 타자표 또는 투수표 하나를 채운다
+    /// </summary>
+    protected void SetSteps(LineUpRole role, LineUpBonusStep step1, LineUpBonusStep step2, LineUpBonusStep step3,
+        LineUpBonusStep step4, LineUpBonusStep step5)
+    {
+        if (role == LineUpRole.Hitter)
+            (_hitterStep1, _hitterStep2, _hitterStep3, _hitterStep4, _hitterStep5) = (step1, step2, step3, step4, step5);
+        else
+            (_pitcherStep1, _pitcherStep2, _pitcherStep3, _pitcherStep4, _pitcherStep5) = (step1, step2, step3, step4, step5);
     }
 
     //단계 하나 (0 부터 StepCount - 1)

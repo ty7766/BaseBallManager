@@ -18,6 +18,7 @@
     Assets/Resources/UI/Common/icon_minus.png       빼기 막대 (Image 색으로 틴트) 48 → 2배
     Assets/Resources/UI/Common/icon_plus.png        더하기 (빈 카드 자리 가운데, Image 색으로 틴트) 48 → 2배
     Assets/Resources/UI/Common/icon_speed_1~3.png   배속 단계 — 살짝 겹친 옆세모 1 · 2 · 3개 (Image 색으로 틴트) 72×48 → 2배
+    Assets/Resources/UI/Common/corner_triangle.png  왼쪽 위가 직각인 세모 (칸 모서리 색 표시, Image 색으로 틴트) 48 → 2배
 
     Assets/Resources/UI/Common/progress_ring.png    굵은 고리 (진행률 · 승률 고리, Image Filled 로 잘라 쓴다) 256 → 2배
 
@@ -119,6 +120,11 @@ def icon_plus():
             '<rect x="21" y="8" width="6" height="32" rx="3" fill="#FFFFFF"/>')
 
 
+def corner_triangle():
+    """칸 왼쪽 위 모서리에 꼭 맞는 직각삼각형"""
+    return '<path d="M0,0 H48 L0,48 Z" fill="#FFFFFF"/>'
+
+
 def progress_ring():
     """굵기 28 고리. 한 바퀴를 Image 의 Radial 채우기로 잘라 쓴다"""
     return '<circle cx="128" cy="128" r="112" fill="none" stroke="#FFFFFF" stroke-width="28"/>'
@@ -149,6 +155,7 @@ ICONS = {
     "check_circle": (check_circle(), 96, 96),
     "icon_minus": (icon_minus(), 48, 48),
     "icon_plus": (icon_plus(), 48, 48),
+    "corner_triangle": (corner_triangle(), 48, 48),
     "progress_ring": (progress_ring(), 256, 256),
     "icon_speed_1": (icon_speed(1), 72, 48),
     "icon_speed_2": (icon_speed(2), 72, 48),

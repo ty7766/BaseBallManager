@@ -26,7 +26,7 @@ public class YearBonusManager : SingletonBehaviour<YearBonusManager>
     [SerializeField, Tooltip("게임 설정 > 연도 보너스")]
     private YearBonusSettings _settings;
 
-    private readonly List<CardMasterData> _cards = new List<CardMasterData>(LineUpManager.HitterSlotCount + LineUpManager.BenchSlotCount);
+    private readonly List<CardInstance> _cards = new List<CardInstance>(LineUpManager.HitterSlotCount + LineUpManager.BenchSlotCount);
     private int _hitterYear = NoYear;
     private int _pitcherYear = NoYear;
 
@@ -68,27 +68,19 @@ public class YearBonusManager : SingletonBehaviour<YearBonusManager>
     /// </summary>
     public int CountCards(LineUpRole role, int year)
     {
-        int cardCount = 0;
+        LineUpCards.Collect(role, card => IsYear(card, year), _cards);
 
-        LineUpCards.Collect(role, _cards);
-
-        foreach (CardMasterData card in _cards)
-        {
-            if (IsYear(card, year))
-                cardCount++;
-        }
-
-        return cardCount;
+        return _cards.Count;
     }
 
     /// <summary>
-    /// 지금 라인업의 타자 또는 투수가 받는 연도 보너스. 연도를 고르지 않았으면 0
+    /// 지금 라인업의 타자 또는 투수가 받는 연도 보너스 능력치. 연도를 고르지 않았으면 0
     /// </summary>
-    public LineUpBonusStatus GetStatus(LineUpRole role)
+    public int GetStatBonus(LineUpRole role)
     {
         int year = GetYear(role);
 
-        return _settings == null || year == NoYear ? default : _settings.Evaluate(role, CountCards(role, year));
+        return _settings == null || year == NoYear ? 0 : _settings.GetStatBonus(role, CountCards(role, year));
     }
 
     /// <summary>
