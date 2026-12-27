@@ -107,6 +107,29 @@ public class GachaManager : SingletonBehaviour<GachaManager>
     }
 
     /// <summary>
+    /// 뽑기 1회의 결과별 확률을 귀한 순서로 채운다. 등급을 정하는 계산과 같아 5성은 나머지 등급을 뺀 몫이다
+    /// </summary>
+    public void CollectOdds(GachaType gachaType, List<GachaOdds> odds)
+    {
+        odds.Clear();
+
+        if (gachaType == GachaType.Normal)
+        {
+            odds.Add(new GachaOdds(CardType.Normal, CardGrade.Star5, 1f - _settings.NormalStar3Chance - _settings.NormalStar4Chance));
+            odds.Add(new GachaOdds(CardType.Normal, CardGrade.Star4, _settings.NormalStar4Chance));
+            odds.Add(new GachaOdds(CardType.Normal, CardGrade.Star3, _settings.NormalStar3Chance));
+            return;
+        }
+
+        float star5Chance = 1f - _settings.SignatureStar4Chance;
+        float signatureChance = star5Chance * _settings.SignatureCardChanceOnStar5;
+
+        odds.Add(new GachaOdds(CardType.Signature, CardGrade.Star5, signatureChance));
+        odds.Add(new GachaOdds(CardType.Normal, CardGrade.Star5, star5Chance - signatureChance));
+        odds.Add(new GachaOdds(CardType.Normal, CardGrade.Star4, _settings.SignatureStar4Chance));
+    }
+
+    /// <summary>
     /// 세이브 복원용 천장 카운터 주입
     /// </summary>
     public void RestorePityCounts(int normalPityCount, int signaturePityCount)

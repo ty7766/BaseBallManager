@@ -21,20 +21,23 @@ public class GachaScreen : UiScreenBehaviour
     private const float TicketStubWidth = 150f;
     private const float TicketWidth = 500f;
     private const float DisabledAlpha = 0.4f;
-    //화면 아래부터: 로비로 · 뽑기권 버튼 · 천장 안내 · 배너 넘김 점 · 배너
+    //화면 아래부터: 로비로 · 뽑기권 버튼 · 배너 넘김 점 · 배너
     private const float BackBottom = 40f;
     private const float BackHeight = 120f;
     private const float TicketBottom = 184f;
     private const float TicketHeight = 130f;
-    private const float PityBottom = 330f;
-    private const float PityHeight = 40f;
-    private const float DotsBottom = 388f;
+    private const float DotsBottom = 338f;
     private const float DotHeight = 12f;
     private const float DotWidth = 24f;
     private const float DotActiveWidth = 56f;
     private const float DotGap = 12f;
     private const float BannerTop = 204f;
-    private const float BannerBottom = 420f;
+    private const float BannerBottom = 372f;
+    //뽑기권 두 칸이 한 줄을 반씩 채운다. 배너 · 버튼과 같은 너비
+    private const float TicketBarTop = 100f;
+    private const float TicketBarWidth = 1016f;
+    private const float TicketIconSize = 62f;
+    private const float TicketFontSize = 40f;
     private const string GuaranteeBadge = "10회 뽑기 시 4성 이상 1장 확정";
     private const string RollFailedMessage = "뽑기에 실패했습니다 (뽑기권 또는 보관함 공간 확인)";
 
@@ -44,7 +47,6 @@ public class GachaScreen : UiScreenBehaviour
     [SerializeField] private CurrencyBarView _currencyBar;
     [SerializeField] private GachaBannerCarouselView _banners;
     [SerializeField] private Image[] _dots = new Image[BannerOrder.Length];
-    [SerializeField] private TextMeshProUGUI _pityText;
     [SerializeField] private Button _rollOnceButton;
     [SerializeField] private Button _rollTenButton;
     [SerializeField] private TextMeshProUGUI _rollOnceLabel;
@@ -68,6 +70,7 @@ public class GachaScreen : UiScreenBehaviour
     //배너에 있는 동안 공개 무대 · 카드를 미리 만드는 코루틴
     private Coroutine _prewarm;
     private GachaHistoryPanel _historyPanel;
+    private GachaOddsPopupView _oddsPopup;
 
     //지금 배너의 뽑기 종류
     private GachaType CurrentType => BannerOrder[_banners.Index];
@@ -85,7 +88,7 @@ public class GachaScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 재화 · 배너 · 천장 · 뽑기권 버튼을 지금 상태로 다시 그린다
+    /// 뽑기권 수 · 배너 · 천장 · 뽑기권 버튼을 지금 상태로 다시 그린다
     /// </summary>
     public void Refresh()
     {
@@ -98,7 +101,9 @@ public class GachaScreen : UiScreenBehaviour
 
         FillBanner(_banners.Index);
         RefreshDots();
-        _pityText.text = BuildPityText(gachaType);
+
+        for (int i = 0; i < BannerOrder.Length; i++)
+            _banners.GetBanner(i).SetPity(BuildPityText(BannerOrder[i]));
 
         SetTicketSprite(_rollOnceButton, signature ? TicketOncePinkSprite : TicketOnceBlueSprite);
         SetTicketSprite(_rollTenButton, signature ? TicketTenPinkSprite : TicketTenBlueSprite);
@@ -107,7 +112,7 @@ public class GachaScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 연출 중엔 뒤로 가기를 막고(다 뒤집은 뒤엔 확인과 같다), 아니면 기록 창부터 닫는다
+    /// 연출 중엔 뒤로 가기를 막고(다 뒤집은 뒤엔 확인과 같다), 아니면 확률 · 기록 창부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
@@ -116,6 +121,12 @@ public class GachaScreen : UiScreenBehaviour
             if (_stage.IsAllRevealed)
                 CloseStage();
 
+            return true;
+        }
+
+        if (_oddsPopup != null && _oddsPopup.IsOpen)
+        {
+            _oddsPopup.Close();
             return true;
         }
 
@@ -131,6 +142,7 @@ public class GachaScreen : UiScreenBehaviour
     {
         _banners.Initialize(FillBanner, Refresh);
         Bind(_banners.HistoryButton, OpenHistory);
+        Bind(_banners.OddsButton, OpenOdds);
         Bind(_rollOnceButton, RollOnce);
         Bind(_rollTenButton, RollTen);
         BindButton("BackButton", OnBackClicked);
@@ -142,16 +154,14 @@ public class GachaScreen : UiScreenBehaviour
         UiBuilder.Place(title.rectTransform, 32f, 32f, 500f, 60f);
         title.text = "뽑기";
 
-        _currencyBar = CurrencyBarView.Bake(Root, CurrencyBarView.AllTypes);
-        UiBuilder.Place(_currencyBar.Root, 24f, 100f, 1032f, CurrencyBarView.BarHeight);
+        _currencyBar = CurrencyBarView.Bake(Root, CurrencyBarView.TicketsOnly, TicketBarWidth,
+            TicketIconSize, TicketFontSize);
+        UiBuilder.Place(_currencyBar.Root, 32f, TicketBarTop, TicketBarWidth, CurrencyBarView.BarHeight);
 
         _banners = GachaBannerCarouselView.Bake(Root, BannerOrder.Length);
         UiBuilder.Stretch(_banners.Root, 32f, BannerTop, 32f, BannerBottom);
 
         BuildDots();
-
-        _pityText = UiBuilder.CreateText(Root, "Pity", 28f, UiPalette.Text2, TextAlignmentOptions.Center);
-        PlaceFromBottom(_pityText.rectTransform, 32f, PityBottom, 1016f, PityHeight);
 
         _rollOnceButton = CreateTicket("RollOnce", "1회", TicketOnceBlueSprite, 32f, RollOnce, out _rollOnceLabel);
         _rollTenButton = CreateTicket("RollTen", "10회", TicketTenBlueSprite, 548f, RollTen, out _rollTenLabel);
@@ -172,7 +182,7 @@ public class GachaScreen : UiScreenBehaviour
         _prewarm = StartCoroutine(PrewarmStage());
     }
 
-    //다시 들어오면 일반 배너 · 무대 · 기록 창 닫힘 (뽑은 카드는 이미 인벤토리에 있다)
+    //다시 들어오면 일반 배너 · 무대 · 확률 · 기록 창 닫힘 (뽑은 카드는 이미 인벤토리에 있다)
     protected override void OnHidden()
     {
         if (_prewarm != null)
@@ -184,6 +194,10 @@ public class GachaScreen : UiScreenBehaviour
         _banners.ResetToFirst();
         Array.Clear(_bannerFilled, 0, _bannerFilled.Length);
         CloseHistory();
+
+        if (_oddsPopup != null)
+            _oddsPopup.CloseImmediately();
+
         _stage?.Close();
     }
 
@@ -328,18 +342,17 @@ public class GachaScreen : UiScreenBehaviour
             candidates.Add(card);
     }
 
-    //천장까지 남은 횟수
+    //천장까지 남은 횟수. 천장이 없으면 빈 글자. 시그니쳐 뽑기의 천장은 자팀 시그니쳐 카드다
     private static string BuildPityText(GachaType gachaType)
     {
         if (GachaManager.Instance == null || GachaManager.Instance.PityLimit <= 0)
             return string.Empty;
 
-        int count = gachaType == GachaType.Signature
-            ? GachaManager.Instance.SignaturePityCount
-            : GachaManager.Instance.NormalPityCount;
+        bool signature = gachaType == GachaType.Signature;
+        int count = signature ? GachaManager.Instance.SignaturePityCount : GachaManager.Instance.NormalPityCount;
         int remaining = Mathf.Max(1, GachaManager.Instance.PityLimit - count);
 
-        return $"자팀 5성 확정 획득까지 {remaining}회";
+        return $"자팀 {(signature ? "시그니쳐" : "5성")} 확정까지 {UiFontProvider.WrapCardFont(NumberTexts.Get(remaining))}회";
     }
 
     //고른 뽑기 종류의 색으로 바꾼다
@@ -507,6 +520,15 @@ public class GachaScreen : UiScreenBehaviour
             _historyPanel = GachaHistoryPanel.Create(Root);
 
         _historyPanel.Open();
+    }
+
+    //지금 배너의 확률 창을 연다. 처음 열 때 만든다
+    private void OpenOdds()
+    {
+        if (_oddsPopup == null)
+            _oddsPopup = GachaOddsPopupView.Create(Root);
+
+        _oddsPopup.Show(CurrentType);
     }
 
     //기록 창이 있으면 닫는다

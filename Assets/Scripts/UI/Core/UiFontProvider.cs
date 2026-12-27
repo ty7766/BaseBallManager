@@ -45,7 +45,7 @@ public static class UiFontProvider
     }
 
     /// <summary>
-    /// 카드 앞면 OVR · 포지션 · 이름 · 강화 숫자와 뒷면 OVR 숫자 폰트. 자산이 없으면 본문 폰트로 떨어진다
+    /// 카드 앞면 OVR · 포지션 · 이름 · 강화 숫자와 뒷면 숫자 폰트. 자산이 없으면 본문 폰트로 떨어진다
     /// </summary>
     public static TMP_FontAsset Card
     {

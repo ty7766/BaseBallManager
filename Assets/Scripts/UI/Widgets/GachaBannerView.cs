@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 뽑기 로비의 큰 배너. 뽑기 종류 색으로 물든 무대(위 조명 · 카드 뒤 빛무리 · 무대 끝선 · 바닥 빛줄)가 배너 전체를 덮고,
-/// 가운데 카드 뒤에서 빛살이 천천히 돈다. 그 위에 대표 카드 3장을 부채꼴로 세우고 아래에 배너 이름 · 설명 · 확정 띠를 얹는다.
+/// 가운데 카드 뒤에서 빛살이 천천히 돈다. 그 위에 대표 카드 3장을 부채꼴로 세우고 아래에 배너 이름 · 설명 · 확정 띠 · 천장 상자를 얹는다.
 /// 배너를 넘기는 일은 GachaBannerCarouselView 가 맡는다
 /// </summary>
 public class GachaBannerView : UiWidgetBehaviour
@@ -47,8 +47,11 @@ public class GachaBannerView : UiWidgetBehaviour
     private const float SubtitleBottom = 108f;
     private const float BadgeBottom = 36f;
     private const float BadgeHeight = 58f;
-    private const float BadgeWidth = 560f;
+    private const float BadgeWidth = 460f;
     private const float TextLeft = 40f;
+    //천장 상자는 확정 띠 오른쪽에 붙는다
+    private const float PityLeft = TextLeft + BadgeWidth + 16f;
+    private const float PityWidth = ArtWidth - PityLeft - TextLeft;
 
     [SerializeField] private RawImage _art;
     [SerializeField] private RawImage _rays;
@@ -57,6 +60,9 @@ public class GachaBannerView : UiWidgetBehaviour
     [SerializeField] private TextMeshProUGUI _title;
     [SerializeField] private TextMeshProUGUI _subtitle;
     [SerializeField] private TextMeshProUGUI _badgeText;
+    [SerializeField] private Image _pityBox;
+    [SerializeField] private Image _pityFrame;
+    [SerializeField] private TextMeshProUGUI _pityText;
     [SerializeField] private CardView[] _featured = new CardView[FeaturedCount];
 
     //카드 뒤 빛살을 천천히 돌린다 (배너가 보이는 동안만 돈다)
@@ -89,6 +95,7 @@ public class GachaBannerView : UiWidgetBehaviour
         _rays.color = UiPalette.WithAlpha(accent, RaysAlpha);
         _frame.color = UiPalette.WithAlpha(accent, FrameAlpha);
         _badge.color = accent;
+        _pityFrame.color = accent;
 
         for (int i = 0; i < _featured.Length; i++)
         {
@@ -99,6 +106,15 @@ public class GachaBannerView : UiWidgetBehaviour
             if (shown)
                 _featured[i].SetCard(featured[i]);
         }
+    }
+
+    /// <summary>
+    /// 자팀 확정까지 남은 횟수 상자. 빈 글자면 상자를 숨긴다
+    /// </summary>
+    public void SetPity(string text)
+    {
+        _pityBox.gameObject.SetActive(!string.IsNullOrEmpty(text));
+        _pityText.text = text;
     }
 
     //모양 마스크 안: 바탕 · 빛살 · 무늬 · 대표 카드 · 그늘 · 글자. 마스크 밖: 테두리
@@ -144,8 +160,24 @@ public class GachaBannerView : UiWidgetBehaviour
         UiBuilder.Stretch(_badgeText.rectTransform, 0f, 0f, 0f, 0f);
         _badgeText.fontStyle = FontStyles.Bold;
 
+        BuildPityBox(content);
+
         _frame = UiBuilder.CreateImage(Root, "Frame", Color.white, UiSprites.ButtonNormal, Image.Type.Sliced);
         UiBuilder.Stretch(_frame.rectTransform, 0f, 0f, 0f, 0f);
+    }
+
+    //확정 띠 오른쪽의 천장 상자. 띠와 헷갈리지 않게 어두운 채움에 배너 색 테두리만 두른다
+    private void BuildPityBox(RectTransform content)
+    {
+        _pityBox = UiBuilder.CreateImage(content, "PityBox", UiPalette.BgApp, UiSprites.ButtonPrimary, Image.Type.Sliced);
+        PlaceBottomLeft(_pityBox.rectTransform, PityLeft, BadgeBottom, PityWidth, BadgeHeight);
+
+        _pityFrame = UiBuilder.CreateImage(_pityBox.transform, "Frame", Color.white, UiSprites.ButtonNormal, Image.Type.Sliced);
+        UiBuilder.Stretch(_pityFrame.rectTransform, 0f, 0f, 0f, 0f);
+
+        _pityText = UiBuilder.CreateText(_pityBox.transform, "Text", 28f, UiPalette.Text1, TextAlignmentOptions.Center);
+        UiBuilder.Stretch(_pityText.rectTransform, 0f, 0f, 0f, 0f);
+        _pityText.fontStyle = FontStyles.Bold;
     }
 
     //양옆을 먼저 만들어 가운데 카드 뒤에 깔리게 한다
