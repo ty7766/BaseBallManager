@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 제작으로 나올 수 있는 골든글러브 카드 목록 창. 포지션 · 팀으로 거르고, 카드를 누르면 상세 보기.
+/// 제작으로 나올 수 있는 골든글러브 카드 목록 창. 정렬하고 포지션 · 팀으로 거르고, 카드를 누르면 상세 보기.
 /// 창 밖이나 닫기를 누르면 닫힌다
 /// </summary>
 public class GoldenGloveListPopupView : BlurPopupView
@@ -14,12 +14,15 @@ public class GoldenGloveListPopupView : BlurPopupView
     private const float Padding = 40f;
     private const float ContentWidth = WindowWidth - Padding * 2f;
     private const float HeaderTop = 40f;
+    private const float HeaderHeight = 56f;
+    //제목 아래 줄 — 왼쪽 장수 · 오른쪽 정렬과 필터
+    private const float ToolbarTop = HeaderTop + HeaderHeight + 24f;
     private const int Columns = 4;
     private const float CellWidth = 208f;
     //위아래 흰 선(목록이 직접 긋는다)이 들어갈 여백을 둔다
-    private const float GridTop = HeaderTop + CardFilterButtonView.ButtonHeight + 40f;
-    //세 줄 반이 보이는 높이. 잘린 줄이 아래로 더 있다는 표시가 된다
-    private const float GridHeight = 1040f;
+    private const float GridTop = ToolbarTop + CardListToolbarView.Height + 40f;
+    //세 줄 남짓 보이는 높이. 잘린 줄이 아래로 더 있다는 표시가 된다
+    private const float GridHeight = 1010f;
     private const float ButtonTop = GridTop + GridHeight + 44f;
     private const float ButtonHeight = 108f;
 
@@ -27,7 +30,7 @@ public class GoldenGloveListPopupView : BlurPopupView
 
     private Action<int> _onCardSelected;
     private TextMeshProUGUI _countText;
-    private CardFilterButtonView _filterButton;
+    private CardListToolbarView _toolbar;
     private CardGridView _grid;
 
     /// <summary>
@@ -43,7 +46,7 @@ public class GoldenGloveListPopupView : BlurPopupView
     }
 
     /// <summary>
-    /// 필터 없이 맨 위부터 연다. 카드 칸은 창이 켜져 있어야 빌릴 수 있어 연 다음에 채운다
+    /// 기본 정렬 · 필터 없이 맨 위부터 연다. 카드 칸은 창이 켜져 있어야 빌릴 수 있어 연 다음에 채운다
     /// </summary>
     public void Show()
     {
@@ -58,36 +61,35 @@ public class GoldenGloveListPopupView : BlurPopupView
     }
 
     /// <summary>
-    /// 뒤로가기. 필터 창이 열려 있으면 그것부터 닫는다. 닫을 것이 있었으면 true
+    /// 뒤로가기. 정렬 목록이나 필터 창이 열려 있으면 그것부터 닫는다. 닫을 것이 있었으면 true
     /// </summary>
     public bool HandleBack()
     {
         if (!IsOpen)
             return false;
 
-        if (!_filterButton.ClosePanel())
+        if (!_toolbar.ClosePanel())
             Close();
 
         return true;
     }
 
-    //제목 · 장수 · 필터 버튼 · 카드 목록 · 닫기
+    //제목 · 장수 · 정렬과 필터 버튼 · 카드 목록 · 닫기
     protected override RectTransform BuildWindow()
     {
         RectTransform window = CreateCutWindow(WindowWidth, ButtonTop + ButtonHeight + Padding);
 
         TextMeshProUGUI title = UiBuilder.CreateText(window, "Title", 44f, UiPalette.Text1);
-        UiBuilder.Place(title.rectTransform, Padding, HeaderTop, 460f, CardFilterButtonView.ButtonHeight);
+        UiBuilder.Place(title.rectTransform, Padding, HeaderTop, ContentWidth, HeaderHeight);
         title.fontStyle = FontStyles.Bold;
         title.text = "골든글러브 카드 목록";
 
-        _countText = UiBuilder.CreateText(window, "Count", 34f, UiPalette.Text2, TextAlignmentOptions.MidlineRight);
-        UiBuilder.PlaceRight(_countText.rectTransform, Padding + CardFilterButtonView.ButtonWidth + 24f, HeaderTop,
-            160f, CardFilterButtonView.ButtonHeight);
+        _countText = UiBuilder.CreateText(window, "Count", 34f, UiPalette.Text2);
+        UiBuilder.Place(_countText.rectTransform, Padding, ToolbarTop, 200f, CardListToolbarView.Height);
 
-        _filterButton = CardFilterButtonView.Bake(window, CardFilterSections.GoldenGlove);
-        UiBuilder.PlaceRight(_filterButton.Root, Padding, HeaderTop, CardFilterButtonView.ButtonWidth, CardFilterButtonView.ButtonHeight);
-        _filterButton.SetChangedHandler(OnFilterChanged);
+        _toolbar = CardListToolbarView.Bake(window, CardFilterSections.GoldenGlove, CardSortKeys.GoldenGlove);
+        UiBuilder.PlaceRight(_toolbar.Root, Padding, ToolbarTop, CardListToolbarView.Width, CardListToolbarView.Height);
+        _toolbar.SetChangedHandler(OnConditionChanged);
 
         _grid = CardGridView.Bake(window);
         UiBuilder.Place(_grid.Root, Padding, GridTop, ContentWidth, GridHeight);
@@ -102,23 +104,23 @@ public class GoldenGloveListPopupView : BlurPopupView
         return window;
     }
 
-    //다시 열면 필터 없이 맨 위부터
+    //다시 열면 기본 정렬 · 필터 없이 맨 위부터
     protected override void OnClosed()
     {
-        _filterButton.ResetFilter();
+        _toolbar.ResetConditions();
         _grid.ScrollToTop();
     }
 
     //필터를 통과한 카드와 장수를 다시 그린다
     private void Refresh()
     {
-        GoldenGloveCraftManager.Instance.CollectCards(_filterButton.CurrentFilter, _cardIds);
+        GoldenGloveCraftManager.Instance.CollectCards(_toolbar.CurrentFilter, _toolbar.CurrentOrder, _cardIds);
         _grid.SetMasterCards(_cardIds);
         _countText.text = $"{_cardIds.Count}장";
     }
 
-    //필터를 바꾸면 줄어든 목록의 맨 위부터 보인다
-    private void OnFilterChanged()
+    //정렬 · 필터를 바꾸면 새 목록의 맨 위부터 보인다
+    private void OnConditionChanged()
     {
         Refresh();
         _grid.ScrollToTop();

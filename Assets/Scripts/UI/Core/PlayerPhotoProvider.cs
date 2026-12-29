@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// 선수 누끼 사진을 필요할 때만 올린다. 작은 카드는 썸네일(320×400, 백그라운드로 읽기 가능), 큰 카드는 원본(768×960)을 쓴다.
-/// 원본은 동시에 들고 있는 장수를 제한하고, 썸네일은 화면을 떠날 때 한꺼번에 내린다.
+/// 원본은 동시에 들고 있는 장수를 제한하고, 썸네일은 화면을 떠날 때 한꺼번에 내린다(도감만 최근 것 몇 장으로 제한한다).
 /// 사진이 없는 선수(옛날 골든글러브 수상자 등)는 모두 실루엣 한 장을 같이 쓴다
 /// </summary>
 public static class PlayerPhotoProvider
@@ -14,10 +14,17 @@ public static class PlayerPhotoProvider
     private const string ThumbRoot = "Photos/Thumb/";
     private const string SilhouetteSprite = "Card/player_silhouette";
     private const int MaxFullCount = 12;
+    //썸네일을 제한하는 화면에서 이 장수를 넘으면 최근에 찾은 것만 남긴다. 위아래로 훑는 동안 화면에 걸친 카드(최대 약 80장)는 늘 남는다
+    private const int MaxThumbCount = 160;
+    private const int KeptThumbCount = 120;
 
     private static readonly Dictionary<string, Sprite> FullLoaded = new Dictionary<string, Sprite>(MaxFullCount);
     private static readonly List<string> FullOrder = new List<string>(MaxFullCount);
     private static readonly Dictionary<string, Sprite> ThumbLoaded = new Dictionary<string, Sprite>(64);
+    //사진마다 마지막으로 찾은 차례. 클수록 최근이다
+    private static readonly Dictionary<string, int> ThumbRequestOrder = new Dictionary<string, int>(64);
+    private static readonly List<string> ThumbEvictionBuffer = new List<string>(MaxThumbCount);
+    private static int _thumbRequestCount;
     private static readonly HashSet<string> Missing = new HashSet<string>();
     //백그라운드로 읽는 중인 썸네일과, 다 읽히면 알려 줄 곳 (같은 사진을 여러 칸이 기다려도 읽기는 한 번)
     private static readonly Dictionary<string, List<Action<string, Sprite>>> PendingThumbs =
@@ -25,6 +32,12 @@ public static class PlayerPhotoProvider
     //프로파일러 계측 이름 (썸네일 · 원본을 디스크에서 읽는 구간)
     private static readonly ProfilerMarker LoadThumbMarker = new ProfilerMarker("BBM.Photo.LoadThumb");
     private static readonly ProfilerMarker LoadFullMarker = new ProfilerMarker("BBM.Photo.LoadFull");
+
+    /// <summary>
+    /// 썸네일을 최근에 찾은 것만 남길지. 모든 카드를 훑는 도감은 다 올리면 600MB 를 넘는다.
+    /// 다른 카드 목록이 뒤에 깔려 있으면 그 사진이 내려가므로 카드 목록이 하나만 보이는 화면에서만 켠다
+    /// </summary>
+    public static bool LimitsThumbs { get; set; }
 
     /// <summary>
     /// 사진 대신 세우는 선수 실루엣. 사진과 같은 틀(768×960)이라 자리를 따로 맞추지 않는다
@@ -65,6 +78,8 @@ public static class PlayerPhotoProvider
         if (Missing.Contains(photoKey))
             return Silhouette;
 
+        ThumbRequestOrder[photoKey] = ++_thumbRequestCount;
+
         if (ThumbLoaded.TryGetValue(photoKey, out Sprite cached))
             return cached;
 
@@ -98,9 +113,10 @@ public static class PlayerPhotoProvider
         FullLoaded.Clear();
         FullOrder.Clear();
         ThumbLoaded.Clear();
+        ThumbRequestOrder.Clear();
     }
 
-    //썸네일은 그리드에 수백 장이 동시에 깔리므로 내리지 않고 들고 있는다
+    //썸네일을 그 자리에서 읽어 들고 있는다. 장수 제한이 켜진 화면(도감)에서는 EvictOldThumbs 가 오래된 것부터 내린다
     private static Sprite GetThumb(string photoKey)
     {
         if (ThumbLoaded.TryGetValue(photoKey, out Sprite cached))
@@ -157,6 +173,34 @@ public static class PlayerPhotoProvider
 
         foreach (Action<string, Sprite> callback in waiting)
             callback(photoKey, photo);
+
+        if (LimitsThumbs && ThumbLoaded.Count > MaxThumbCount)
+            EvictOldThumbs();
+    }
+
+    //찾은 지 오래된 썸네일부터 내려 KeptThumbCount 장만 남긴다. 매번 한 장씩 내리지 않고 모아서 내린다
+    private static void EvictOldThumbs()
+    {
+        ThumbEvictionBuffer.Clear();
+        ThumbEvictionBuffer.AddRange(ThumbLoaded.Keys);
+        ThumbEvictionBuffer.Sort((left, right) => GetThumbRequestOrder(left).CompareTo(GetThumbRequestOrder(right)));
+
+        int evictCount = ThumbEvictionBuffer.Count - KeptThumbCount;
+
+        for (int i = 0; i < evictCount; i++)
+        {
+            string photoKey = ThumbEvictionBuffer[i];
+
+            Unload(ThumbLoaded[photoKey]);
+            ThumbLoaded.Remove(photoKey);
+            ThumbRequestOrder.Remove(photoKey);
+        }
+    }
+
+    //마지막으로 찾은 차례. 미리 읽기만 하고 찾은 적이 없으면 가장 오래된 것으로 본다
+    private static int GetThumbRequestOrder(string photoKey)
+    {
+        return ThumbRequestOrder.TryGetValue(photoKey, out int order) ? order : 0;
     }
 
     //실루엣은 여러 카드가 같이 쓰므로 내릴 사진 목록(FullLoaded · ThumbLoaded)에 넣지 않는다

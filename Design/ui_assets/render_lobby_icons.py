@@ -36,6 +36,7 @@ ICONS = {
     "streak": "flame",
     "rank": "podium",
     "achievement": "medal",
+    "collection": "album-star",
     "club": "shield-star",
     # 업적 목록에서만 쓰는 것
     "win": "shield-check",

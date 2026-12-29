@@ -173,6 +173,8 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private Action _onLockToggle;
     private bool _locked;
     private bool _showsCard;
+    //색 없이 그린다 (도감의 얻지 못한 카드)
+    private bool _grayscale;
 
     //누르던 중 화면이 꺼지면 숨은 카드에서 상세 보기가 열리지 않게 끊는다
     private void OnDisable()
@@ -201,6 +203,14 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         using (SetCardMarker.Auto())
             DrawCard(info);
+    }
+
+    /// <summary>
+    /// 색 · 빛을 빼고 흑백으로 그릴지. 다음에 그리는 카드(SetCard)부터 적용된다
+    /// </summary>
+    public void SetGrayscale(bool grayscale)
+    {
+        _grayscale = grayscale;
     }
 
     /// <summary>
@@ -700,20 +710,25 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         DrawArt(style);
 
         if (_hasBack)
+        {
             ApplyBase(_backBase, style);
+            _backBase.material = GetArtMaterial();
+        }
 
         _photoKey = info.PhotoKey;
         ApplyPhoto();
 
-        Material ovrMaterial = style.IsLightBase ? CardTextMaterials.LightShadow : CardTextMaterials.Shadow;
+        Color ovrColor = GetOvrColor(style);
+        bool isLightBase = _grayscale ? style.IsLightGrayBase : style.IsLightBase;
+        Material ovrMaterial = isLightBase ? CardTextMaterials.LightShadow : CardTextMaterials.Shadow;
 
         _ovrText.text = NumberTexts.Get(info.FinalOvr);
-        _ovrText.color = style.OvrColor;
+        _ovrText.color = ovrColor;
         _ovrText.fontSharedMaterial = ovrMaterial;
         FitOvrWidth();
 
         _positionText.text = info.Position;
-        _positionText.color = style.OvrColor;
+        _positionText.color = ovrColor;
         _positionText.fontSharedMaterial = ovrMaterial;
 
         ShowTeamLogo(UiSprites.GetTeamLogo(info.TeamName), info.TeamName, 1f);
@@ -737,6 +752,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         StopLogoAppear();
         _teamLogo.sprite = logo;
+        _teamLogo.material = GetArtMaterial();
         _teamLogo.gameObject.SetActive(logo != null);
         TeamLogoSizing.Apply(_teamLogo, teamName, emphasis);
 
@@ -790,16 +806,36 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private void DrawArt(CardStyle style)
     {
         ApplyBase(_frontBase, style);
-        _frontBase.material = CardMaterials.GetHolo(style);
+        _frontBase.material = _grayscale ? CardMaterials.Gray : CardMaterials.GetHolo(style);
 
         ShowSprite(_overlay, style.OverlaySprite);
         ShowSprite(_foreground, style.ForegroundSprite);
+        _overlay.material = GetArtMaterial();
+        _foreground.material = GetArtMaterial();
 
-        _photo.material = CardMaterials.GetPhoto(style);
+        _photo.material = CardMaterials.GetPhoto(style, _grayscale);
 
         _shine.material = CardMaterials.Shine;
         _shine.color = UiPalette.WithAlpha(Color.white, style.ShineStrength);
-        _shine.gameObject.SetActive(true);
+        _shine.gameObject.SetActive(!_grayscale);
+    }
+
+    //그림 레이어 머티리얼. 흑백이 아니면 null (기본 UI 머티리얼)
+    private Material GetArtMaterial()
+    {
+        return _grayscale ? CardMaterials.Gray : null;
+    }
+
+    //OVR · 포지션 글자색. 흑백에서 배경이 어두워지는 카드는 흰색
+    private Color GetOvrColor(CardStyle style)
+    {
+        return _grayscale && !style.IsLightGrayBase ? Color.white : GetInkColor(style.OvrColor);
+    }
+
+    //글자색. 흑백이면 같은 밝기의 회색
+    private Color GetInkColor(Color color)
+    {
+        return _grayscale ? UiPalette.ToGray(color) : color;
     }
 
     //훑던 굵은 광택을 멈추고 숨긴다
@@ -854,6 +890,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             Place(starBacks[i].rectTransform, x, 0f, StarCell, StarCell);
             Place(stars[i].rectTransform, x, 0f, StarCell, StarCell);
             stars[i].color = starColor;
+            stars[i].material = GetArtMaterial();
         }
     }
 
@@ -874,7 +911,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _enhanceText.fontSize = (enhanceLevel >= EnhanceBadgeStyle.HoloLevel ? EnhanceWideFontSize : EnhanceFontSize) * _scale;
     }
 
-    //시그니처 · 골든글러브만 카드 둘레가 카드 종류 색으로 빛난다
+    //시그니처 · 골든글러브만 카드 둘레가 카드 종류 색으로 빛난다. 흑백 카드는 빛나지 않는다
     private void ApplyGlow(CardType cardType, Color typeColor)
     {
         string spritePath = cardType switch
@@ -884,7 +921,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
             _ => null
         };
 
-        if (spritePath == null)
+        if (spritePath == null || _grayscale)
         {
             _glow.gameObject.SetActive(false);
             return;
@@ -902,7 +939,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _backNameText.text = PlayerLabelFormat.NameWithYear(info.Name, info.Year);
         _backDetailText.text = $"{info.TeamName} · {info.Position}";
         _backOvrText.text = $"<size=80%>OVR</size> {UiFontProvider.WrapCardFont(NumberTexts.Get(info.FinalOvr))}";
-        _backOvrText.color = typeColor;
+        _backOvrText.color = GetInkColor(typeColor);
 
         string[] labels = info.StatLabels;
 

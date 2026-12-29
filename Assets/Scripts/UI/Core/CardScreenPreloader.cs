@@ -9,6 +9,8 @@ public static class CardScreenPreloader
     //카드 목록 첫 화면에 깔리는 장수 (4열 × 보이는 줄 + 위아래 여유 한 줄)
     private const int FirstPageCount = 28;
 
+    private static readonly CardFilter NoFilter = new CardFilter();
+
     /// <summary>
     /// 지금 보유한 카드 기준으로 미리 읽기를 건다. 이미 올라와 있거나 읽는 중인 그림은 건너뛴다.
     /// 로비를 띄운 뒤에 부른다 — 로비가 그 자리에서 읽는 그림과 읽기 잠금을 다투지 않게
@@ -20,7 +22,6 @@ public static class CardScreenPreloader
 
         bool[] styleRequested = new bool[CardStyle.Count];
         HashSet<string> teams = new HashSet<string>();
-        int index = 0;
 
         foreach (CardInstance card in InventoryManager.Instance.GetAllCards())
         {
@@ -33,9 +34,24 @@ public static class CardScreenPreloader
 
             if (teams.Add(master.TeamName))
                 UiSprites.PreloadAsync(UiSprites.GetTeamLogoPath(master.TeamName));
+        }
 
-            if (index++ < FirstPageCount)
-                PlayerPhotoProvider.PreloadThumb(master.PhotoKey);
+        PreloadFirstPageThumbs();
+    }
+
+    //카드 목록을 기본 정렬로 열었을 때 맨 위에 깔리는 카드의 썸네일
+    private static void PreloadFirstPageThumbs()
+    {
+        List<int> instanceIds = new List<int>(InventoryManager.Instance.Count);
+
+        CardSorter.AppendOwned(InventoryManager.Instance.GetFiltered(NoFilter),
+            CardSortOrder.CreateDefault(CardSortKeys.Owned[0]), instanceIds);
+
+        for (int i = 0; i < instanceIds.Count && i < FirstPageCount; i++)
+        {
+            CardInstance card = InventoryManager.Instance.GetCard(instanceIds[i]);
+
+            PlayerPhotoProvider.PreloadThumb(CardDataManager.Instance.GetCardMasterData(card.CardId).PhotoKey);
         }
     }
 

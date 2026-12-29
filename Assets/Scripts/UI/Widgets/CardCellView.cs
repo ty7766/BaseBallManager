@@ -164,13 +164,14 @@ public class CardCellView
     }
 
     /// <summary>
-    /// 카드 내용을 채운다
+    /// 카드 내용을 채운다. grayscale 이면 흑백으로 그린다 (도감의 얻지 못한 카드)
     /// </summary>
-    public void SetCard(in CardDisplayInfo info)
+    public void SetCard(in CardDisplayInfo info, bool grayscale = false)
     {
         InstanceId = info.InstanceId;
         _pressId = info.InstanceId == InventoryManager.InvalidInstanceId ? info.CardId : info.InstanceId;
 
+        _card.SetGrayscale(grayscale);
         _card.SetCard(info);
         _card.SetLongPressHandler(_onLongPress == null ? null : _longPressAction);
 

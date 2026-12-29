@@ -45,9 +45,9 @@ public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManage
     }
 
     /// <summary>
-    /// 제작으로 나올 수 있는 카드 중 필터를 통과한 카드 번호를 OVR 높은 순으로 cardIds 에 채운다
+    /// 제작으로 나올 수 있는 카드 중 필터를 통과한 카드 번호를 order 대로 cardIds 에 채운다
     /// </summary>
-    public void CollectCards(CardFilter filter, List<int> cardIds)
+    public void CollectCards(CardFilter filter, CardSortOrder order, List<int> cardIds)
     {
         _listBuffer.Clear();
         cardIds.Clear();
@@ -64,10 +64,7 @@ public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManage
                 _listBuffer.Add(pitcher);
         }
 
-        _listBuffer.Sort(CompareByOvr);
-
-        foreach (CardMasterData card in _listBuffer)
-            cardIds.Add(card.CardId);
+        CardSorter.AppendMaster(_listBuffer, order, cardIds);
     }
 
     /// <summary>
@@ -161,14 +158,6 @@ public class GoldenGloveCraftManager : SingletonBehaviour<GoldenGloveCraftManage
             if (IsCandidate(pitcher, teamName))
                 _candidateBuffer.Add(pitcher.CardId);
         }
-    }
-
-    //OVR 높은 순. 같으면 카드 번호 순이라 열 때마다 순서가 같다
-    private static int CompareByOvr(CardMasterData left, CardMasterData right)
-    {
-        int byOvr = right.OVR.CompareTo(left.OVR);
-
-        return byOvr != 0 ? byOvr : left.CardId.CompareTo(right.CardId);
     }
 
     //골든글러브 카드이면서 (팀 지정이 있으면) 그 팀 소속인지

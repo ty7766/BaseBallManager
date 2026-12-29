@@ -17,6 +17,8 @@ public static class UiBuilder
 
     //슬라이더 바탕 줄. 판 위에서 옅게 보인다
     private static readonly Color WhiteTrack = new Color(1f, 1f, 1f, 0.12f);
+    //스크롤바 손잡이를 위아래로 이만큼 늘린다. 목록이 아주 길어도(도감 2,000장) 손잡이가 점처럼 작아지지 않는다
+    private const float ScrollHandleOverhang = 20f;
 
     /// <summary>
     /// RectTransform만 가진 빈 노드
@@ -347,11 +349,11 @@ public static class UiBuilder
         track.color = UiPalette.WithAlpha(Color.white, 0.08f);
 
         RectTransform slidingArea = CreateRect(bar, "SlidingArea");
-        Stretch(slidingArea, 0f, 0f, 0f, 0f);
+        Stretch(slidingArea, 0f, ScrollHandleOverhang, 0f, ScrollHandleOverhang);
 
         Image handle = CreateImage(slidingArea, "Handle", UiPalette.WithAlpha(Color.white, 0.5f),
             UiSprites.ScrollHandle, Image.Type.Sliced);
-        Stretch(handle.rectTransform, 0f, 0f, 0f, 0f);
+        Stretch(handle.rectTransform, 0f, -ScrollHandleOverhang, 0f, -ScrollHandleOverhang);
 
         Scrollbar scrollbar = bar.gameObject.AddComponent<Scrollbar>();
 

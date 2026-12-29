@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// </summary>
 public class LobbyScreen : UiScreenBehaviour
 {
-    private const int MenuCount = 10;
+    private const int MenuCount = 11;
     private const int LineUpIndex = 1;
     private const int AchievementIndex = 9;
     //칸 배치: 좌우 여백 · 칸 사이 · 바닥 여백
@@ -45,7 +45,8 @@ public class LobbyScreen : UiScreenBehaviour
         new MenuSlot("카드 조합", "combine", 2, 0, 3),
         new MenuSlot("카드 분해", "dismantle", 2, 1, 3),
         new MenuSlot("골든글러브 제작", "goldenglove", 2, 2, 3),
-        new MenuSlot("업적", "achievement", 1, 0, 1)
+        new MenuSlot("업적", "achievement", 1, 1, 2),
+        new MenuSlot("도감", "collection", 1, 0, 2)
     };
 
     [SerializeField] private CurrencyBarView _currencyBar;

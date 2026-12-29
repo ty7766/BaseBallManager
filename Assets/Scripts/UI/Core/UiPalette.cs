@@ -210,6 +210,17 @@ public static class UiPalette
     }
 
     /// <summary>
+    /// 같은 밝기의 회색. 흑백 카드 셰이더와 같이 선형 공간의 밝기로 구한다
+    /// </summary>
+    public static Color ToGray(Color color)
+    {
+        Color linear = color.linear;
+        float gray = Mathf.LinearToGammaSpace(linear.r * 0.2126f + linear.g * 0.7152f + linear.b * 0.0722f);
+
+        return new Color(gray, gray, gray, color.a);
+    }
+
+    /// <summary>
     /// "#RRGGBB" 16진 토큰을 색으로. 명세 · 디자인 팔레트 값을 그대로 옮겨 적을 때 쓴다 (읽지 못하면 흰색)
     /// </summary>
     public static Color Hex(string html)

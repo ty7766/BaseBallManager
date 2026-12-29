@@ -21,6 +21,7 @@ Shader "BaseBallManager/UI/CardPhoto"
         _GlowColor ("Glow Color", Color) = (1,1,1,0.32)
         _GlowOffset ("Glow Offset (사진 uv)", Vector) = (0.0186, 0.0172, 0, 0)
         _GlowBlur ("Glow Blur (사진 폭 비율)", Float) = 0.0315
+        _Grayscale ("Grayscale (1 = 흑백)", Range(0, 1)) = 0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -73,6 +74,7 @@ Shader "BaseBallManager/UI/CardPhoto"
             fixed4 _GlowColor;
             float4 _GlowOffset;
             float _GlowBlur;
+            half _Grayscale;
 
             // 흐림 반경(사진 폭 비율)에 맞는 밉 단계에서 네 점을 찍어 평균. 사진 칸 밖은 비어 있다
             half BlurredAlpha(float2 uv, float blur)
@@ -121,7 +123,7 @@ Shader "BaseBallManager/UI/CardPhoto"
                 // 그림자 위에 사진을 얹은 것과 같다 (프리멀티플라이)
                 half alpha = photoAlpha + backAlpha * (1 - photoAlpha);
                 half3 rgb = photoRgb * photoAlpha + backRgb * backAlpha * (1 - photoAlpha);
-                return half4(rgb, alpha);
+                return half4(lerp(rgb, Luminance(rgb).xxx, _Grayscale), alpha);
             }
             ENDCG
         }

@@ -10,19 +10,20 @@ using UnityEngine.UI;
 /// </summary>
 public class CardPickerScreen : UiScreenBehaviour
 {
-    //제목 아래 오른쪽 필터 버튼 줄
-    private const float FilterRowTop = 104f;
+    //제목 아래 오른쪽 정렬 · 필터 버튼 줄
+    private const float ToolbarTop = 104f;
 
     [SerializeField] private TextMeshProUGUI _titleText;
     [SerializeField] private TextMeshProUGUI _selectionText;
-    [SerializeField] private CardFilterButtonView _filterButton;
+    [SerializeField] private CardListToolbarView _toolbar;
     [SerializeField] private CardGridView _grid;
     [SerializeField] private Button _confirmButton;
 
     private readonly List<int> _selectedIds = new List<int>(4);
     private readonly List<int> _candidateIds = new List<int>(64);
+    private readonly List<CardInstance> _candidates = new List<CardInstance>(64);
     //쪽지가 붙은 카드는 따로 모아 목록 뒤에 잇는다
-    private readonly List<int> _notedIds = new List<int>(32);
+    private readonly List<CardInstance> _notedCards = new List<CardInstance>(32);
 
     private Action _onCancel;
     private Func<CardDisplayInfo, bool> _canSelect;
@@ -56,16 +57,16 @@ public class CardPickerScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 필터 창이 열려 있으면 그것부터 닫는다
+    /// 정렬 목록이나 필터 창이 열려 있으면 그것부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
-        return _filterButton.ClosePanel();
+        return _toolbar.ClosePanel();
     }
 
     protected override void BindEvents()
     {
-        _filterButton.SetChangedHandler(Refresh);
+        _toolbar.SetChangedHandler(OnConditionChanged);
         _grid.SetClickHandler(OnCardClicked);
         Bind(_confirmButton, OnConfirmClicked);
         BindButton("CancelButton", OnCancelClicked);
@@ -83,13 +84,12 @@ public class CardPickerScreen : UiScreenBehaviour
         _selectionText = UiBuilder.CreateText(Root, "Selection", 32f, UiPalette.AccentGold, TextAlignmentOptions.Right);
         UiBuilder.PlaceRight(_selectionText.rectTransform, 32f, 40f, 320f, 44f);
 
-        _filterButton = CardFilterButtonView.Bake(Root);
-        UiBuilder.PlaceRight(_filterButton.Root, 32f, FilterRowTop, CardFilterButtonView.ButtonWidth,
-            CardFilterButtonView.ButtonHeight);
-        _filterButton.SetChangedHandler(Refresh);
+        _toolbar = CardListToolbarView.Bake(Root, CardFilterSections.Owned, CardSortKeys.LineUp);
+        UiBuilder.PlaceRight(_toolbar.Root, 32f, ToolbarTop, CardListToolbarView.Width, CardListToolbarView.Height);
+        _toolbar.SetChangedHandler(OnConditionChanged);
 
         _grid = CardGridView.Bake(Root);
-        UiBuilder.Stretch(_grid.Root, 32f, FilterRowTop + CardFilterButtonView.ButtonHeight + 36f, 32f, 200f);
+        UiBuilder.Stretch(_grid.Root, 32f, ToolbarTop + CardListToolbarView.Height + 36f, 32f, 200f);
         _grid.SetClickHandler(OnCardClicked);
         _grid.SetEmptyMessage("고를 수 있는 카드가 없습니다");
 
@@ -112,10 +112,17 @@ public class CardPickerScreen : UiScreenBehaviour
         cancelRect.offsetMax = new Vector2(-32f, 160f);
     }
 
-    //다음에 열 때는 필터 없이 맨 위부터
+    //다음에 열 때는 기본 정렬 · 필터 없이 맨 위부터
     protected override void OnHidden()
     {
-        _filterButton.ResetFilter();
+        _toolbar.ResetConditions();
+        _grid.ScrollToTop();
+    }
+
+    //정렬 · 필터를 바꾸면 새 목록의 맨 위부터 보인다
+    private void OnConditionChanged()
+    {
+        Refresh();
         _grid.ScrollToTop();
     }
 
@@ -125,10 +132,11 @@ public class CardPickerScreen : UiScreenBehaviour
         if (InventoryManager.Instance == null)
             return;
 
+        _candidates.Clear();
+        _notedCards.Clear();
         _candidateIds.Clear();
-        _notedIds.Clear();
 
-        List<CardInstance> filtered = InventoryManager.Instance.GetFiltered(_filterButton.CurrentFilter);
+        List<CardInstance> filtered = InventoryManager.Instance.GetFiltered(_toolbar.CurrentFilter);
 
         foreach (CardInstance card in filtered)
         {
@@ -139,12 +147,13 @@ public class CardPickerScreen : UiScreenBehaviour
                 continue;
 
             if (_getNote == null || string.IsNullOrEmpty(_getNote(info)))
-                _candidateIds.Add(card.InstanceId);
+                _candidates.Add(card);
             else
-                _notedIds.Add(card.InstanceId);
+                _notedCards.Add(card);
         }
 
-        _candidateIds.AddRange(_notedIds);
+        CardSorter.AppendOwned(_candidates, _toolbar.CurrentOrder, _candidateIds);
+        CardSorter.AppendOwned(_notedCards, _toolbar.CurrentOrder, _candidateIds);
         _grid.SetCards(_candidateIds);
         _grid.SetSelection(_selectedIds);
 

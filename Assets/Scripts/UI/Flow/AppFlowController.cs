@@ -55,6 +55,7 @@ public class AppFlowController : MonoBehaviour
     private DismantleScreen _dismantleScreen;
     private GoldenGloveCraftScreen _goldenGloveCraftScreen;
     private AchievementScreen _achievementScreen;
+    private CardCollectionScreen _cardCollectionScreen;
     private CardPickerScreen _cardPickerScreen;
     private CardDetailScreen _cardDetailScreen;
 
@@ -226,6 +227,7 @@ public class AppFlowController : MonoBehaviour
         _dismantleScreen = _router.Create<DismantleScreen>("DismantleScreen");
         _goldenGloveCraftScreen = _router.Create<GoldenGloveCraftScreen>("GoldenGloveCraftScreen");
         _achievementScreen = _router.Create<AchievementScreen>("AchievementScreen");
+        _cardCollectionScreen = _router.Create<CardCollectionScreen>("CardCollectionScreen");
         _pauseScreen = _router.Create<PauseSubstitutionScreen>("PauseSubstitutionScreen");
         _cardPickerScreen = _router.Create<CardPickerScreen>("CardPickerScreen");
         _cardDetailScreen = _router.Create<CardDetailScreen>("CardDetailScreen");
@@ -245,7 +247,8 @@ public class AppFlowController : MonoBehaviour
             () => ShowScreen(_combineScreen),
             () => ShowScreen(_dismantleScreen),
             () => ShowScreen(_goldenGloveCraftScreen),
-            () => ShowScreen(_achievementScreen)
+            () => ShowScreen(_achievementScreen),
+            () => ShowScreen(_cardCollectionScreen)
         });
 
         _leagueSelectScreen.Initialize(StartLeague, ShowLobby);
@@ -267,6 +270,7 @@ public class AppFlowController : MonoBehaviour
         _dismantleScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _goldenGloveCraftScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail, OpenMasterCardDetail);
         _achievementScreen.Initialize(ShowLobby);
+        _cardCollectionScreen.Initialize(ShowLobby, OpenCollectionCardDetail);
 
         _cardPickerScreen.Initialize(CloseCardPicker);
         _cardDetailScreen.Initialize(CloseCardDetail, ShowToast);
@@ -805,6 +809,13 @@ public class AppFlowController : MonoBehaviour
     private void OpenMasterCardDetail(int cardId)
     {
         _cardDetailScreen.OpenFromMaster(cardId);
+        _router.ShowOverlay(_cardDetailScreen);
+    }
+
+    //도감에서 누른 카드의 상세. 얻지 못한 카드는 흑백으로 띄운다
+    private void OpenCollectionCardDetail(int cardId, bool collected)
+    {
+        _cardDetailScreen.OpenFromMaster(cardId, !collected);
         _router.ShowOverlay(_cardDetailScreen);
     }
 

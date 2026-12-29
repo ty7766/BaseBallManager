@@ -45,6 +45,7 @@ public class PlayerSaveService
 
             NextInstanceId = InventoryManager.Instance.NextInstanceId,
             MaxCapacity = InventoryManager.Instance.MaxCapacity,
+            CollectedCardIds = CardCollectionManager.Instance.GetCollectedCardIds(),
             ClubExp = ClubLevelManager.Instance.TotalExp,
             HitterBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Hitter),
             PitcherBonusYear = YearBonusManager.Instance.GetYear(LineUpRole.Pitcher),
@@ -105,6 +106,7 @@ public class PlayerSaveService
             return false;
         }
 
+        CardCollectionManager.Instance.Restore(saveData.CollectedCardIds, cards);
         GachaManager.Instance.RestorePityCounts(saveData.NormalPityCount, saveData.SignaturePityCount);
         GachaManager.Instance.RestoreHistory(ToHistoryEntries(saveData.GachaHistory));
 
@@ -258,9 +260,9 @@ public class PlayerSaveService
             || CurrencyManager.Instance == null || GachaManager.Instance == null
             || LineUpManager.Instance == null || PlayRecordManager.Instance == null
             || AchievementManager.Instance == null || ClubLevelManager.Instance == null
-            || YearBonusManager.Instance == null)
+            || YearBonusManager.Instance == null || CardCollectionManager.Instance == null)
         {
-            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp / PlayRecord / Achievement / ClubLevel / YearBonus)");
+            Debug.LogError("[PlayerSaveService]: 필요한 매니저가 씬에 없습니다 (Player / Inventory / Currency / Gacha / LineUp / PlayRecord / Achievement / ClubLevel / YearBonus / CardCollection)");
             return false;
         }
 

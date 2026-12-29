@@ -56,6 +56,11 @@ public sealed class CardStyle
     public bool IsLightBase { get; }
 
     /// <summary>
+    /// 흑백으로 바꿔도 배경이 밝은지. 골글은 색을 빼면 어두워져 글자를 흰색으로 새긴다
+    /// </summary>
+    public bool IsLightGrayBase { get; }
+
+    /// <summary>
     /// 배경 홀로 반사 세기 (0이면 끔) · 광택 띠 세기. 광택은 리니어 색공간에서 더해져 시안 값의 0.4배로 둔다
     /// </summary>
     public float HoloAmount { get; }
@@ -71,7 +76,8 @@ public sealed class CardStyle
         UiPalette.Hex("#38E8E0"), UiPalette.Hex("#0A0322"), UiPalette.Hex("#6A3CE6"), Color.white, false, 0.38f, 0.17f);
 
     private static readonly CardStyle Signature = new CardStyle(3, "Card/card_base_signature", "Card/card_fg_signature", null,
-        UiPalette.Hex("#FF2E8A"), UiPalette.Hex("#2E0418"), UiPalette.Hex("#E05A8C"), UiPalette.Hex("#4A0826"), true, 0.2f, 0.16f, 1.1f, 0.75f);
+        UiPalette.Hex("#FF2E8A"), UiPalette.Hex("#2E0418"), UiPalette.Hex("#E05A8C"), UiPalette.Hex("#4A0826"), true, 0.2f, 0.16f, 1.1f, 0.75f,
+        isLightGrayBase: true);
 
     private static readonly CardStyle GoldenGlove = new CardStyle(4, "Card/card_base_goldenglove", "Card/card_fg_goldenglove",
         "Card/card_ov_goldenglove", UiPalette.Hex("#FFE9A8"), UiPalette.Hex("#221503"), UiPalette.Hex("#C8962E"), UiPalette.Hex("#3A2606"), true, 0.2f, 0.2f,
@@ -79,7 +85,8 @@ public sealed class CardStyle
 
     private CardStyle(int index, string baseSprite, string foregroundSprite, string overlaySprite,
         Color accentColor, Color shadowColor, Color gradeColor, Color ovrColor, bool isLightBase,
-        float holoAmount, float shineStrength, float rimStrength = 0.7f, float glowStrength = 0.32f, float baseBrightness = 1f)
+        float holoAmount, float shineStrength, float rimStrength = 0.7f, float glowStrength = 0.32f, float baseBrightness = 1f,
+        bool isLightGrayBase = false)
     {
         Index = index;
         BaseSprite = baseSprite;
@@ -91,6 +98,7 @@ public sealed class CardStyle
         GradeColor = gradeColor;
         OvrColor = ovrColor;
         IsLightBase = isLightBase;
+        IsLightGrayBase = isLightGrayBase;
         HoloAmount = holoAmount;
         ShineStrength = shineStrength;
         RimStrength = rimStrength;

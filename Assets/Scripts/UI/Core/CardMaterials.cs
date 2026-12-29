@@ -19,6 +19,7 @@ public static class CardMaterials
     private static readonly int HoloScaleId = Shader.PropertyToID("_HoloScale");
     private static readonly int SweepId = Shader.PropertyToID("_Sweep");
     private static readonly int PhotoRectId = Shader.PropertyToID("_PhotoRect");
+    private static readonly int GrayscaleId = Shader.PropertyToID("_Grayscale");
 
     //카드 전체 칸 안에서 사진 칸이 차지하는 uv (아래에서부터). 사진이 카드보다 커서 0 ~ 1 을 넘는다
     private static readonly Vector4 PhotoRectUv = new Vector4(CardView.PhotoLeft / CardView.BaseWidth,
@@ -26,9 +27,11 @@ public static class CardMaterials
         CardView.PhotoWidth / CardView.BaseWidth, CardView.PhotoHeight / CardView.BaseHeight);
 
     private static readonly Material[] Photos = new Material[CardStyle.Count];
+    private static readonly Material[] GrayPhotos = new Material[CardStyle.Count];
     private static readonly Material[] Holos = new Material[CardStyle.Count];
     private static Material _shine;
     private static Material _gloss;
+    private static Material _gray;
 
     /// <summary>
     /// 광택 띠. 화면 좌표로 계산하므로 모든 카드가 하나를 쓴다
@@ -59,6 +62,20 @@ public static class CardMaterials
     }
 
     /// <summary>
+    /// 얻지 못한 카드의 흑백 그림 (배경 · 장식 · 전경 · 로고 · 별). 색이 없어 모든 카드가 하나를 쓴다
+    /// </summary>
+    public static Material Gray
+    {
+        get
+        {
+            if (_gray == null)
+                _gray = Clone("CardGray");
+
+            return _gray;
+        }
+    }
+
+    /// <summary>
     /// 굵은 광택의 띠 자리 (0 = 카드 왼쪽 밖, 1 = 오른쪽 밖)
     /// </summary>
     public static void SetGlossSweep(float sweep)
@@ -68,11 +85,12 @@ public static class CardMaterials
     }
 
     /// <summary>
-    /// 선수 사진 + 사진 뒤 그림자 · 빛 번짐 (가장자리 빛 · 색 물들임). 카드 전체 칸 한 장에 함께 그린다
+    /// 선수 사진 + 사진 뒤 그림자 · 빛 번짐 (가장자리 빛 · 색 물들임). 카드 전체 칸 한 장에 함께 그린다. grayscale 이면 흑백
     /// </summary>
-    public static Material GetPhoto(CardStyle style)
+    public static Material GetPhoto(CardStyle style, bool grayscale = false)
     {
-        Material material = Photos[style.Index];
+        Material[] cache = grayscale ? GrayPhotos : Photos;
+        Material material = cache[style.Index];
 
         if (material != null)
             return material;
@@ -87,9 +105,10 @@ public static class CardMaterials
             material.SetColor(GradeColorId, style.GradeColor);
             material.SetColor(ShadowColorId, UiPalette.WithAlpha(style.ShadowColor, ShadowAlpha));
             material.SetColor(GlowColorId, UiPalette.WithAlpha(style.AccentColor, style.GlowStrength));
+            material.SetFloat(GrayscaleId, grayscale ? 1f : 0f);
         }
 
-        Photos[style.Index] = material;
+        cache[style.Index] = material;
 
         return material;
     }
