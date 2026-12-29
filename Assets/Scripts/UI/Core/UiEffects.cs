@@ -129,9 +129,9 @@ public static class UiEffects
     }
 
     /// <summary>
-    /// 숫자가 올라가며 바뀐다 (훈련 스탯 · 획득 재화). 숫자가 바뀐 프레임에만 글자를 새로 만든다
+    /// 숫자가 올라가며 바뀐다 (연속 경기 결과). 숫자가 바뀐 프레임에만 toText 로 글자를 새로 만든다
     /// </summary>
-    public static UiTween CountUp(TMP_Text text, int from, int to, string format = "{0}",
+    public static UiTween CountUp(TMP_Text text, int from, int to, Func<int, string> toText,
         float duration = 0.5f, float delay = 0f)
     {
         if (text == null)
@@ -147,8 +147,8 @@ public static class UiEffects
                 return;
 
             shown = value;
-            text.text = string.Format(format, value);
-        }, () => text.text = string.Format(format, to), UiEase.OutCubic, delay);
+            text.text = toText(value);
+        }, () => text.text = toText(to), UiEase.OutCubic, delay);
     }
 
     /// <summary>

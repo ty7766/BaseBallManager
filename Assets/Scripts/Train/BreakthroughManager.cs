@@ -6,34 +6,29 @@
 public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
 {
     /// <summary>
-    /// 비용을 구하지 못했을 때 돌려주는 값
-    /// </summary>
-    public const int InvalidCost = -1;
-
-    [Header("게임 설정 연결")]
-    [SerializeField, Tooltip("게임 설정 > 훈련 · 돌파")]
-    private TrainSettings _settings;
-
-    protected override void OnSingletonAwake()
-    {
-        if (_settings == null)
-            Debug.LogError("[BreakthroughManager] : 게임 설정 > 훈련 · 돌파이(가) 연결되어 있지 않습니다");
-    }
-
-    /// <summary>
     /// 해당 카드를 돌파할 수 있는지 검사한다 (미돌파 + 훈련 만렙)
     /// </summary>
     public bool CanBreakthrough(int instanceId)
     {
-        return CanBreakthrough(InventoryManager.Instance.GetCard(instanceId));
+        CardInstance card = InventoryManager.Instance.GetCard(instanceId);
+
+        return TryGetRule(card, out TrainRule rule) && CanBreakthrough(card, rule);
     }
 
     /// <summary>
-    /// 돌파에 필요한 훈련돌파 카드 수. 조회 실패 시 -1
+    /// 돌파에 필요한 돌파 카드 수. 조회 실패 시 0
     /// </summary>
     public int GetBreakthroughCost(int instanceId)
     {
-        return GetBreakthroughCost(InventoryManager.Instance.GetCard(instanceId));
+        return TryGetRule(InventoryManager.Instance.GetCard(instanceId), out TrainRule rule) ? rule.BreakthroughCost : 0;
+    }
+
+    /// <summary>
+    /// 돌파하면 열리는 훈련 상한. 조회 실패 시 0
+    /// </summary>
+    public int GetOpenedLevel(int instanceId)
+    {
+        return TryGetRule(InventoryManager.Instance.GetCard(instanceId), out TrainRule rule) ? rule.MaxLevelAfterBreakthrough : 0;
     }
 
     /// <summary>
@@ -41,12 +36,12 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
     /// </summary>
     public bool Breakthrough(int instanceId)
     {
-        CardInstance cardInstance = InventoryManager.Instance.GetCard(instanceId);
+        CardInstance card = InventoryManager.Instance.GetCard(instanceId);
 
-        if (cardInstance == null)
+        if (!TryGetRule(card, out TrainRule rule))
             return false;
 
-        if (!CanBreakthrough(cardInstance))
+        if (!CanBreakthrough(card, rule))
         {
             Debug.LogWarning($"[BreakthroughManager] : 돌파할 수 없는 카드입니다 (instanceId {instanceId})");
             return false;
@@ -58,73 +53,29 @@ public class BreakthroughManager : SingletonBehaviour<BreakthroughManager>
             return false;
         }
 
-        int cost = GetBreakthroughCost(cardInstance);
-
-        if (cost <= 0)
-        {
-            Debug.LogError($"[BreakthroughManager] : 돌파 비용을 구하지 못했습니다 (instanceId {instanceId})");
-            return false;
-        }
-
-        if (!CurrencyManager.Instance.Spend(CurrencyType.BreakthroughCard, cost))
+        if (!CurrencyManager.Instance.Spend(CurrencyType.BreakthroughCard, rule.BreakthroughCost))
             return false;
 
-        cardInstance.ApplyBreakthrough();
+        card.ApplyBreakthrough();
         PlayRecordManager.Add(PlayRecordType.CardBrokenThrough);
 
         return true;
     }
 
-    //조회를 이미 끝낸 호출부용
-    private bool CanBreakthrough(CardInstance cardInstance)
+    //아직 돌파하지 않았고 돌파 전 상한에 닿은 카드
+    private static bool CanBreakthrough(CardInstance card, TrainRule rule)
     {
-        if (cardInstance == null)
-            return false;
-
-        if (cardInstance.BreakthroughUsed)
-            return false;
-
-        if (TrainManager.Instance == null)
-        {
-            Debug.LogError("[BreakthroughManager] : TrainManager가 씬에 없습니다");
-            return false;
-        }
-
-        return cardInstance.TrainLevel >= TrainManager.Instance.MaxTrainLevel;
+        return !card.BreakthroughUsed && card.TrainLevel >= rule.MaxLevel;
     }
 
-    //카드 종류별 돌파 비용. 조회 실패 시 -1
-    private int GetBreakthroughCost(CardInstance cardInstance)
+    //카드에 맞는 훈련 규칙. 카드나 규칙이 없으면 false
+    private static bool TryGetRule(CardInstance card, out TrainRule rule)
     {
-        if (cardInstance == null)
-            return InvalidCost;
+        if (TrainManager.Instance != null)
+            return TrainManager.Instance.TryGetRule(card, out rule);
 
-        CardMasterData masterData = CardDataManager.Instance.GetCardMasterData(cardInstance.CardId);
-
-        if (masterData == null)
-        {
-            Debug.LogError($"[BreakthroughManager] : 마스터 데이터를 찾지 못했습니다 (cardId {cardInstance.CardId})");
-            return InvalidCost;
-        }
-
-        return masterData.CardType switch
-        {
-            CardType.GoldenGlove => _settings.GoldenGloveBreakthroughCost,
-            CardType.Signature => _settings.SignatureBreakthroughCost,
-            CardType.Normal => GetNormalBreakthroughCost(masterData.CardGrade),
-            _ => InvalidCost
-        };
-    }
-
-    //노말 카드 등급별 돌파 비용. 조회 실패 시 -1
-    private int GetNormalBreakthroughCost(CardGrade cardGrade)
-    {
-        return cardGrade switch
-        {
-            CardGrade.Star5 => _settings.NormalStar5BreakthroughCost,
-            CardGrade.Star4 => _settings.NormalStar4BreakthroughCost,
-            CardGrade.Star3 => _settings.NormalStar3BreakthroughCost,
-            _ => InvalidCost
-        };
+        Debug.LogError("[BreakthroughManager] : TrainManager가 씬에 없습니다");
+        rule = default;
+        return false;
     }
 }

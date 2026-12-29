@@ -56,6 +56,7 @@ public class TeamEmblemView : UiWidgetBehaviour
             _plate.sprite = null;
             _plate.color = UiPalette.WithAlpha(UiPalette.BgApp, 0f);
             _logo.sprite = logo;
+            TeamLogoSizing.Apply(_logo, teamName);
             _logo.gameObject.SetActive(true);
             _initialText.gameObject.SetActive(false);
             return;

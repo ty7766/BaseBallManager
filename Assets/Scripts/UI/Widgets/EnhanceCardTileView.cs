@@ -4,20 +4,24 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 강화 재료 목록 맨 앞의 강화 전용 카드 칸. 누를 때마다 1묶음(+1)씩 넣고, 왼쪽 위 − 로 하나씩 뺀다. 길게 누르면 설명 창이 뜬다.
+/// 강화 재료 목록 맨 앞의 강화 전용 카드 칸. 왼쪽 위에 보유 장수, 아래에 1장이 채우는 포인트. 누를 때마다 1장씩 넣고, 왼쪽 위 − 로 하나씩 뺀다. 길게 누르면 설명 창이 뜬다.
 /// 카드 타일(CardCellView)과 같은 규격으로 조립해 카드 목록 칸에 그대로 끼운다
 /// </summary>
 public class EnhanceCardTileView
 {
     private const float IconSize = 250f;
     private const float IconTop = 30f;
-    //넣은 묶음 수 글자는 가운데 체크 아래
+    //넣은 장수 글자는 가운데 체크 아래
     private const float SelectedTextTop = 330f;
     private const float MinusSize = 92f;
     private const float MinusMargin = 14f;
     private const float MinusIconSize = 52f;
     private const string MinusSprite = "Common/icon_minus";
     private const string DiscSprite = "Common/press_disc";
+    //보유 장수는 옆 카드의 OVR 과 같은 자리 · 같은 크기
+    private const float OwnedFontSize = 51f;
+    private const float OwnedWidth = 92f;
+    private const float PointFontSize = 50f;
     private static readonly Color PlateColor = UiPalette.BgPanel;
 
     /// <summary>
@@ -30,7 +34,7 @@ public class EnhanceCardTileView
     private readonly Image _icon;
     private readonly TextMeshProUGUI _nameText;
     private readonly TextMeshProUGUI _ownedText;
-    private readonly TextMeshProUGUI _ruleText;
+    private readonly TextMeshProUGUI _pointText;
     private readonly GameObject _selectedLayer;
     private readonly Image _checkMark;
     private readonly TextMeshProUGUI _selectedText;
@@ -39,7 +43,7 @@ public class EnhanceCardTileView
 
     private Action _onAdd;
     private Action _onRemove;
-    private int _sets;
+    private int _count;
 
     public EnhanceCardTileView(Transform parent)
     {
@@ -65,13 +69,21 @@ public class EnhanceCardTileView
         _icon.preserveAspect = true;
         _icon.raycastTarget = false;
 
-        _nameText = CreateCenteredText(plate.transform, "Name", 32f, UiPalette.Text1, 284f, 48f);
+        _nameText = CreateCenteredText(plate.transform, "Name", 32f, UiPalette.Text1, 290f, 48f);
         _nameText.enableAutoSizing = true;
         _nameText.fontSizeMin = 22f;
         _nameText.fontSizeMax = 32f;
 
-        _ownedText = CreateCenteredText(plate.transform, "Owned", 28f, UiPalette.Text2, 336f, 40f);
-        _ruleText = CreateCenteredText(plate.transform, "Rule", 24f, UiPalette.Text3, 384f, 36f);
+        _pointText = CreateCenteredText(plate.transform, "Point", PointFontSize, UiPalette.AccentGold, 344f, 64f);
+        _pointText.font = UiFontProvider.Card;
+
+        _ownedText = BroadcastPanel.CreateNumber(plate.transform, "Owned", OwnedFontSize, UiPalette.Text1,
+            TextAlignmentOptions.MidlineLeft);
+        UiBuilder.Place(_ownedText.rectTransform, 18f, 12f, OwnedWidth, 60f);
+        _ownedText.raycastTarget = false;
+        _ownedText.enableAutoSizing = true;
+        _ownedText.fontSizeMin = 20f;
+        _ownedText.fontSizeMax = OwnedFontSize;
 
         Image dim = CardCellView.CreateCheckOverlay(_root, out _checkMark);
         _selectedLayer = dim.gameObject;
@@ -93,9 +105,9 @@ public class EnhanceCardTileView
     }
 
     /// <summary>
-    /// 대상 카드에 맞는 전용 카드 종류와 보유 장수
+    /// 대상 카드에 맞는 전용 카드 종류 · 보유 장수 · 1장이 채우는 포인트
     /// </summary>
-    public void SetCard(CurrencyType enhanceCardType, int owned, int cardsPerLevel)
+    public void SetCard(CurrencyType enhanceCardType, int owned, int pointPerCard)
     {
         bool known = TryGetCardKind(enhanceCardType, out CardType cardType, out CardGrade cardGrade);
         Color rarityColor = known ? CardStyle.GetRarityColor(cardType, cardGrade) : UiPalette.LineBorder;
@@ -105,28 +117,28 @@ public class EnhanceCardTileView
         _info.SetType(enhanceCardType);
         _frame.color = UiPalette.WithAlpha(rarityColor, 0.9f);
         _nameText.text = $"{rarityLabel} 강화 카드";
-        _ownedText.text = $"보유 {owned}장";
-        _ruleText.text = $"{cardsPerLevel}장 = +1";
+        _ownedText.text = CardNumberTexts.Get(owned);
+        _pointText.text = $"+{pointPerCard:N0}";
     }
 
     /// <summary>
-    /// 넣은 묶음 수. 0 이면 선택 표시를 걷는다
+    /// 넣은 장수. 0 이면 선택 표시를 걷는다
     /// </summary>
-    public void SetSelectedSets(int sets, int cardsPerLevel)
+    public void SetSelectedCount(int count)
     {
-        bool selected = sets > 0;
+        bool selected = count > 0;
 
         _selectedLayer.SetActive(selected);
         _minusButton.SetActive(selected);
         _nameText.gameObject.SetActive(!selected);
         _ownedText.gameObject.SetActive(!selected);
-        _ruleText.gameObject.SetActive(!selected);
-        _selectedText.text = $"+{sets}  ·  {sets * cardsPerLevel}장";
+        _pointText.gameObject.SetActive(!selected);
+        _selectedText.text = $"{count}장";
 
-        if (sets > _sets)
+        if (count > _count)
             UiEffects.Pop(_checkMark.transform, 0.5f, 0.22f);
 
-        _sets = sets;
+        _count = count;
     }
 
     //타일 폭 가운데 정렬 글자 한 줄. 누름은 타일이 받는다
@@ -161,7 +173,7 @@ public class EnhanceCardTileView
         return disc.gameObject;
     }
 
-    //타일을 누르면 한 묶음 더
+    //타일을 누르면 한 장 더
     private void OnAddClicked()
     {
         _onAdd?.Invoke();

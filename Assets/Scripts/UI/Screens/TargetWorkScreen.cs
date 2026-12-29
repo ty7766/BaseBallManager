@@ -17,7 +17,6 @@ public abstract class TargetWorkScreen : CardWorkScreen
     protected const float TargetHeight = WorkHeight;
     protected const float PreviewLeft = SideMargin + TargetWidth + 32f;
     protected const float PreviewWidth = 1080f - SideMargin - PreviewLeft;
-    protected const float PreviewTop = TargetTop + 30f;
 
     private const float EmptyPlusSize = 84f;
     private const string EmptyPlusSprite = "Common/icon_plus";
@@ -52,6 +51,11 @@ public abstract class TargetWorkScreen : CardWorkScreen
     protected CardView TargetCard => _targetCard;
     protected Image CardFlash => _cardFlash;
 
+    /// <summary>
+    /// 대상 카드를 둘러싼 강화 · 훈련 연출. 카드를 처음 고를 때 만든다
+    /// </summary>
+    protected CardUpgradeFxView UpgradeFx => _upgradeFx;
+
     protected override bool HasWork => HasTarget;
     protected override string ListLabel => ShowsMaterials() ? MaterialListLabel : base.ListLabel;
     protected override bool ShowsFilter => !ShowsMaterials();
@@ -67,6 +71,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
 
     private readonly List<int> _targetSelection = new List<int>(1);
     private int _targetInstanceId = InventoryManager.InvalidInstanceId;
+    private CardUpgradeFxView _upgradeFx;
 
     //빈 자리 + 안내, 그 위에 대상이 있을 때 보이는 작업 내용(대상 카드 · 번쩍임 · 화면별 내용)
     protected sealed override void BuildWork()
@@ -124,6 +129,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
     protected sealed override void ClearWork()
     {
         _targetInstanceId = InventoryManager.InvalidInstanceId;
+        StopUpgradeFx();
         OnTargetChanged();
     }
 
@@ -156,7 +162,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
     }
 
     /// <summary>
-    /// 오른쪽 작업 내용(WorkPanel 안, PreviewLeft · PreviewTop 기준)을 조립한다. 베이크 시점에 한 번
+    /// 오른쪽 작업 내용(WorkPanel 안, PreviewLeft · TargetTop 기준)을 조립한다. 베이크 시점에 한 번
     /// </summary>
     protected abstract void BuildTargetWork();
 
@@ -245,6 +251,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
         bool wasEmpty = !HasTarget;
 
         _targetInstanceId = instanceId;
+        PrepareUpgradeFx();
         OnTargetChanged();
         Refresh();
 
@@ -255,6 +262,22 @@ public abstract class TargetWorkScreen : CardWorkScreen
             UiEffects.FadeIn(_workGroup, 0.2f);
 
         UiEffects.Pop(_targetCard.Root, 0.86f, 0.28f);
+    }
+
+    //연출 층은 처음 고를 때 만들고, 카드를 바꾸면 앞 카드의 연출을 끊는다
+    private void PrepareUpgradeFx()
+    {
+        if (_upgradeFx == null)
+            _upgradeFx = CardUpgradeFxView.Create(_workPanel, _targetCard.Root);
+
+        StopUpgradeFx();
+    }
+
+    //돌던 연출을 끊는다
+    private void StopUpgradeFx()
+    {
+        if (_upgradeFx != null)
+            _upgradeFx.Stop();
     }
 
     //대상 카드 길게 누르기

@@ -28,6 +28,7 @@ public readonly struct CardDisplayInfo
     public bool IsHitter { get; }
 
     public int EnhanceLevel { get; }
+    public int EnhancePoint { get; }
     public int TrainLevel { get; }
     public bool BreakthroughUsed { get; }
     public bool IsLocked { get; }
@@ -67,6 +68,7 @@ public readonly struct CardDisplayInfo
         IsHitter = isHitter;
 
         EnhanceLevel = card.EnhanceLevel;
+        EnhancePoint = card.EnhancePoint;
         TrainLevel = card.TrainLevel;
         BreakthroughUsed = card.BreakthroughUsed;
         IsLocked = card.IsLocked;
@@ -171,16 +173,13 @@ public readonly struct CardDisplayInfo
     }
 
     /// <summary>
-    /// 훈련 상한 (돌파 여부에 따라 다르다). TrainManager가 없으면 0
+    /// 훈련 상한 (종류 · 등급 · 돌파 여부에 따라 다르다). TrainManager가 없으면 0
     /// </summary>
     public int GetMaxTrainLevel()
     {
-        if (TrainManager.Instance == null)
-            return 0;
-
-        return BreakthroughUsed
-            ? TrainManager.Instance.MaxTrainLevelAfterBreakthrough
-            : TrainManager.Instance.MaxTrainLevel;
+        return TrainManager.Instance == null
+            ? 0
+            : TrainManager.Instance.GetMaxTrainLevel(CardType, CardGrade, BreakthroughUsed);
     }
 
     //카드 번호의 마스터 + 카드 상태로 표시 정보를 만든다

@@ -9,6 +9,7 @@ public class CardInstanceSaveData
     public int InstanceId;
     public int CardId;
     public int EnhanceLevel;
+    public int EnhancePoint;             //다음 강화 레벨까지 모은 포인트
     public int TrainLevel;
     public bool BreakthroughUsed;
 

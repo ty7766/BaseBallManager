@@ -163,16 +163,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3aab093f39358034196bb75099adfbaf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrainSettings
-  _maxTrainLevel: 30
-  _maxTrainLevelAfterBreakthrough: 50
-  _pointCostPerLevel: 1000
-  _trainCardCostPerLevel: 2
   _statPointPerTrain: 2
-  _goldenGloveBreakthroughCost: 100
-  _signatureBreakthroughCost: 50
-  _normalStar5BreakthroughCost: 30
-  _normalStar4BreakthroughCost: 10
-  _normalStar3BreakthroughCost: 5
+  _star3:
+    _maxLevel: 20
+    _maxLevelAfterBreakthrough: 30
+    _breakthroughCost: 5
+    _pointPerLevel: 500
+    _trainCardPerLevel: 1
+  _star4:
+    _maxLevel: 30
+    _maxLevelAfterBreakthrough: 40
+    _breakthroughCost: 10
+    _pointPerLevel: 750
+    _trainCardPerLevel: 2
+  _star5:
+    _maxLevel: 50
+    _maxLevelAfterBreakthrough: 60
+    _breakthroughCost: 30
+    _pointPerLevel: 1000
+    _trainCardPerLevel: 2
+  _signature:
+    _maxLevel: 50
+    _maxLevelAfterBreakthrough: 80
+    _breakthroughCost: 50
+    _pointPerLevel: 1500
+    _trainCardPerLevel: 3
+  _goldenGlove:
+    _maxLevel: 50
+    _maxLevelAfterBreakthrough: 100
+    _breakthroughCost: 100
+    _pointPerLevel: 2000
+    _trainCardPerLevel: 4
 --- !u!1 &127446451
 GameObject:
   m_ObjectHideFlags: 0
@@ -2053,7 +2074,31 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnhanceSettings
   _maxEnhanceLevel: 10
-  _materialCountPerLevel: 5
+  _star3:
+    _levelPoint: 1000
+    _finalLevelPoint: 2000
+    _cardPoint: 1000
+    _enhanceCardPoint: 1000
+  _star4:
+    _levelPoint: 1500
+    _finalLevelPoint: 3000
+    _cardPoint: 1500
+    _enhanceCardPoint: 1500
+  _star5:
+    _levelPoint: 2000
+    _finalLevelPoint: 4000
+    _cardPoint: 2000
+    _enhanceCardPoint: 2000
+  _signature:
+    _levelPoint: 3000
+    _finalLevelPoint: 6000
+    _cardPoint: 3000
+    _enhanceCardPoint: 3000
+  _goldenGlove:
+    _levelPoint: 4000
+    _finalLevelPoint: 8000
+    _cardPoint: 4000
+    _enhanceCardPoint: 4000
 --- !u!1 &899563594
 GameObject:
   m_ObjectHideFlags: 0
@@ -3071,7 +3116,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b32dedca8b0e414da548eebf019ac01, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakthroughManager
-  _settings: {fileID: 106843855}
 --- !u!1 &1300100800
 GameObject:
   m_ObjectHideFlags: 0

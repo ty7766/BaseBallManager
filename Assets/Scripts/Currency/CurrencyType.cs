@@ -13,7 +13,7 @@ public enum CurrencyType
     SignatureTicket,         //시그니쳐 뽑기권
 
     TrainCard,               //훈련 카드 - 훈련 · 제작 재료. 분해 시 확률적 획득
-    BreakthroughCard,        //훈련돌파 카드 - 훈련 30 -> 50 해금
+    BreakthroughCard,        //훈련돌파 카드 - 훈련 상한 해금
 
     EnhanceCardStar3,        //강화 전용 카드 (3성 노말)
     EnhanceCardStar4,        //강화 전용 카드 (4성 노말)
