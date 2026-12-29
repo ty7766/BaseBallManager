@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from render_combine_fx import blur, ease_out, grid, poly, shard_points, wedge
+from fx_shapes import blur, ease_out, grid, poly, shard_points, wedge
 
 PROJECT = Path(__file__).resolve().parents[2]
 GACHA = PROJECT / "Assets" / "Resources" / "UI" / "Gacha"

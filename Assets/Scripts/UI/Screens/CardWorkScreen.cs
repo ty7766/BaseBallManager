@@ -97,6 +97,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     private Action<string, bool> _onNotify;
     private Action<int> _onShowCardDetail;
     private Coroutine _playRoutine;
+    private ConfirmPopupView _confirmPopup;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -123,12 +124,18 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 필터 창 → 고른 것 순으로 한 단계씩 물러난다. 연출 중에는 막는다
+    /// 확인 창 → 필터 창 → 고른 것 순으로 한 단계씩 물러난다. 연출 중에는 막는다
     /// </summary>
     public override bool HandleBack()
     {
         if (IsPlaying)
             return true;
+
+        if (_confirmPopup != null && _confirmPopup.IsOpen)
+        {
+            _confirmPopup.Close();
+            return true;
+        }
 
         if (_filterButton.ClosePanel())
             return true;
@@ -206,6 +213,10 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     {
         _playRoutine = null;
         _inputBlocker.gameObject.SetActive(false);
+
+        if (_confirmPopup != null)
+            _confirmPopup.CloseImmediately();
+
         ClearWork();
         _filterButton.ResetFilter();
         _grid.ScrollToTop();
@@ -363,6 +374,32 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     }
 
     /// <summary>
+    /// 실행 전에 한 번 더 묻는 창. 뒤로가기는 이 창부터 닫고, 화면을 떠나면 같이 닫힌다
+    /// </summary>
+    protected void AskConfirm(string title, string message, string note, Action onConfirm)
+    {
+        if (_confirmPopup == null)
+            _confirmPopup = ConfirmPopupView.Create(Root);
+
+        _confirmPopup.Show(title, message, note, onConfirm);
+    }
+
+    /// <summary>
+    /// 강화 · 훈련한 카드가 재료에 섞여 있으면 한 번 더 묻고, 없으면 바로 실행한다 (강화 · 조합)
+    /// </summary>
+    protected void ConfirmGrownMaterials(IReadOnlyCollection<int> materialIds, Action onConfirm)
+    {
+        if (!TryDescribeGrownCards(materialIds, out string growth, out string cards))
+        {
+            onConfirm();
+            return;
+        }
+
+        AskConfirm($"{growth}된 카드가 포함되어 있습니다", $"{cards}\n재료로 쓰시겠습니까?",
+            "재료로 쓴 카드는 사라지고 되돌릴 수 없습니다", onConfirm);
+    }
+
+    /// <summary>
     /// 카드 상세를 덮어 띄운다 (길게 누르기)
     /// </summary>
     protected void ShowCardDetail(int instanceId)
@@ -405,6 +442,40 @@ public abstract class CardWorkScreen : UiScreenBehaviour
             return LockedReason;
 
         return LineUpManager.Instance != null && LineUpManager.Instance.IsCardAssigned(info.InstanceId) ? LineUpReason : null;
+    }
+
+    //카드 중 강화 · 훈련한 것이 있는지. growth 는 "강화 · 훈련", cards 는 첫 카드와 나머지 장수
+    private static bool TryDescribeGrownCards(IReadOnlyCollection<int> instanceIds, out string growth, out string cards)
+    {
+        int count = 0;
+        bool enhanced = false;
+        bool trained = false;
+
+        cards = null;
+
+        foreach (int instanceId in instanceIds)
+        {
+            if (!CardDisplayInfo.TryCreate(instanceId, out CardDisplayInfo info))
+                continue;
+
+            bool cardEnhanced = info.EnhanceLevel > 0 || info.EnhancePoint > 0;
+            bool cardTrained = info.TrainLevel > 1 || info.BreakthroughUsed;
+
+            if (!cardEnhanced && !cardTrained)
+                continue;
+
+            cards ??= $"{PlayerLabelFormat.NameWithYear(info.Name, info.Year)}  +{info.EnhanceLevel} · 훈련 Lv.{info.TrainLevel}";
+            enhanced |= cardEnhanced;
+            trained |= cardTrained;
+            count++;
+        }
+
+        if (count > 1)
+            cards += $" 외 {count - 1}장";
+
+        growth = enhanced && trained ? "강화 · 훈련" : enhanced ? "강화" : "훈련";
+
+        return count > 0;
     }
 
     //연출이 끝날 때까지 입력 막이를 켜 둔다

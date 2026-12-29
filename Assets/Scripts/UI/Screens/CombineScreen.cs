@@ -6,7 +6,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 카드 조합. 위 칸은 재료 3칸 → 배선 → 결과(?) 칸, 아래는 보유 카드. 목록에서 누르는 순서대로 재료 칸이 찬다.
-/// 같은 종류끼리만 고를 수 있고(다른 종류는 흐리게), 노말은 고른 재료로 결과 등급 확률을 미리 보여 준다
+/// 고른 카드는 재료 칸 안에서 하얗게 생겨나고 배선이 차오른다. 같은 종류끼리만 고를 수 있고(다른 종류는 흐리게),
+/// 노말은 재료를 다 채우면 결과 등급 확률을 보여 준다. 완료 연출은 CombineRevealView 가 맡는다
 /// </summary>
 public class CombineScreen : CardWorkScreen
 {
@@ -24,15 +25,9 @@ public class CombineScreen : CardWorkScreen
     private const float MaterialSpacing = 300f;
     private const float SlotPlusSize = 52f;
     private const float UnknownFontSize = 110f;
-    //배선 = 관(어두운 선) + 그 안을 흐르는 빛 물줄기(가산 합성 띠를 이어 붙여 밀어 올린다)
+    //배선 — 어두운 선 위로 채움 선이 재료 칸에서 결과 칸까지 자란다
     private const float PipeThickness = 8f;
-    private const float StreamThickness = 26f;
-    private const float StreamTileLength = 180f;
-    private const float StreamSpeed = 200f;
-    private const float SurgeSpeedScale = 4f;
-    private const string StreamSprite = "Fx/flow_stream";
-    private const string AdditiveMaterialPath = "UI/Materials/AdditiveLight";
-    //양옆 안내 칸 — 왼쪽 고른 수, 오른쪽 결과 확률 · 안내
+    //양옆 안내 칸 — 왼쪽 처음 안내, 오른쪽 결과 확률 · 안내
     private const float SidePanelTop = WorkTop + 20f;
     private const float SidePanelHeight = ResultHeight - 20f;
     private const float LeftPanelWidth = ResultLeft - SideMargin - 40f;
@@ -42,14 +37,24 @@ public class CombineScreen : CardWorkScreen
     private const float OddsRowHeight = 46f;
     private const float OddsBarWidth = 170f;
     private const float OddsBarHeight = 12f;
-    private const float ConsumeSeconds = 0.36f;
+    private const float GuideFontSize = 34f;
+    //등록 연출 — 재료 칸 안에서 하얀 카드 모양이 솟아 카드로 바뀌는 시간 · 배선이 차는 시간 · 둘레로 퍼지는 테두리
+    private const float AppearSeconds = 0.36f;
+    private const float AppearStartScale = 0.55f;
+    //솟아오르는 구간(이 안에 크기가 다 찬다) · 하얀 빛이 걷히기 시작하는 때 (연출 길이 대비)
+    private const float AppearGrowPortion = 0.6f;
+    private const float AppearClearFrom = 0.35f;
+    private const float FillSeconds = 0.24f;
+    private const float EchoSeconds = 0.34f;
+    private const float EchoGrowth = 1.26f;
+    private const float EchoThickness = 5f;
     private const string PlusSprite = "Common/icon_plus";
+    private const string CardMaskSprite = "Fx/card_mask";
     private const string OtherTypeReason = "선택 불가";
 
     private static readonly CardGrade[] OddsGrades = { CardGrade.Star3, CardGrade.Star4, CardGrade.Star5 };
     private static readonly Color PipeEmptyColor = UiPalette.LineBorder;
-    private static readonly Color PipeFilledColor = new Color(0.2f, 0.3f, 0.42f, 1f);
-    private static readonly Color StreamColor = new Color(0.56f, 0.8f, 1f, 1f);
+    private static readonly Color PipeFilledColor = UiPalette.Text1;
 
     /// <summary>
     /// 화면 제목 · 실행 버튼
@@ -70,47 +75,34 @@ public class CombineScreen : CardWorkScreen
     [SerializeField] private CardView _resultCard;
     [SerializeField] private TextMeshProUGUI _unknownMark;
     [SerializeField] private CardView[] _materialCards = new CardView[MaterialSlotCount];
-    [SerializeField] private RectTransform[] _flowRoots = new RectTransform[MaterialSlotCount];
-    [SerializeField] private RectTransform[] _streamRoots = new RectTransform[MaterialSlotCount];
-    [SerializeField] private TextMeshProUGUI _countText;
+    [SerializeField] private Image[] _materialFlashes = new Image[MaterialSlotCount];
+    [SerializeField] private CardOutlineGraphic[] _materialEchoes = new CardOutlineGraphic[MaterialSlotCount];
+    [SerializeField] private CardOutlineGraphic _resultEcho;
+    [SerializeField] private RectTransform[] _fillRoots = new RectTransform[MaterialSlotCount];
+    [SerializeField] private CombineRevealView _reveal;
+    [SerializeField] private TextMeshProUGUI _guideText;
     [SerializeField] private TextMeshProUGUI _infoText;
     [SerializeField] private RectTransform _oddsGroup;
     [SerializeField] private Image[] _oddsFills = new Image[OddsGradeCount];
     [SerializeField] private TextMeshProUGUI[] _oddsTexts = new TextMeshProUGUI[OddsGradeCount];
 
     private readonly List<int> _materialIds = new List<int>(MaterialSlotCount);
-    private readonly RawImage[][] _streams = new RawImage[MaterialSlotCount][];
-    private readonly float[][] _streamStarts = new float[MaterialSlotCount][];
-    private readonly float[][] _streamLengths = new float[MaterialSlotCount][];
-    //줄마다 관 조각. 재료가 들고 날 때마다 색만 바꾸므로 처음 한 번 모아 둔다
-    private readonly Image[][] _pipes = new Image[MaterialSlotCount][];
+    //재료 칸마다 돌고 있는 등록 연출. 칸의 카드가 바뀌면 끊는다
+    private readonly UiTween[] _registerTweens = new UiTween[MaterialSlotCount];
+    //재료 칸에 지금 그려진 카드. 바뀐 칸만 자리 · 배선을 다시 맞춘다
+    private readonly int[] _shownIds = new int[MaterialSlotCount];
     //결과 확률 (3성 · 4성 · 5성)
     private readonly float[] _odds = new float[OddsGradeCount];
 
     private CombineResult _lastResult;
-    private float _flowDistance;
-    private float _flowSpeedScale = 1f;
-    private bool _surging;
 
     private int RequiredCount => CombineManager.Instance != null ? CombineManager.Instance.GetMaterialCount() : MaterialSlotCount;
 
-    //빛 물줄기가 재료에서 결과 쪽으로 끝없이 흐른다. 화면이 켜져 있을 때만 돈다
-    private void Update()
-    {
-        _flowDistance = Mathf.Repeat(_flowDistance + Time.unscaledDeltaTime * StreamSpeed * _flowSpeedScale, StreamTileLength);
-
-        for (int i = 0; i < MaterialSlotCount; i++)
-        {
-            if (_streamRoots[i].gameObject.activeSelf)
-                ScrollStream(i);
-        }
-    }
-
-    //배선(카드 뒤) → 결과 칸 · 재료 3칸 → 양옆 안내
+    //배선(카드 뒤) → 결과 칸 · 재료 3칸 → 양옆 안내 → 완료 연출 무대
     protected override void BuildWork()
     {
         for (int i = 0; i < MaterialSlotCount; i++)
-            _flowRoots[i] = BuildFlowLine(i);
+            _fillRoots[i] = BuildFlowLine(i);
 
         Image resultSlot = CreateEmptySlot(WorkArea, "ResultSlot", ResultLeft, ResultTop, ResultWidth, ResultHeight);
 
@@ -121,6 +113,7 @@ public class CombineScreen : CardWorkScreen
 
         _resultCard = CardView.Bake(WorkArea, ResultWidth, false);
         UiBuilder.CenterPivot(UiBuilder.Place(_resultCard.Root, ResultLeft, ResultTop, ResultWidth, ResultHeight));
+        _resultEcho = BuildEcho(_resultCard.Root, ResultWidth);
 
         for (int i = 0; i < MaterialSlotCount; i++)
         {
@@ -133,9 +126,13 @@ public class CombineScreen : CardWorkScreen
 
             _materialCards[i] = CardView.Bake(WorkArea, MaterialWidth, false);
             UiBuilder.CenterPivot(UiBuilder.Place(_materialCards[i].Root, left, MaterialTop, MaterialWidth, MaterialHeight));
+            _materialFlashes[i] = UiBuilder.CreateImage(_materialCards[i].Root, "Flash", UiPalette.WithAlpha(Color.white, 0f), CardMaskSprite);
+            UiBuilder.Stretch(_materialFlashes[i].rectTransform, 0f, 0f, 0f, 0f);
+            _materialEchoes[i] = BuildEcho(_materialCards[i].Root, MaterialWidth);
         }
 
         BuildSidePanels();
+        _reveal = CombineRevealView.Bake(Root, MaterialSlotCount);
     }
 
     //재료 칸을 누르면 빼고, 길게 누르면 상세 보기
@@ -150,24 +147,11 @@ public class CombineScreen : CardWorkScreen
         }
     }
 
-    //재료 칸 · 배선 · 고른 수 · 오른쪽 안내(확률 / 결과 / 처음 안내)
+    //재료 칸 · 배선 · 결과 칸 · 양옆 안내를 연출 없이 지금 상태로 맞춘다
     protected override void RefreshWork(bool animate)
     {
-        int required = RequiredCount;
-
         for (int i = 0; i < MaterialSlotCount; i++)
-        {
-            CardView card = _materialCards[i];
-            CardDisplayInfo material = default;
-            bool filled = i < _materialIds.Count && CardDisplayInfo.TryCreate(_materialIds[i], out material);
-
-            card.Root.localScale = Vector3.one;
-            card.Root.gameObject.SetActive(filled);
-            TintFlowLine(i, filled);
-
-            if (filled)
-                card.SetCard(material);
-        }
+            RefreshMaterialSlot(i);
 
         CardDisplayInfo result = default;
         bool hasResult = _lastResult != null && CardDisplayInfo.TryCreate(_lastResult.InstanceId, out result);
@@ -178,30 +162,28 @@ public class CombineScreen : CardWorkScreen
         if (hasResult)
             _resultCard.SetCard(result);
 
-        _countText.text = $"{_materialIds.Count} / {required}";
-
-        if (animate)
-            UiEffects.Pop(_countText.transform, 0.8f, 0.22f);
-
         RefreshInfo();
-        SetAction(_materialIds.Count == required, ActionLabel);
+        SetAction(_materialIds.Count == RequiredCount, ActionLabel);
     }
 
     //목록 카드를 누르는 순서대로 재료 칸이 찬다. 다시 누르면 뺀다
     protected override void OnListCardClicked(int instanceId)
     {
-        if (!_materialIds.Remove(instanceId))
+        if (_materialIds.Remove(instanceId))
         {
-            if (_materialIds.Count >= RequiredCount)
-            {
-                Notify($"재료는 {RequiredCount}장까지 고를 수 있습니다", false);
-                return;
-            }
-
-            _materialIds.Add(instanceId);
+            OnMaterialsChanged();
+            return;
         }
 
+        if (_materialIds.Count >= RequiredCount)
+        {
+            Notify($"재료는 {RequiredCount}장까지 고를 수 있습니다", false);
+            return;
+        }
+
+        _materialIds.Add(instanceId);
         OnMaterialsChanged();
+        PlayRegister(_materialIds.Count - 1);
     }
 
     //떠나면 재료 · 결과를 비운다
@@ -209,6 +191,18 @@ public class CombineScreen : CardWorkScreen
     {
         _materialIds.Clear();
         _lastResult = null;
+    }
+
+    //떠나면 돌던 연출도 끈다
+    protected override void OnHidden()
+    {
+        _reveal.Stop();
+        base.OnHidden();
+
+        for (int i = 0; i < MaterialSlotCount; i++)
+            ResetMaterialSlot(i);
+
+        _resultEcho.StopEcho();
     }
 
     //잠그거나 라인업에 넣어 쓸 수 없게 된 재료는 뺀다
@@ -237,15 +231,27 @@ public class CombineScreen : CardWorkScreen
             : null;
     }
 
-    //조합 실행. 성공하면 재료가 빨려 들어가는 연출
+    //키운 카드가 재료에 섞여 있으면 한 번 더 묻고, 아니면 바로 조합한다
     protected override void OnActionClicked()
     {
-        if (CombineManager.Instance == null || _materialIds.Count != RequiredCount)
-            return;
+        if (CombineManager.Instance != null && _materialIds.Count == RequiredCount)
+            ConfirmGrownMaterials(_materialIds, CombineMaterials);
+    }
+
+    //조합 실행. 재료는 조합하면 사라지므로 연출에 쓸 정보를 먼저 떠 둔다
+    private void CombineMaterials()
+    {
+        List<CardDisplayInfo> materials = new List<CardDisplayInfo>(MaterialSlotCount);
+
+        foreach (int instanceId in _materialIds)
+        {
+            if (CardDisplayInfo.TryCreate(instanceId, out CardDisplayInfo info))
+                materials.Add(info);
+        }
 
         CombineResult result = CombineManager.Instance.Combine(_materialIds);
 
-        if (result == null)
+        if (result == null || !CardDisplayInfo.TryCreate(result.InstanceId, out CardDisplayInfo resultInfo))
         {
             Notify("조합하지 못했습니다", false);
             Refresh();
@@ -253,16 +259,17 @@ public class CombineScreen : CardWorkScreen
         }
 
         _materialIds.Clear();
-        PlaySequence(PlayCombine(result));
+        PlaySequence(PlayCombine(result, resultInfo, materials));
     }
 
-    //왼쪽: 고른 수, 오른쪽: 결과 확률 막대 3줄 또는 안내 글
+    //왼쪽: 처음 안내, 오른쪽: 결과 확률 막대 3줄 또는 안내 글
     private void BuildSidePanels()
     {
-        _countText = UiBuilder.CreateText(WorkArea, "Count", 72f, UiPalette.Text1, TextAlignmentOptions.Center);
-        UiBuilder.CenterPivot(UiBuilder.Place(_countText.rectTransform, SideMargin, SidePanelTop, LeftPanelWidth, SidePanelHeight));
+        _guideText = UiBuilder.CreateText(WorkArea, "Guide", GuideFontSize, UiPalette.Text1, TextAlignmentOptions.Center);
+        UiBuilder.Place(_guideText.rectTransform, SideMargin, SidePanelTop, LeftPanelWidth, SidePanelHeight);
+        _guideText.text = "조합할 카드를\n선택하세요";
 
-        _infoText = UiBuilder.CreateText(WorkArea, "Info", 32f, UiPalette.Text2, TextAlignmentOptions.Center);
+        _infoText = UiBuilder.CreateText(WorkArea, "Info", GuideFontSize, UiPalette.Text1, TextAlignmentOptions.Center);
         UiBuilder.Place(_infoText.rectTransform, RightPanelLeft, SidePanelTop, RightPanelWidth, SidePanelHeight);
 
         _oddsGroup = UiBuilder.CreateRect(WorkArea, "Odds");
@@ -296,7 +303,7 @@ public class CombineScreen : CardWorkScreen
         UiBuilder.Place(_oddsTexts[index].rectTransform, 66f + OddsBarWidth, top, RightPanelWidth - 66f - OddsBarWidth, OddsRowHeight);
     }
 
-    //재료 칸 위 가운데에서 위로 → 가로 → 결과 칸 아래 가운데로 오르는 직각 경로. 관 위에 물줄기 띠를 같은 순서로 깐다
+    //재료 칸 위 가운데에서 위로 → 가로 → 결과 칸 아래 가운데로 오르는 직각 경로. 채움 선은 같은 순서로 따로 묶어 돌려준다
     private RectTransform BuildFlowLine(int index)
     {
         RectTransform root = UiBuilder.CreateRect(WorkArea, "FlowLine");
@@ -305,53 +312,49 @@ public class CombineScreen : CardWorkScreen
         UiBuilder.Place(root, 0f, 0f, 0f, 0f);
 
         for (int i = 0; i < path.Length - 1; i++)
-            AddPipe(root, path[i], path[i + 1]);
+            SetPipeLength(AddPipe(root, "Pipe", path[i], path[i + 1], PipeEmptyColor), (path[i + 1] - path[i]).magnitude);
 
-        RectTransform streams = UiBuilder.CreateRect(root, "Streams");
-        Sprite streamSprite = UiSprites.Get(StreamSprite);
-        Texture streamTexture = streamSprite != null ? streamSprite.texture : null;
-        Material additive = Resources.Load<Material>(AdditiveMaterialPath);
-
-        UiBuilder.Place(streams, 0f, 0f, 0f, 0f);
+        RectTransform fills = UiBuilder.CreateRect(root, "Fills");
+        UiBuilder.Place(fills, 0f, 0f, 0f, 0f);
 
         for (int i = 0; i < path.Length - 1; i++)
-            AddStream(streams, path[i], path[i + 1], streamTexture, additive);
+            SetPipeLength(AddPipe(fills, "Fill", path[i], path[i + 1], PipeFilledColor), 0f);
 
-        streams.gameObject.SetActive(false);
-        _streamRoots[index] = streams;
-
-        return root;
+        return fills;
     }
 
-    //가로 또는 세로 관 한 조각
-    private static void AddPipe(RectTransform parent, Vector2 from, Vector2 to)
+    //from 에서 to 쪽으로 자라는 선 한 조각. 꺾인 곳이 비지 않게 굵기 절반만큼 앞에서 시작한다
+    private static RectTransform AddPipe(RectTransform parent, string pipeName, Vector2 from, Vector2 to, Color color)
     {
-        Image line = UiBuilder.CreateImage(parent, "Pipe", PipeEmptyColor);
-        float left = Mathf.Min(from.x, to.x) - PipeThickness * 0.5f;
-        float top = Mathf.Min(from.y, to.y) - PipeThickness * 0.5f;
+        RectTransform pipe = UiBuilder.CreateImage(parent, pipeName, color).rectTransform;
+        Vector2 direction = (to - from).normalized;
+        Vector2 start = from - direction * (PipeThickness * 0.5f);
 
-        UiBuilder.Place(line.rectTransform, left, top, Mathf.Abs(to.x - from.x) + PipeThickness,
-            Mathf.Abs(to.y - from.y) + PipeThickness);
+        pipe.anchorMin = new Vector2(0f, 1f);
+        pipe.anchorMax = new Vector2(0f, 1f);
+        pipe.pivot = new Vector2(0f, 0.5f);
+        pipe.anchoredPosition = new Vector2(start.x, -start.y);
+        pipe.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-direction.y, direction.x) * Mathf.Rad2Deg);
+
+        return pipe;
     }
 
-    //from 에서 to 쪽으로 눕힌 띠. 텍스처 가로가 흐르는 방향이 되게 돌려 놓는다
-    private static void AddStream(RectTransform parent, Vector2 from, Vector2 to, Texture texture, Material material)
+    //경로에서 length 만큼 자란 선. 0 이면 보이지 않는다
+    private static void SetPipeLength(RectTransform pipe, float length)
     {
-        RectTransform rect = UiBuilder.CreateRect(parent, "Stream");
-        RawImage stream = rect.gameObject.AddComponent<RawImage>();
-        Vector2 delta = to - from;
+        pipe.sizeDelta = new Vector2(length > 0f ? length + PipeThickness : 0f, PipeThickness);
+    }
 
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 0.5f);
-        rect.anchoredPosition = new Vector2(from.x, -from.y);
-        rect.sizeDelta = new Vector2(delta.magnitude + PipeThickness * 0.5f, StreamThickness);
-        rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg);
+    //카드 자리에 겹쳐 둔 퍼지는 테두리
+    private CardOutlineGraphic BuildEcho(RectTransform card, float cardWidth)
+    {
+        CardOutlineGraphic echo = CardOutlineGraphic.Create(WorkArea, "Echo", cardWidth, EchoThickness);
 
-        stream.texture = texture;
-        stream.material = material;
-        stream.color = StreamColor;
-        stream.raycastTarget = false;
+        echo.rectTransform.anchorMin = card.anchorMin;
+        echo.rectTransform.anchorMax = card.anchorMax;
+        echo.rectTransform.anchoredPosition = card.anchoredPosition;
+
+        return echo;
     }
 
     //배치 상수에서 나오는 값이라 베이크 때와 실행 때가 같다
@@ -379,93 +382,66 @@ public class CombineScreen : CardWorkScreen
         return ScreenCenterX + (index - (MaterialSlotCount - 1) * 0.5f) * MaterialSpacing;
     }
 
-    //띠마다 경로 위 시작 거리만큼 무늬를 밀어 두어야 꺾인 곳에서도 물줄기가 이어진다. 경로는 처음 쓸 때 상수로 다시 만든다
-    private void ScrollStream(int index)
-    {
-        if (_streams[index] == null)
-            CacheStreams(index);
-
-        RawImage[] streams = _streams[index];
-
-        for (int i = 0; i < streams.Length; i++)
-        {
-            streams[i].uvRect = new Rect((_streamStarts[index][i] - _flowDistance) / StreamTileLength, 0f,
-                _streamLengths[index][i] / StreamTileLength, 1f);
-        }
-    }
-
-    //물줄기 띠와 경로 위 시작 거리 · 길이를 모아 둔다
-    private void CacheStreams(int index)
+    //배선 하나를 progress(0 ~ 1)만큼 채운다. 조각마다 지나온 거리를 빼며 차례로 자란다
+    private void SetFlowFill(int index, float progress)
     {
         Vector2[] path = GetFlowPath(index);
-        RawImage[] streams = _streamRoots[index].GetComponentsInChildren<RawImage>(true);
-        float[] starts = new float[streams.Length];
-        float[] lengths = new float[streams.Length];
-        float travelled = 0f;
+        float remaining = 0f;
 
-        for (int i = 0; i < streams.Length && i < path.Length - 1; i++)
+        for (int i = 0; i < path.Length - 1; i++)
+            remaining += (path[i + 1] - path[i]).magnitude;
+
+        remaining *= progress;
+
+        for (int i = 0; i < path.Length - 1; i++)
         {
-            starts[i] = travelled;
-            lengths[i] = streams[i].rectTransform.sizeDelta.x;
-            travelled += (path[i + 1] - path[i]).magnitude;
+            float length = (path[i + 1] - path[i]).magnitude;
+
+            SetPipeLength((RectTransform)_fillRoots[index].GetChild(i), Mathf.Clamp(remaining, 0f, length));
+            remaining -= length;
+        }
+    }
+
+    //재료 칸 하나를 지금 고른 카드로 맞춘다. 같은 카드가 아직 생겨나는 중이면 연출은 건드리지 않는다
+    private void RefreshMaterialSlot(int index)
+    {
+        int instanceId = index < _materialIds.Count ? _materialIds[index] : InventoryManager.InvalidInstanceId;
+        CardDisplayInfo material = default;
+        bool filled = instanceId != InventoryManager.InvalidInstanceId && CardDisplayInfo.TryCreate(instanceId, out material);
+
+        if (!filled || _shownIds[index] != instanceId)
+        {
+            ResetMaterialSlot(index);
+            SetFlowFill(index, filled ? 1f : 0f);
         }
 
-        _streams[index] = streams;
-        _streamStarts[index] = starts;
-        _streamLengths[index] = lengths;
+        _shownIds[index] = filled ? instanceId : InventoryManager.InvalidInstanceId;
+        _materialCards[index].Root.gameObject.SetActive(filled);
+
+        if (filled)
+            _materialCards[index].SetCard(material);
     }
 
-    //재료가 들어간 줄은 관이 밝아지고 물줄기가 흐른다
-    private void TintFlowLine(int index, bool filled)
+    //돌던 등록 연출을 끊고 다 생겨난 모습으로 돌린다
+    private void ResetMaterialSlot(int index)
     {
-        Color color = filled ? PipeFilledColor : PipeEmptyColor;
-        Image[] pipes = _pipes[index] ??= CollectPipes(_flowRoots[index]);
-
-        for (int i = 0; i < pipes.Length; i++)
-            pipes[i].color = color;
-
-        _streamRoots[index].gameObject.SetActive(filled || _surging);
+        UiAnimator.Cancel(_registerTweens[index]);
+        _registerTweens[index] = null;
+        _materialEchoes[index].StopEcho();
+        ShowAppear(index, 1f);
     }
 
-    //배선 바로 아래의 관 조각들 (물줄기 묶음은 Image 가 아니라 빠진다)
-    private static Image[] CollectPipes(RectTransform flowRoot)
-    {
-        List<Image> pipes = new List<Image>(flowRoot.childCount);
-
-        for (int i = 0; i < flowRoot.childCount; i++)
-        {
-            Image pipe = flowRoot.GetChild(i).GetComponent<Image>();
-
-            if (pipe != null)
-                pipes.Add(pipe);
-        }
-
-        return pipes.ToArray();
-    }
-
-    //재료가 없으면 처음 안내(결과 카드가 떠 있으면 비움), 노말 재료는 다 채워야 확률 막대, 시그 · 골글이면 같은 종류 1장
+    //재료를 다 채울 때까지 왼쪽 안내. 노말은 다 채워야 확률 막대, 시그 · 골글이면 같은 종류 1장
     private void RefreshInfo()
     {
-        bool showOdds = false;
+        bool full = _materialIds.Count == RequiredCount;
+        CardDisplayInfo first = default;
+        bool hasFirst = _materialIds.Count > 0 && CardDisplayInfo.TryCreate(_materialIds[0], out first);
+        bool special = hasFirst && first.CardType != CardType.Normal;
+        bool showOdds = full && !special && CombineManager.Instance != null;
 
-        if (_materialIds.Count == 0)
-        {
-            _infoText.text = _lastResult == null ? "조합할 카드를\n선택하세요" : string.Empty;
-        }
-        else if (CardDisplayInfo.TryCreate(_materialIds[0], out CardDisplayInfo first) && first.CardType != CardType.Normal)
-        {
-            _infoText.text = $"{CardStyle.GetTypeLabel(first.CardType)} 카드 중\n무작위 1장";
-        }
-        else if (_materialIds.Count < RequiredCount)
-        {
-            _infoText.text = $"{RequiredCount}장을 모두 넣으면\n확률이 보입니다";
-        }
-        else
-        {
-            showOdds = CombineManager.Instance != null;
-            _infoText.text = string.Empty;
-        }
-
+        _guideText.gameObject.SetActive(!full);
+        _infoText.text = special ? $"{CardStyle.GetTypeLabel(first.CardType)} 카드 중\n무작위 1장" : string.Empty;
         _oddsGroup.gameObject.SetActive(showOdds);
 
         if (showOdds)
@@ -517,41 +493,55 @@ public class CombineScreen : CardWorkScreen
             ShowCardDetail(_materialIds[slot]);
     }
 
-    //재료 3장이 한꺼번에 터지며 작아지고, 물줄기가 빨라져 결과 칸으로 몰린 뒤 새 카드가 튀어나온다. 승급이면 크게 터진다
-    private IEnumerator PlayCombine(CombineResult result)
+    //고른 카드가 재료 칸 안에서 생겨나고, 다 생겨나면 배선이 결과 칸까지 차오른다
+    private void PlayRegister(int slot)
     {
-        SetAction(false, ActionLabel);
-        _surging = true;
-        _flowSpeedScale = SurgeSpeedScale;
+        SetFlowFill(slot, 0f);
+        ShowAppear(slot, 0f);
+        _materialEchoes[slot].PlayEcho(UiPalette.Text1, EchoGrowth, EchoSeconds);
 
-        for (int i = 0; i < MaterialSlotCount; i++)
+        _registerTweens[slot] = UiAnimator.Play(AppearSeconds, t => ShowAppear(slot, t), () =>
+            _registerTweens[slot] = UiAnimator.Play(FillSeconds, t => SetFlowFill(slot, t), OnFlowFilled, UiEase.InOutSine), UiEase.Linear);
+    }
+
+    //생겨나는 정도(0 ~ 1)의 모습. 하얀 카드 모양이 제자리에서 살짝 넘치게 커졌다가 하얀 빛이 걷히며 카드가 드러난다
+    private void ShowAppear(int slot, float progress)
+    {
+        float scale = Mathf.LerpUnclamped(AppearStartScale, 1f, UiEase.OutBack(Mathf.Clamp01(progress / AppearGrowPortion)));
+        float clear = Mathf.InverseLerp(AppearClearFrom, 1f, progress);
+
+        _materialCards[slot].Root.localScale = new Vector3(scale, scale, 1f);
+        _materialFlashes[slot].color = UiPalette.WithAlpha(Color.white, 1f - UiEase.OutCubic(clear));
+    }
+
+    //배선이 다 찼다. 재료 3장이 모두 들어왔으면 결과 칸이 한 번 반응한다
+    private void OnFlowFilled()
+    {
+        if (_materialIds.Count < RequiredCount)
+            return;
+
+        UiEffects.Pop(_unknownMark.transform, 0.7f, 0.3f);
+        _resultEcho.PlayEcho(UiPalette.Text1, 1.16f, EchoSeconds);
+    }
+
+    //무대가 재료 칸에서 이어받아 결과 칸에서 끝난다. 목록은 무대가 덮고 있는 동안 다시 깐다
+    private IEnumerator PlayCombine(CombineResult result, CardDisplayInfo resultInfo, List<CardDisplayInfo> materials)
+    {
+        YieldInstruction reveal = _reveal.Play(materials, _materialCards, resultInfo, result.BaseGrade, _resultCard.Root, () =>
         {
-            _streamRoots[i].gameObject.SetActive(true);
-            UiEffects.Burst(_materialCards[i].Root, UiEffectKind.CombineAbsorb);
-            UiEffects.ShrinkAndHide(_materialCards[i].Root, ConsumeSeconds);
-        }
+            Notify($"{PlayerLabelFormat.NameWithYear(resultInfo.Name, resultInfo.Year)} 카드를 획득했습니다", true);
+            RefreshChrome();
+            RefreshList();
+        });
 
-        yield return new WaitForSecondsRealtime(ConsumeSeconds + 0.1f);
+        RefreshWork(false);
 
-        _flowSpeedScale = 1f;
-        _surging = false;
+        yield return reveal;
 
         _lastResult = result;
-
-        if (CardDisplayInfo.TryCreate(result.InstanceId, out CardDisplayInfo info))
-            _resultCard.SetCard(info);
-
-        _unknownMark.gameObject.SetActive(false);
-        _resultCard.Root.gameObject.SetActive(true);
-        UiEffects.Pop(_resultCard.Root, 0.5f, 0.36f);
-        UiEffects.Burst(_resultCard.Root, result.IsUpgraded ? UiEffectKind.CombineGradeUp : UiEffectKind.CombineForge);
-
-        Notify($"{CardStyle.GetGradeLabel(result.Grade)} 카드를 받았습니다", true);
-
-        yield return new WaitForSecondsRealtime(0.4f);
-
-        RefreshChrome();
-        RefreshList();
         RefreshWork(false);
+        _reveal.Stop();
+        UiEffects.Pop(_resultCard.Root, 0.94f, 0.2f);
+        _resultEcho.PlayEcho(CardStyle.GetRarityColor(resultInfo.CardType, resultInfo.CardGrade), EchoGrowth, EchoSeconds);
     }
 }
