@@ -102,24 +102,9 @@ public class EnhanceScreen : TargetWorkScreen
     private int _ownedEnhanceCards;
     private int _shownGain;
     private bool _medalFontApplied;
-    private ConfirmPopupView _confirmPopup;
 
     private bool HasMaterial => _selectedMaterialIds.Count + _selectedEnhanceCards > 0;
     private int MaxLevel => EnhanceManager.Instance != null ? EnhanceManager.Instance.MaxEnhanceLevel : 0;
-
-    /// <summary>
-    /// 재료 확인 창이 열려 있으면 그것부터 닫는다
-    /// </summary>
-    public override bool HandleBack()
-    {
-        if (_confirmPopup != null && _confirmPopup.IsOpen)
-        {
-            _confirmPopup.Close();
-            return true;
-        }
-
-        return base.HandleBack();
-    }
 
     //이름 · 지금 메달 → 오를 메달 / 포인트 막대 / 세부 스탯. 맨 아래는 버려지는 포인트가 있을 때만 뜨는 경고
     protected override void BuildTargetWork()
@@ -170,15 +155,6 @@ public class EnhanceScreen : TargetWorkScreen
     {
         base.WireWork();
         Grid.SetNote(GetMaterialNote);
-    }
-
-    //화면을 떠나면 확인 창도 닫는다
-    protected override void OnHidden()
-    {
-        if (_confirmPopup != null)
-            _confirmPopup.CloseImmediately();
-
-        base.OnHidden();
     }
 
     //대상을 바꾸면 고르던 재료는 비운다
@@ -311,17 +287,7 @@ public class EnhanceScreen : TargetWorkScreen
         if (!HasMaterial || EnhanceManager.Instance == null)
             return;
 
-        if (!TryDescribeGrownMaterials(out string growth, out string cards))
-        {
-            EnhanceTarget();
-            return;
-        }
-
-        if (_confirmPopup == null)
-            _confirmPopup = ConfirmPopupView.Create(Root);
-
-        _confirmPopup.Show($"{growth}된 카드가 포함되어 있습니다", $"{cards}\n재료로 쓰시겠습니까?",
-            "재료로 쓴 카드는 사라지고 되돌릴 수 없습니다", EnhanceTarget);
+        ConfirmGrownMaterials(_selectedMaterialIds, EnhanceTarget);
     }
 
     //강화 실행. 성공하면 막대가 차며 한 단계씩 오르는 연출을 튼다
@@ -340,40 +306,6 @@ public class EnhanceScreen : TargetWorkScreen
         _selectedMaterialIds.Clear();
         _selectedEnhanceCards = 0;
         PlaySequence(PlayEnhance(before));
-    }
-
-    //고른 재료 중 강화 · 훈련한 카드가 있는지. growth 는 "강화 · 훈련", cards 는 첫 카드와 나머지 장수
-    private bool TryDescribeGrownMaterials(out string growth, out string cards)
-    {
-        int count = 0;
-        bool enhanced = false;
-        bool trained = false;
-
-        cards = null;
-
-        foreach (int instanceId in _selectedMaterialIds)
-        {
-            if (!CardDisplayInfo.TryCreate(instanceId, out CardDisplayInfo info))
-                continue;
-
-            bool cardEnhanced = info.EnhanceLevel > 0 || info.EnhancePoint > 0;
-            bool cardTrained = info.TrainLevel > 1 || info.BreakthroughUsed;
-
-            if (!cardEnhanced && !cardTrained)
-                continue;
-
-            cards ??= $"{PlayerLabelFormat.NameWithYear(info.Name, info.Year)}  +{info.EnhanceLevel} · 훈련 Lv.{info.TrainLevel}";
-            enhanced |= cardEnhanced;
-            trained |= cardTrained;
-            count++;
-        }
-
-        if (count > 1)
-            cards += $" 외 {count - 1}장";
-
-        growth = enhanced && trained ? "강화 · 훈련" : enhanced ? "강화" : "훈련";
-
-        return count > 0;
     }
 
     //카드 앞면과 같은 육각 메달 + 새긴 숫자
