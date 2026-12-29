@@ -11,6 +11,8 @@
     Assets/Resources/UI/Match/button_disabled.png   비활성 버튼
     Assets/Resources/UI/Match/tab_on.png            켜진 탭 (어두운 채움 + 아래 흰 줄)
     Assets/Resources/UI/Common/icon_filter.png      깔때기 필터 아이콘 48 → 2배
+    Assets/Resources/UI/Common/icon_sort.png        정렬 아이콘 (길이가 줄어드는 막대 셋, Image 색으로 틴트) 48 → 2배
+    Assets/Resources/UI/Common/icon_sort_direction.png 정렬 방향 화살표 (아래, 뒤집어 위로 쓴다) 48 → 2배
     Assets/Resources/UI/Common/checkbox_off.png     빈 체크박스 (흰 테 — Image 색으로 틴트) 48 → 2배
     Assets/Resources/UI/Common/checkbox_on.png      체크된 체크박스 (흰 채움 + 남색 체크) 48 → 2배
     Assets/Resources/UI/Common/scroll_handle.png    스크롤바 손잡이 · 홈 (둥근 막대, 9-슬라이스 10px) 12×24 → 2배
@@ -87,6 +89,18 @@ def icon_filter():
             'stroke-linejoin="round"/>')
 
 
+def icon_sort():
+    """정렬: 위에서부터 짧아지는 둥근 막대 셋"""
+    return "".join(f'<rect x="6" y="{y}" width="{width}" height="6" rx="3" fill="#FFFFFF"/>'
+                   for y, width in ((9, 36), (21, 25), (33, 14)))
+
+
+def icon_sort_direction():
+    """정렬 방향: 아래 화살표"""
+    return ('<path d="M24,8 V39 M11,27 L24,40 L37,27" fill="none" stroke="#FFFFFF" stroke-width="6" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
 def checkbox(checked):
     """체크박스 칸. 공용 버튼과 같은 모서리 (반지름 10)"""
     def box(inset):
@@ -149,6 +163,8 @@ def icon_speed(count):
 
 ICONS = {
     "icon_filter": (icon_filter(), 48, 48),
+    "icon_sort": (icon_sort(), 48, 48),
+    "icon_sort_direction": (icon_sort_direction(), 48, 48),
     "checkbox_off": (checkbox(False), 48, 48),
     "checkbox_on": (checkbox(True), 48, 48),
     "scroll_handle": (scroll_handle(), 12, 24),

@@ -58,7 +58,7 @@ public abstract class TargetWorkScreen : CardWorkScreen
 
     protected override bool HasWork => HasTarget;
     protected override string ListLabel => ShowsMaterials() ? MaterialListLabel : base.ListLabel;
-    protected override bool ShowsFilter => !ShowsMaterials();
+    protected override bool ShowsToolbar => !ShowsMaterials();
     protected override string ListEmptyMessage => ShowsMaterials() ? MaterialEmptyMessage : null;
     protected override IReadOnlyCollection<int> ListSelection => ShowsMaterials() ? MaterialSelection : GetTargetSelection();
 

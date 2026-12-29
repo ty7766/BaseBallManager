@@ -88,6 +88,11 @@ public class PlayerSaveData
     public int MaxCapacity;
 
     /// <summary>
+    /// 도감. 한 번이라도 얻은 카드 번호 (얻은 순서). 도감이 생기기 전 세이브는 비어 있고 보유 카드로 채운다
+    /// </summary>
+    public int[] CollectedCardIds;
+
+    /// <summary>
     /// 구단 경험치 누적. 레벨은 설정 수치로 다시 구한다. 구단 레벨이 생기기 전 세이브는 0 이다
     /// </summary>
     public int ClubExp;

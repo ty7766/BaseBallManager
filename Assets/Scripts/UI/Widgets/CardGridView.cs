@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택 · 골든글러브 목록이 공유한다.
+/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택 · 골든글러브 목록 · 도감이 공유한다.
 /// 보이는 줄(+위아래 한 줄)만큼의 칸만 공용 풀(CardCellPool)에서 빌려 스크롤할 때 돌려 쓰고, 화면을 떠나면 돌려준다
 /// </summary>
 public class CardGridView : UiWidgetBehaviour
@@ -63,6 +63,7 @@ public class CardGridView : UiWidgetBehaviour
     private Action<int> _cellClickAction;
     private Func<CardDisplayInfo, string> _blockedReason;
     private Func<CardDisplayInfo, string> _note;
+    private Func<CardDisplayInfo, bool> _isGrayscale;
     private Action<int> _onCardLongPressed;
     private Scrollbar _scrollbar;
     private ScrollRect _scroll;
@@ -136,6 +137,14 @@ public class CardGridView : UiWidgetBehaviour
     }
 
     /// <summary>
+    /// 흑백으로 그릴 카드를 고르는 함수 (도감). null 이면 모두 제 색으로 그린다
+    /// </summary>
+    public void SetGrayscaleRule(Func<CardDisplayInfo, bool> isGrayscale)
+    {
+        _isGrayscale = isGrayscale;
+    }
+
+    /// <summary>
     /// 카드를 눌렀을 때 instanceId를 넘긴다
     /// </summary>
     public void SetClickHandler(Action<int> onCardClicked)
@@ -156,7 +165,7 @@ public class CardGridView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 보유하지 않은 카드까지 cardId 로 깐다 (골든글러브 카드 목록). 누르면 cardId 를 넘긴다
+    /// 보유하지 않은 카드까지 cardId 로 깐다 (골든글러브 카드 목록 · 도감). 누르면 cardId 를 넘긴다
     /// </summary>
     public void SetMasterCards(IReadOnlyList<int> cardIds)
     {
@@ -479,7 +488,7 @@ public class CardGridView : UiWidgetBehaviour
         CardDisplayInfo info = _items[slot - _leadingTiles.Count];
 
         cell.SetVisible(true);
-        cell.SetCard(info);
+        cell.SetCard(info, _isGrayscale != null && _isGrayscale(info));
         cell.SetGridPosition(slot % _columns, slot / _columns, ColumnGap, RowGap,
             _layoutCellWidth, _offsetX, _offsetY);
         cell.SetSelected(_selected.Contains(info.InstanceId));

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 카드를 골라 조작하는 화면의 공통 틀 (강화 · 훈련 · 조합 …). 위 절반은 작업 칸(화면마다 다름), 아래 절반은 카드 목록.
-/// 아래 버튼 · 뒤로가기(필터 창 → 고른 것 비우기 → 로비) · 떠나면 초기화 · 연출 중 입력 막기를 함께 쓴다
+/// 아래 버튼 · 뒤로가기(정렬 목록 · 필터 창 → 고른 것 비우기 → 로비) · 떠나면 초기화 · 연출 중 입력 막기를 함께 쓴다
 /// </summary>
 public abstract class CardWorkScreen : UiScreenBehaviour
 {
@@ -22,13 +22,14 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     private const string LockedReason = "잠금";
     private const string LineUpReason = "라인업";
 
-    //아래 카드 목록 — 머리 줄(왼쪽 이름 · 오른쪽 필터) 아래로
+    //아래 카드 목록 — 머리 줄(왼쪽 이름 · 오른쪽 정렬과 필터) 아래로
     private const float ListRowTop = WorkTop + WorkHeight + 24f;
-    private const float GridTop = ListRowTop + CardFilterButtonView.ButtonHeight + 36f;
+    private const float GridTop = ListRowTop + CardListToolbarView.Height + 36f;
     private const float GridBottom = 224f;
     //아래 버튼 윗변 · 버튼과 그 위 조작 줄 사이
     private const float ButtonTop = 160f;
     private const float FooterGap = 24f;
+    private const float ListLabelWidth = 1080f - SideMargin * 2f - CardListToolbarView.Width - 24f;
     private const string OwnedListLabel = "보유 카드";
     //빈 칸 — 버튼과 같은 모서리(왼쪽 위 · 오른쪽 아래 직각)의 실선 칸 + 가운데 표시
     private const float EmptySlotCornerScale = 0.6f;
@@ -46,10 +47,10 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     protected abstract bool HasWork { get; }
 
     /// <summary>
-    /// 목록 머리 줄 이름 · 필터를 보일지 · 빈 목록 문구(null 이면 기본)
+    /// 목록 머리 줄 이름 · 정렬과 필터를 보일지 · 빈 목록 문구(null 이면 기본)
     /// </summary>
     protected virtual string ListLabel => OwnedListLabel;
-    protected virtual bool ShowsFilter => true;
+    protected virtual bool ShowsToolbar => true;
     protected virtual string ListEmptyMessage => null;
 
     /// <summary>
@@ -81,7 +82,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     [SerializeField] private RectTransform _workArea;
     [SerializeField] private RectTransform _workFooter;
     [SerializeField] private TextMeshProUGUI _listLabel;
-    [SerializeField] private CardFilterButtonView _filterButton;
+    [SerializeField] private CardListToolbarView _toolbar;
     [SerializeField] private CardGridView _grid;
     [SerializeField] private Button _lobbyButton;
     [SerializeField] private Button _stepBackButton;
@@ -124,7 +125,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 확인 창 → 필터 창 → 고른 것 순으로 한 단계씩 물러난다. 연출 중에는 막는다
+    /// 확인 창 → 정렬 목록 · 필터 창 → 고른 것 순으로 한 단계씩 물러난다. 연출 중에는 막는다
     /// </summary>
     public override bool HandleBack()
     {
@@ -137,7 +138,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
             return true;
         }
 
-        if (_filterButton.ClosePanel())
+        if (_toolbar.ClosePanel())
             return true;
 
         if (!HasWork)
@@ -164,11 +165,10 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         title.text = Title;
 
         _listLabel = UiBuilder.CreateText(Root, "ListLabel", 32f, UiPalette.Text2);
-        UiBuilder.Place(_listLabel.rectTransform, SideMargin, ListRowTop, 600f, CardFilterButtonView.ButtonHeight);
+        UiBuilder.Place(_listLabel.rectTransform, SideMargin, ListRowTop, ListLabelWidth, CardListToolbarView.Height);
 
-        _filterButton = CardFilterButtonView.Bake(Root);
-        UiBuilder.PlaceRight(_filterButton.Root, SideMargin, ListRowTop, CardFilterButtonView.ButtonWidth,
-            CardFilterButtonView.ButtonHeight);
+        _toolbar = CardListToolbarView.Bake(Root, CardFilterSections.Owned, CardSortKeys.Owned);
+        UiBuilder.PlaceRight(_toolbar.Root, SideMargin, ListRowTop, CardListToolbarView.Width, CardListToolbarView.Height);
 
         _grid = CardGridView.Bake(Root);
         UiBuilder.Stretch(_grid.Root, SideMargin, GridTop, SideMargin, GridBottom);
@@ -208,7 +208,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         Refresh();
     }
 
-    //다시 들어오면 고른 것 없이, 필터 없이 맨 위에서
+    //다시 들어오면 고른 것 없이, 기본 정렬 · 필터 없이 맨 위에서
     protected override void OnHidden()
     {
         _playRoutine = null;
@@ -218,7 +218,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
             _confirmPopup.CloseImmediately();
 
         ClearWork();
-        _filterButton.ResetFilter();
+        _toolbar.ResetConditions();
         _grid.ScrollToTop();
     }
 
@@ -262,7 +262,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 목록을 채운다. 기본은 필터를 거친 보유 카드. 카드가 아닌 칸은 leadingTiles 로 앞에 끼운다
+    /// 목록을 채운다. 기본은 정렬 · 필터를 거친 보유 카드. 카드가 아닌 칸은 leadingTiles 로 앞에 끼운다
     /// </summary>
     protected virtual void CollectListCards(List<int> instanceIds, List<RectTransform> leadingTiles)
     {
@@ -285,12 +285,11 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 필터를 거친 보유 카드
+    /// 정렬 · 필터를 거친 보유 카드
     /// </summary>
     protected void CollectOwnedCards(List<int> instanceIds)
     {
-        foreach (CardInstance card in InventoryManager.Instance.GetFiltered(_filterButton.CurrentFilter))
-            instanceIds.Add(card.InstanceId);
+        CardSorter.AppendOwned(InventoryManager.Instance.GetFiltered(_toolbar.CurrentFilter), _toolbar.CurrentOrder, instanceIds);
     }
 
     /// <summary>
@@ -312,7 +311,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         SetBottomButtons(HasWork);
         SetWorkFooter(HasWork);
         _listLabel.text = ListLabel;
-        _filterButton.gameObject.SetActive(ShowsFilter);
+        _toolbar.gameObject.SetActive(ShowsToolbar);
     }
 
     /// <summary>
@@ -326,7 +325,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
 
         _grid.SetLeadingTiles(_leadingTiles);
         _grid.SetEmptyMessage(ListEmptyMessage
-            ?? (_filterButton.CurrentFilter.SelectedCount > 0 ? "조건에 맞는 카드가 없습니다" : "카드가 없습니다"));
+            ?? (_toolbar.CurrentFilter.SelectedCount > 0 ? "조건에 맞는 카드가 없습니다" : "카드가 없습니다"));
         _grid.SetSelection(ListSelection);
         _grid.SetCards(_listIds);
     }
@@ -535,7 +534,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     //프리팹에 저장되지 않는 위젯 콜백. 베이크 경로와 코드 조립 경로가 함께 쓴다
     private void WireWidgets()
     {
-        _filterButton.SetChangedHandler(OnFilterChanged);
+        _toolbar.SetChangedHandler(OnConditionChanged);
         _grid.SetClickHandler(OnGridClicked);
         _grid.SetLongPressHandler(ShowCardDetail);
         _grid.SetBlockedReason(GetBlockedReason);
@@ -543,11 +542,14 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         WireWork();
     }
 
-    //필터를 적용하면 목록을 다시 깐다 (재료 목록일 때는 필터가 숨어 있다)
-    private void OnFilterChanged()
+    //정렬 · 필터를 바꾸면 목록을 다시 깔고 맨 위부터 보인다 (재료 목록일 때는 버튼이 숨어 있다)
+    private void OnConditionChanged()
     {
-        if (ShowsFilter)
-            RefreshList();
+        if (!ShowsToolbar)
+            return;
+
+        RefreshList();
+        _grid.ScrollToTop();
     }
 
     //연출 중이 아닐 때만 목록 카드 누름을 화면에 넘긴다

@@ -5,18 +5,18 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 보유 카드 목록. 필터(깔때기 → 체크박스 창) · 상세 보기 · 용량 확장을 담당한다
+/// 보유 카드 목록. 정렬 · 필터 · 상세 보기 · 용량 확장을 담당한다
 /// </summary>
 public class InventoryScreen : UiScreenBehaviour
 {
-    //제목 아래 줄 오른쪽 필터 버튼
-    private const float FilterRowTop = 112f;
+    //제목 아래 줄 오른쪽 정렬 · 필터 버튼
+    private const float ToolbarTop = 112f;
     //카드 목록 칸. 위아래 흰 선(목록이 직접 긋는다)이 들어갈 여백을 둔다
-    private const float GridTop = FilterRowTop + CardFilterButtonView.ButtonHeight + 36f;
+    private const float GridTop = ToolbarTop + CardListToolbarView.Height + 36f;
     private const float GridBottom = 224f;
 
     [SerializeField] private TextMeshProUGUI _capacityText;
-    [SerializeField] private CardFilterButtonView _filterButton;
+    [SerializeField] private CardListToolbarView _toolbar;
     [SerializeField] private CardGridView _grid;
     [SerializeField] private Button _expandButton;
     [SerializeField] private TextMeshProUGUI _expandLabel;
@@ -49,11 +49,8 @@ public class InventoryScreen : UiScreenBehaviour
 
         _visibleInstanceIds.Clear();
 
-        List<CardInstance> filtered = InventoryManager.Instance.GetFiltered(_filterButton.CurrentFilter);
-
-        foreach (CardInstance card in filtered)
-            _visibleInstanceIds.Add(card.InstanceId);
-
+        CardSorter.AppendOwned(InventoryManager.Instance.GetFiltered(_toolbar.CurrentFilter), _toolbar.CurrentOrder,
+            _visibleInstanceIds);
         _grid.SetCards(_visibleInstanceIds);
 
         int count = InventoryManager.Instance.Count;
@@ -68,7 +65,7 @@ public class InventoryScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 확장 확인 창 → 필터 창 순으로 열려 있는 것부터 닫는다
+    /// 확장 확인 창 → 정렬 목록 · 필터 창 순으로 열려 있는 것부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
@@ -78,12 +75,12 @@ public class InventoryScreen : UiScreenBehaviour
             return true;
         }
 
-        return _filterButton.ClosePanel();
+        return _toolbar.ClosePanel();
     }
 
     protected override void BindEvents()
     {
-        _filterButton.SetChangedHandler(Refresh);
+        _toolbar.SetChangedHandler(OnConditionChanged);
         _grid.SetClickHandler(OnCardClicked);
         Bind(_expandButton, OnExpandClicked);
         BindButton("BackButton", OnBackClicked);
@@ -98,10 +95,9 @@ public class InventoryScreen : UiScreenBehaviour
         _capacityText = UiBuilder.CreateText(Root, "Capacity", 36f, UiPalette.Text2, TextAlignmentOptions.Right);
         UiBuilder.PlaceRight(_capacityText.rectTransform, 32f, 40f, 320f, 48f);
 
-        _filterButton = CardFilterButtonView.Bake(Root);
-        UiBuilder.PlaceRight(_filterButton.Root, 32f, FilterRowTop, CardFilterButtonView.ButtonWidth,
-            CardFilterButtonView.ButtonHeight);
-        _filterButton.SetChangedHandler(Refresh);
+        _toolbar = CardListToolbarView.Bake(Root, CardFilterSections.Owned, CardSortKeys.Owned);
+        UiBuilder.PlaceRight(_toolbar.Root, 32f, ToolbarTop, CardListToolbarView.Width, CardListToolbarView.Height);
+        _toolbar.SetChangedHandler(OnConditionChanged);
 
         _grid = CardGridView.Bake(Root);
         UiBuilder.Stretch(_grid.Root, 32f, GridTop, 32f, GridBottom);
@@ -133,13 +129,20 @@ public class InventoryScreen : UiScreenBehaviour
         Refresh();
     }
 
-    //다시 들어오면 필터 없이 맨 위부터. 열려 있던 확장 확인 창도 닫는다
+    //다시 들어오면 기본 정렬 · 필터 없이 맨 위부터. 열려 있던 확장 확인 창도 닫는다
     protected override void OnHidden()
     {
         if (_expandConfirm != null)
             _expandConfirm.CloseImmediately();
 
-        _filterButton.ResetFilter();
+        _toolbar.ResetConditions();
+        _grid.ScrollToTop();
+    }
+
+    //정렬 · 필터를 바꾸면 새 목록의 맨 위부터 보인다
+    private void OnConditionChanged()
+    {
+        Refresh();
         _grid.ScrollToTop();
     }
 

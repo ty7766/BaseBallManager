@@ -191,6 +191,7 @@ feature/<브랜치명>: <브랜치에서 한 일 한 줄 요약>
 | 골든글러브 제작 | `feature/golden-glove-craft` |
 | 업적 | `feature/achievement` |
 | 리그 | `feature/league` |
+| 도감 · 정렬 | `feature/card-collection` |
 
 - 작성자가 일을 주면 그 분야의 브랜치에서 한다. 분야는 작성자가 정하면 늘거나 없어지고, 그때 이 표도 고친다.
 - 브랜치를 바꾸기 전에 하던 일을 커밋한다. 유니티가 플레이 중이면 멈춘 뒤에 바꾼다.

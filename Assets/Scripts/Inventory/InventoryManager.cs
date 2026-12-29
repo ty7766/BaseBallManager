@@ -55,6 +55,7 @@ public class InventoryManager : SingletonBehaviour<InventoryManager>
 
         _cards.Add(cardInstance.InstanceId, cardInstance);
         _nextInstanceId++;
+        CardCollectionManager.Register(cardId);
 
         return cardInstance.InstanceId;
     }

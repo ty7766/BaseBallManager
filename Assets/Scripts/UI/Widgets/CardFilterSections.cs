@@ -16,5 +16,7 @@ public enum CardFilterSections
     //보유 카드 목록
     Owned = PlayerType | Grade | CardType | Team,
     //골든글러브 카드는 모두 5성 골든글러브라 포지션 · 팀만 고른다
-    GoldenGlove = Position | Team
+    GoldenGlove = Position | Team,
+    //도감. 모든 카드가 나오므로 포지션까지 고른다 (투수도 포지션 하나라 선수 항목은 뺀다)
+    Collection = Grade | CardType | Position | Team
 }

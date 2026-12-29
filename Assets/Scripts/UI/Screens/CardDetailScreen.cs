@@ -46,19 +46,19 @@ public class CardDetailScreen : UiScreenBehaviour
             return;
 
         _cardView.SetLockToggleHandler(ToggleLock);
-        ShowCard(info, HintFront);
+        ShowCard(info, HintFront, false);
     }
 
     /// <summary>
-    /// 보유하지 않은 카드 1장을 강화 · 훈련 없는 기본 상태로 띄운다. 자물쇠는 없다
+    /// 보유하지 않은 카드 1장을 강화 · 훈련 없는 기본 상태로 띄운다. 자물쇠는 없다. grayscale 이면 흑백 (도감의 얻지 못한 카드)
     /// </summary>
-    public void OpenFromMaster(int cardId)
+    public void OpenFromMaster(int cardId, bool grayscale = false)
     {
         if (!CardDisplayInfo.TryCreateFromMaster(cardId, out CardDisplayInfo info))
             return;
 
         _cardView.SetLockToggleHandler(null);
-        ShowCard(info, HintFrontUnowned);
+        ShowCard(info, HintFrontUnowned, grayscale);
     }
 
     protected override void BindEvents()
@@ -96,7 +96,7 @@ public class CardDetailScreen : UiScreenBehaviour
     }
 
     //앞면부터 보이며 나타난다
-    private void ShowCard(in CardDisplayInfo info, string frontHint)
+    private void ShowCard(in CardDisplayInfo info, string frontHint, bool grayscale)
     {
         _instanceId = info.InstanceId;
         _frontHint = frontHint;
@@ -104,6 +104,7 @@ public class CardDetailScreen : UiScreenBehaviour
 
         _cardView.SetFlipped(false);
         _hintText.text = frontHint;
+        _cardView.SetGrayscale(grayscale);
         _cardView.SetCard(info);
         _cardView.PlayAppear();
     }
