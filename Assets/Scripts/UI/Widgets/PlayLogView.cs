@@ -171,15 +171,15 @@ public class PlayLogView : UiWidgetBehaviour
 
         AddEntry(PlayLogEntryKind.InningHeader,
             PlayLogTextProvider.BuildInningHeader(inning, isTopInning, attackTeam),
-            UiPalette.Text2, 0, false, HeaderHeight);
+            UiPalette.Text1, 0, false, HeaderHeight, attackTeam);
     }
 
     //항목 하나를 맨 아래에 쌓고 내용 높이를 늘린다
     private void AddEntry(PlayLogEntryKind kind, string sentence, Color sentenceColor, int runsScored,
-        bool isHighlight, float height)
+        bool isHighlight, float height, string attackTeamName = "")
     {
-        _entries.Add(new PlayLogEntry(kind, _inningChipText, sentence, sentenceColor, runsScored,
-            isHighlight, _contentHeight, height));
+        _entries.Add(new PlayLogEntry(kind, _inningChipText, sentence, sentenceColor, attackTeamName,
+            runsScored, isHighlight, _contentHeight, height));
 
         _contentHeight += height + RowGap;
         _content.sizeDelta = new Vector2(0f, _contentHeight);

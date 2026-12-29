@@ -1,10 +1,11 @@
 ﻿using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// ① 경기 전 화면. 대진 · 상대전적 · 선발 투수 · 양 팀 타순을 보여주고 경기를 시작한다 (명세 ① · 중계 그래픽 B안).
+/// ① 경기 전 화면. 대진 · 상대전적 · 선발 투수 · 양 팀 타순을 보여주고 경기를 시작한다 (명세 ① · 중계 그래픽 B안). 선수를 누르면 카드 상세가 뜬다.
 /// 대진 판은 양 끝에 팀 색 면과 반쯤 걸친 엠블럼, 가운데 VS 양옆에 로고를 둔다. 팀 이름은 판 아래 귀퉁이에 선다
 /// </summary>
 public class PreGameScreen : UiScreenBehaviour
@@ -19,8 +20,12 @@ public class PreGameScreen : UiScreenBehaviour
     private const float StarterCardWidth = 124f;
     private const float StarterCardLift = 22f;
     private const float StarterTextInset = 184f;
+    private const float StarterButtonWidth = 400f;
     private const float LineupTop = 628f;
-    private const float LineupGap = 16f;
+    private const float TagFontSize = 28f;
+    private const float Gap = 16f;
+    private const float LobbyWidth = 300f;
+    private const float LobbyFontSize = 42f;
     private const float CtaHeight = 160f;
     private const float CtaBottom = 36f;
     private const float CtaFontSize = 50f;
@@ -47,18 +52,30 @@ public class PreGameScreen : UiScreenBehaviour
     [SerializeField] private TextMeshProUGUI _homeStarterRole;
     [SerializeField] private TextMeshProUGUI _awayStarterOvr;
     [SerializeField] private TextMeshProUGUI _homeStarterOvr;
-    [SerializeField] private MatchLineupColumnView _awayColumn;
-    [SerializeField] private MatchLineupColumnView _homeColumn;
+    [SerializeField] private Button _awayStarterButton;
+    [SerializeField] private Button _homeStarterButton;
+    [SerializeField] private MatchLineupTableView _lineup;
     [SerializeField] private LobbyMenuTileView _startTile;
+    [SerializeField] private LobbyMenuTileView _lobbyTile;
 
     private Action _onStart;
+    private Action _onBackToLobby;
+    private Action<int, bool> _onOpenCard;
+    private int _awayStarterId;
+    private int _homeStarterId;
+    private bool _isPlayerHome;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
     /// </summary>
-    public void Initialize(Action onStart)
+    public void Initialize(Action onStart, Action onBackToLobby, Action<int, bool> onOpenCard)
     {
         _onStart = onStart;
+        _onBackToLobby = onBackToLobby;
+        _onOpenCard = onOpenCard;
+        _awayStarterCard.SetClickHandler(OnAwayStarterClicked);
+        _homeStarterCard.SetClickHandler(OnHomeStarterClicked);
+        _lineup.SetSelectHandler(onOpenCard);
     }
 
     /// <summary>
@@ -75,18 +92,22 @@ public class PreGameScreen : UiScreenBehaviour
         _tierText.text = $"{LeagueTierNames.Get(season.Tier)} 리그";
         _progressText.text = $"{season.CurrentDayIndex + 1} / {season.TotalDayCount}";
 
-        bool isPlayerHome = game.HomeTeamName == playerTeamName;
+        PitcherSnapshot awayStarter = context.AwayPitchers[SimulationContext.StartingPitcherSlot];
+        PitcherSnapshot homeStarter = context.HomePitchers[SimulationContext.StartingPitcherSlot];
 
-        SetTeams(game.AwayTeamName, game.HomeTeamName, isPlayerHome);
+        _isPlayerHome = context.IsPlayerHome;
+        _awayStarterId = awayStarter.InstanceId;
+        _homeStarterId = homeStarter.InstanceId;
+
+        SetTeams(game.AwayTeamName, game.HomeTeamName, _isPlayerHome);
         _headToHeadText.text = BuildHeadToHeadText(season, game, playerTeamName);
 
         SetStarter(_awayStarterCard, _awayStarterName, _awayStarterRole, _awayStarterOvr,
-            context.AwayPitchers[SimulationContext.StartingPitcherSlot], !isPlayerHome);
+            awayStarter, !_isPlayerHome);
         SetStarter(_homeStarterCard, _homeStarterName, _homeStarterRole, _homeStarterOvr,
-            context.HomePitchers[SimulationContext.StartingPitcherSlot], isPlayerHome);
+            homeStarter, _isPlayerHome);
 
-        _awayColumn.Fill(game.AwayTeamName, context.AwayLineup, !isPlayerHome);
-        _homeColumn.Fill(game.HomeTeamName, context.HomeLineup, isPlayerHome);
+        _lineup.Fill(game.AwayTeamName, game.HomeTeamName, context);
 
         PlayEntranceEffect();
     }
@@ -94,6 +115,9 @@ public class PreGameScreen : UiScreenBehaviour
     protected override void BindEvents()
     {
         Bind(_startTile.Button, OnStartClicked);
+        Bind(_lobbyTile.Button, OnLobbyClicked);
+        Bind(_awayStarterButton, OnAwayStarterClicked);
+        Bind(_homeStarterButton, OnHomeStarterClicked);
     }
 
     protected override void Build()
@@ -108,20 +132,23 @@ public class PreGameScreen : UiScreenBehaviour
         BuildVersusPanel();
         BuildStarterPanel();
 
-        float columnWidth = (PanelWidth - LineupGap) * 0.5f;
-        float lineupBottom = CtaBottom + CtaHeight + SideMargin;
+        _lineup = MatchLineupTableView.Bake(Root, PanelWidth);
+        UiBuilder.Stretch(_lineup.Root, SideMargin, LineupTop, SideMargin, CtaBottom + CtaHeight + Gap);
 
-        _awayColumn = MatchLineupColumnView.Bake(Root, "AwayLineup", "원정 타순", SideMargin, columnWidth, LineupTop, lineupBottom);
-        _homeColumn = MatchLineupColumnView.Bake(Root, "HomeLineup", "홈 타순", SideMargin + columnWidth + LineupGap, columnWidth, LineupTop, lineupBottom);
+        _lobbyTile = LobbyMenuTileView.Create(Root, "LobbyButton", "로비로", "lobby",
+            new Vector2(LobbyWidth, CtaHeight), LobbyFontSize, false, OnLobbyClicked, true);
+        PlaceBottom(_lobbyTile.Root, SideMargin);
 
         _startTile = LobbyMenuTileView.Create(Root, "StartButton", "경기 시작", CtaIcon,
-            new Vector2(PanelWidth, CtaHeight), CtaFontSize, true, OnStartClicked, true);
+            new Vector2(PanelWidth - LobbyWidth - Gap, CtaHeight), CtaFontSize, true, OnStartClicked, true);
+        PlaceBottom(_startTile.Root, SideMargin + LobbyWidth + Gap);
+    }
 
-        RectTransform startRect = _startTile.Root;
-
-        startRect.anchorMin = startRect.anchorMax = new Vector2(0.5f, 0f);
-        startRect.pivot = new Vector2(0.5f, 0f);
-        startRect.anchoredPosition = new Vector2(0f, CtaBottom);
+    //화면 아래 기준 배치. 크기는 칸이 이미 들고 있다
+    private static void PlaceBottom(RectTransform rect, float x)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(x, CtaBottom);
     }
 
     //대진 판: 팀 색 면 · 걸친 엠블럼 · 로고 VS 로고 · 상대전적 · 아래 귀퉁이 팀 이름
@@ -153,21 +180,21 @@ public class PreGameScreen : UiScreenBehaviour
         _headToHeadText = UiBuilder.CreateText(rect, "HeadToHead", 28f, UiPalette.Text2, TextAlignmentOptions.Center);
         UiBuilder.Place(_headToHeadText.rectTransform, (PanelWidth - 400f) * 0.5f, 176f, 400f, 40f);
 
-        TextMeshProUGUI awayTag = UiBuilder.CreateLabel(rect, "AwayTag", "AWAY", 24f, UiPalette.Text2);
-        UiBuilder.Place(awayTag.rectTransform, 36f, 136f, 110f, 30f);
+        TextMeshProUGUI awayTag = UiBuilder.CreateLabel(rect, "AwayTag", "AWAY", TagFontSize, UiPalette.Text2);
+        UiBuilder.Place(awayTag.rectTransform, 36f, 132f, 110f, 34f);
 
-        _awayMyTeamTag = UiBuilder.CreateLabel(rect, "AwayMyTeam", "MY TEAM", 24f, UiPalette.AccentGold);
-        UiBuilder.Place(_awayMyTeamTag.rectTransform, 140f, 136f, 170f, 30f);
+        _awayMyTeamTag = UiBuilder.CreateLabel(rect, "AwayMyTeam", "MY TEAM", TagFontSize, UiPalette.AccentGold);
+        UiBuilder.Place(_awayMyTeamTag.rectTransform, 146f, 132f, 170f, 34f);
 
         _awayNameText = UiBuilder.CreateText(rect, "AwayName", 52f, UiPalette.Text1);
         UiBuilder.Place(_awayNameText.rectTransform, 36f, 168f, 280f, 60f);
         _awayNameText.fontStyle = FontStyles.Bold;
 
-        TextMeshProUGUI homeTag = UiBuilder.CreateLabel(rect, "HomeTag", "HOME", 24f, UiPalette.Text2, TextAlignmentOptions.Right);
-        UiBuilder.PlaceRight(homeTag.rectTransform, 36f, 136f, 110f, 30f);
+        TextMeshProUGUI homeTag = UiBuilder.CreateLabel(rect, "HomeTag", "HOME", TagFontSize, UiPalette.Text2, TextAlignmentOptions.Right);
+        UiBuilder.PlaceRight(homeTag.rectTransform, 36f, 132f, 110f, 34f);
 
-        _homeMyTeamTag = UiBuilder.CreateLabel(rect, "HomeMyTeam", "MY TEAM", 24f, UiPalette.AccentGold, TextAlignmentOptions.Right);
-        UiBuilder.PlaceRight(_homeMyTeamTag.rectTransform, 140f, 136f, 170f, 30f);
+        _homeMyTeamTag = UiBuilder.CreateLabel(rect, "HomeMyTeam", "MY TEAM", TagFontSize, UiPalette.AccentGold, TextAlignmentOptions.Right);
+        UiBuilder.PlaceRight(_homeMyTeamTag.rectTransform, 146f, 132f, 170f, 34f);
 
         _homeNameText = UiBuilder.CreateText(rect, "HomeName", 52f, UiPalette.Text1, TextAlignmentOptions.Right);
         UiBuilder.PlaceRight(_homeNameText.rectTransform, 36f, 168f, 280f, 60f);
@@ -182,10 +209,13 @@ public class PreGameScreen : UiScreenBehaviour
 
         UiBuilder.Place(rect, SideMargin, StarterTop, PanelWidth, StarterHeight);
 
-        TextMeshProUGUI label = UiBuilder.CreateText(rect, "StarterLabel", 30f, UiPalette.Text2, TextAlignmentOptions.Center);
+        TextMeshProUGUI label = UiBuilder.CreateText(rect, "StarterLabel", 38f, UiPalette.Text2, TextAlignmentOptions.Center);
         UiBuilder.Place(label.rectTransform, (PanelWidth - 300f) * 0.5f, 0f, 300f, StarterHeight);
         label.text = "선발 투수";
         label.characterSpacing = 4f;
+
+        _awayStarterButton = CreateStarterButton(rect, "AwayStarterButton", 0f, OnAwayStarterClicked);
+        _homeStarterButton = CreateStarterButton(rect, "HomeStarterButton", PanelWidth - StarterButtonWidth, OnHomeStarterClicked);
 
         _awayStarterCard = CreateStarterCard("AwayStarterCard", SideMargin + 32f);
         _homeStarterCard = CreateStarterCard("HomeStarterCard", SideMargin + PanelWidth - 32f - StarterCardWidth);
@@ -207,6 +237,22 @@ public class PreGameScreen : UiScreenBehaviour
 
         _homeStarterOvr = BroadcastPanel.CreateNumber(rect, "HomeStarterOvr", 66f, UiPalette.Text1, TextAlignmentOptions.MidlineRight);
         UiBuilder.PlaceRight(_homeStarterOvr.rectTransform, StarterTextInset, 112f, 160f, 72f);
+    }
+
+    //선발 한 명의 카드 · 글자 자리 전체를 누를 수 있는 투명한 버튼
+    private static Button CreateStarterButton(RectTransform panel, string name, float x, UnityAction onClick)
+    {
+        Image touchArea = UiBuilder.CreateImage(panel, name, Color.clear);
+        UiBuilder.Place(touchArea.rectTransform, x, 0f, StarterButtonWidth, StarterHeight);
+        touchArea.raycastTarget = true;
+
+        Button button = touchArea.gameObject.AddComponent<Button>();
+
+        button.targetGraphic = touchArea;
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(onClick);
+
+        return button;
     }
 
     //판 위쪽으로 살짝 걸친 카드. 판 밖이라 판 모양에 잘리지 않는다
@@ -266,8 +312,7 @@ public class PreGameScreen : UiScreenBehaviour
         UiEffects.Pop(_homeLogo.Root, 0.6f, 0.34f, 0.08f);
         UiEffects.Pop(_awayStarterCard.Root, 0.82f, 0.3f, 0.12f);
         UiEffects.Pop(_homeStarterCard.Root, 0.82f, 0.3f, 0.16f);
-        _awayColumn.PlayEntrance(0.18f);
-        _homeColumn.PlayEntrance(0.18f);
+        _lineup.PlayEntrance(0.18f);
     }
 
     //이번 리그에서 이 상대에게 거둔 전적
@@ -290,5 +335,23 @@ public class PreGameScreen : UiScreenBehaviour
     private void OnStartClicked()
     {
         _onStart?.Invoke();
+    }
+
+    //로비로 칸
+    private void OnLobbyClicked()
+    {
+        _onBackToLobby?.Invoke();
+    }
+
+    //원정 선발
+    private void OnAwayStarterClicked()
+    {
+        _onOpenCard?.Invoke(_awayStarterId, !_isPlayerHome);
+    }
+
+    //홈 선발
+    private void OnHomeStarterClicked()
+    {
+        _onOpenCard?.Invoke(_homeStarterId, _isPlayerHome);
     }
 }

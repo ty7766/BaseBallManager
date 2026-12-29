@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 교체 화면 선수 한 줄 (중계 그래픽 B안). 타순 · 포지션 · 얼굴 사진 · 이름 '연도 · 별 · OVR · 상태 꼬리표.
-/// 높이는 부모 줄 칸을 따라가고 내용은 세로 가운데에 선다. 고른 줄은 흰 테, 등판 중은 청록 테, 쓴 줄은 흐리게
+/// 교체 화면 선수 한 칸 (중계 그래픽 B안). 타순 · 실제 카드 · 이름 '연도 · 포지션과 별 · OVR · 상태 꼬리표.
+/// 카드는 칸 높이에 맞춰 커지고 내용은 세로 가운데에 선다. 고른 칸은 흰 테, 등판 중은 청록 테, 쓴 칸은 흐리게
 /// </summary>
 public class LineupRowView : UiWidgetBehaviour
 {
@@ -13,9 +13,15 @@ public class LineupRowView : UiWidgetBehaviour
     private const float StarSize = 22f;
     private const float StarGap = 3f;
     private const float RowInset = 4f;
-    private const float FaceWidth = 72f;
-    private const float FaceHeight = 90f;
-    private const float NameLeft = 184f;
+    //카드는 이 폭으로 조립하고 칸이 낮으면 줄여 띄운다. 카드 위아래로는 CardInset 만큼 비운다
+    private const float CardWidth = 132f;
+    private const float CardInset = 7f;
+    private const float OrderLeft = 6f;
+    private const float OrderWidth = 40f;
+    private const float PlainCardLeft = 14f;
+    private const float TextGap = 16f;
+    private const float PositionWidth = 46f;
+    private const float RightInset = 18f;
     private const float OvrWidth = 80f;
     private const float TagWidth = 130f;
     //선형 색 공간에서 흰 저알파는 생각보다 밝게 뜬다
@@ -28,7 +34,8 @@ public class LineupRowView : UiWidgetBehaviour
     [SerializeField] private CanvasGroup _content;
     [SerializeField] private TextMeshProUGUI _slotText;
     [SerializeField] private TextMeshProUGUI _positionText;
-    [SerializeField] private PlayerFaceView _face;
+    [SerializeField] private CardView _card;
+    [SerializeField] private RectTransform _texts;
     [SerializeField] private TextMeshProUGUI _nameText;
     [SerializeField] private TextMeshProUGUI _ovrText;
     [SerializeField] private TextMeshProUGUI _stateTagText;
@@ -38,14 +45,14 @@ public class LineupRowView : UiWidgetBehaviour
     private Action _onClick;
 
     /// <summary>
-    /// 위젯을 조립한다. 부모 높이를 slotCount 칸으로 나눈 index 번째 칸에 선다 (프리팹 베이크 시점)
+    /// 위젯을 조립한다. 부모 높이를 slotCount 칸으로 나눈 index 번째 칸에 선다. hasOrder 면 왼쪽에 타순 자리를 둔다 (프리팹 베이크 시점)
     /// </summary>
-    public static LineupRowView Bake(Transform parent, int index, int slotCount, float width)
+    public static LineupRowView Bake(Transform parent, int index, int slotCount, bool hasOrder)
     {
         LineupRowView view = CreateNode<LineupRowView>(parent, "LineupRow");
 
         UiBuilder.PlaceRowSlot(view.Root, index, slotCount);
-        view.BuildWidget(width);
+        view.BuildWidget(hasOrder);
 
         return view;
     }
@@ -86,7 +93,8 @@ public class LineupRowView : UiWidgetBehaviour
         _positionText.text = string.Empty;
         _nameText.text = label;
         _ovrText.text = string.Empty;
-        _face.SetEmpty();
+        FitCard();
+        _card.SetEmpty(string.Empty);
 
         HideStars();
         SetState(UiRowState.Empty);
@@ -103,7 +111,7 @@ public class LineupRowView : UiWidgetBehaviour
         _background.color = UiPalette.WithAlpha(Color.white, selected ? SelectedFillAlpha : NormalFillAlpha);
         _border.gameObject.SetActive(selected || pitching);
         _border.color = pitching ? UiPalette.StatePitching : UiPalette.ButtonPrimary;
-        _content.alpha = state == UiRowState.Used ? UsedContentAlpha : 1f;
+        _content.alpha = state == UiRowState.Used || state == UiRowState.Locked ? UsedContentAlpha : 1f;
         _nameText.color = state == UiRowState.Empty ? UiPalette.TextOff : UiPalette.Text1;
 
         _stateTagText.gameObject.SetActive(state == UiRowState.Used || pitching);
@@ -117,7 +125,7 @@ public class LineupRowView : UiWidgetBehaviour
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(float width)
+    private void BuildWidget(bool hasOrder)
     {
         _background = UiBuilder.CreateImage(Root, "Background", UiPalette.WithAlpha(Color.white, NormalFillAlpha),
             UiSprites.CutFillSmall, Image.Type.Sliced);
@@ -140,23 +148,24 @@ public class LineupRowView : UiWidgetBehaviour
         _content = content.gameObject.AddComponent<CanvasGroup>();
         _content.blocksRaycasts = false;
 
-        _slotText = BroadcastPanel.CreateNumber(content, "Slot", 30f, UiPalette.Text3);
-        UiBuilder.PlaceMiddle(_slotText.rectTransform, 6f, 0f, 36f, 44f);
+        _slotText = BroadcastPanel.CreateNumber(content, "Slot", 32f, UiPalette.Text3);
+        UiBuilder.PlaceMiddle(_slotText.rectTransform, OrderLeft, 0f, OrderWidth, 44f);
 
-        _positionText = UiBuilder.CreateText(content, "Position", 26f, UiPalette.Text2, TextAlignmentOptions.Center);
-        UiBuilder.PlaceMiddle(_positionText.rectTransform, 42f, 0f, 54f, 40f);
+        _card = CardView.Bake(content, CardWidth, false);
+        UiBuilder.PlaceMiddle(_card.Root, hasOrder ? OrderLeft + OrderWidth + 2f : PlainCardLeft, 0f, CardWidth, CardWidth * CardView.BaseHeight / CardView.BaseWidth);
 
-        _face = PlayerFaceView.Bake(content, FaceWidth, FaceHeight);
-        UiBuilder.PlaceMiddle(_face.Root, 100f, 0f, FaceWidth, FaceHeight);
+        _texts = UiBuilder.CreateRect(content, "Texts");
+        UiBuilder.Stretch(_texts, 0f, 0f, 0f, 0f);
 
-        float nameWidth = width - NameLeft - OvrWidth - 26f;
-
-        _nameText = UiBuilder.CreateText(content, "Name", 34f, UiPalette.Text1);
-        UiBuilder.PlaceMiddle(_nameText.rectTransform, NameLeft, 14f, nameWidth, 46f);
+        _nameText = UiBuilder.CreateText(_texts, "Name", 36f, UiPalette.Text1);
+        StretchLine(_nameText.rectTransform, 0f, OvrWidth + RightInset, 20f, 48f);
         _nameText.overflowMode = TextOverflowModes.Ellipsis;
 
-        RectTransform starRow = UiBuilder.CreateRect(content, "Stars");
-        UiBuilder.PlaceMiddle(starRow, NameLeft, -22f, MaxStars * (StarSize + StarGap), StarSize);
+        _positionText = UiBuilder.CreateText(_texts, "Position", 28f, UiPalette.Text2);
+        UiBuilder.PlaceMiddle(_positionText.rectTransform, 0f, -22f, PositionWidth, 36f);
+
+        RectTransform starRow = UiBuilder.CreateRect(_texts, "Stars");
+        UiBuilder.PlaceMiddle(starRow, PositionWidth + 4f, -22f, MaxStars * (StarSize + StarGap), StarSize);
 
         for (int i = 0; i < MaxStars; i++)
         {
@@ -165,15 +174,37 @@ public class LineupRowView : UiWidgetBehaviour
             _stars[i].gameObject.SetActive(false);
         }
 
-        _ovrText = BroadcastPanel.CreateNumber(content, "Ovr", 42f, UiPalette.Text1, TextAlignmentOptions.MidlineRight);
-        UiBuilder.PlaceMiddleRight(_ovrText.rectTransform, 18f, 8f, OvrWidth, 50f);
+        _ovrText = BroadcastPanel.CreateNumber(content, "Ovr", 46f, UiPalette.Text1, TextAlignmentOptions.MidlineRight);
+        UiBuilder.PlaceMiddleRight(_ovrText.rectTransform, RightInset, 18f, OvrWidth, 54f);
 
         _stateTagText = UiBuilder.CreateText(Root, "StateTag", 24f, UiPalette.Text3, TextAlignmentOptions.MidlineRight);
-        UiBuilder.PlaceMiddleRight(_stateTagText.rectTransform, 18f, -30f, TagWidth, 30f);
+        UiBuilder.PlaceMiddleRight(_stateTagText.rectTransform, RightInset, -22f, TagWidth, 30f);
         _stateTagText.gameObject.SetActive(false);
     }
 
-    //이름 · 얼굴 · OVR 을 채우고 기본 상태로 되돌린다. 내 카드만 별 · 카드 종류 색 OVR
+    //왼쪽 · 오른쪽 여백만 두고 폭을 채우는 세로 가운데 기준 한 줄
+    private static void StretchLine(RectTransform rect, float left, float right, float offsetY, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = new Vector2(left, offsetY - height * 0.5f);
+        rect.offsetMax = new Vector2(-right, offsetY + height * 0.5f);
+    }
+
+    //카드를 칸 높이에 맞춰 줄이고 글자를 카드 바로 옆에 세운다. 칸 높이는 기기 화면 비율마다 다르다
+    private void FitCard()
+    {
+        float fullHeight = CardWidth * CardView.BaseHeight / CardView.BaseWidth;
+        float scale = Mathf.Min(1f, (Root.rect.height - (RowInset + CardInset) * 2f) / fullHeight);
+        RectTransform card = _card.Root;
+
+        card.localScale = new Vector3(scale, scale, 1f);
+        _card.SetDisplayWidth(CardWidth * scale);
+        _texts.offsetMin = new Vector2(card.anchoredPosition.x + CardWidth * scale + TextGap, 0f);
+    }
+
+    //이름 · 카드 · OVR 을 채우고 기본 상태로 되돌린다. 내 카드만 별 · 카드 종류 색 OVR
     private void ApplyPlayer(string position, string name, int year, int snapshotId, int ovr, bool isPlayerCard)
     {
         _positionText.text = position;
@@ -181,17 +212,18 @@ public class LineupRowView : UiWidgetBehaviour
         _ovrText.text = ovr.ToString();
         _ovrText.color = UiPalette.Text1;
         HideStars();
+        FitCard();
 
         if (CardDisplayInfo.TryCreateForSnapshot(snapshotId, isPlayerCard, out CardDisplayInfo info))
         {
-            _face.SetCard(info);
+            _card.SetCard(info);
 
             if (isPlayerCard)
                 ShowCardGrade(info);
         }
         else
         {
-            _face.SetEmpty();
+            _card.SetEmpty(string.Empty);
         }
 
         SetState(UiRowState.Normal);

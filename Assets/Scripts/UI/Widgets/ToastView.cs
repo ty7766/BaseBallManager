@@ -8,13 +8,14 @@ using UnityEngine.UI;
 public class ToastView
 {
     private const float ShowSeconds = 2.2f;
-    //화면 아래에서 띄워 두는 높이
-    private const float RestBottom = 300f;
+    //화면 아래에서 띄워 두는 기본 높이
+    private const float DefaultBottom = 300f;
 
     //뒤에 무엇이 있어도 글자가 읽히게 비치지 않는 붉은 바탕
     private static readonly Color FailureBackground = Color.Lerp(UiPalette.BgPanel, UiPalette.StateOut, 0.45f);
 
     private readonly RectTransform _root;
+    private readonly float _restBottom;
     private readonly CanvasGroup _group;
     private readonly Image _background;
     private readonly TextMeshProUGUI _messageText;
@@ -24,14 +25,15 @@ public class ToastView
     private float _remainingSeconds;
     private bool _hiding;
 
-    public ToastView(Transform parent)
+    public ToastView(Transform parent, float restBottom = DefaultBottom)
     {
+        _restBottom = restBottom;
         _root = UiBuilder.CreateRect(parent, "Toast");
 
         _root.anchorMin = new Vector2(0.5f, 0f);
         _root.anchorMax = new Vector2(0.5f, 0f);
         _root.pivot = new Vector2(0.5f, 0f);
-        _root.anchoredPosition = new Vector2(0f, RestBottom);
+        _root.anchoredPosition = new Vector2(0f, _restBottom);
         _root.sizeDelta = new Vector2(900f, 96f);
 
         _group = _root.gameObject.AddComponent<CanvasGroup>();
@@ -63,7 +65,7 @@ public class ToastView
         _root.SetAsLastSibling();
 
         UiAnimator.Cancel(_tween);
-        _root.anchoredPosition = new Vector2(0f, RestBottom);
+        _root.anchoredPosition = new Vector2(0f, _restBottom);
         _tween = UiEffects.SlideUp(_root, _group, 40f, 0.24f);
     }
 

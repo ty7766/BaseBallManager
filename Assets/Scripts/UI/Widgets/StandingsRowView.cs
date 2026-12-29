@@ -4,15 +4,17 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 순위표 한 줄. 순위 · 로고 · 팀 · 승 · 패 · 무 · 승률 · 게임차. 머리줄도 같은 열 배치로 여기서 만든다
+/// 순위표 한 줄. 순위(가을 야구 순위는 금색) · 로고 · 팀 · 승 · 패 · 무 · 승률 · 게임차. 머리줄도 같은 열 배치로 여기서 만든다
 /// </summary>
 public class StandingsRowView : UiWidgetBehaviour
 {
     private const float SidePadding = 20f;
     private const float RankWidth = 64f;
-    private const float LogoLeft = 96f;
-    private const float LogoSize = 52f;
-    private const float TeamLeft = 162f;
+    private const float LogoLeft = 94f;
+    private const float LogoSize = 66f;
+    private const float TeamLeft = 176f;
+    //가을 야구에 나가는 마지막 순위
+    private const int PostSeasonRankCount = 5;
     //선형 색 공간에서 흰 저알파는 생각보다 밝게 뜬다
     private const float StripeAlpha = 0.015f;
     private const float MyTeamAlpha = 0.045f;
@@ -67,6 +69,7 @@ public class StandingsRowView : UiWidgetBehaviour
         TeamRecord record = standing.Record;
 
         _rankText.text = NumberTexts.Get(standing.Rank);
+        _rankText.color = standing.Rank <= PostSeasonRankCount ? UiPalette.AccentGold : UiPalette.Text2;
         _teamText.text = record.TeamName;
         _teamText.color = isPlayerTeam ? UiPalette.AccentGold : UiPalette.Text1;
         _logo.SetTeam(record.TeamName);

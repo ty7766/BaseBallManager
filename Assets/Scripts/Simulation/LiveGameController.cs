@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -6,6 +7,11 @@ using UnityEngine;
 /// </summary>
 public class LiveGameController : MonoBehaviour, IGameInterruptHandler
 {
+    /// <summary>
+    /// 예약한 교체가 실제로 경기에 들어갔다
+    /// </summary>
+    public event Action SubstitutionApplied;
+
     /// <summary>
     /// 예약된 투수 교체가 없음을 나타내는 값
     /// </summary>
@@ -23,7 +29,7 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
 
     //예약이 하나도 없는 타석에서 매번 새 객체를 만들지 않도록 재사용하는 빈 지시
     private static readonly InterruptDecision EmptyDecision =
-        new InterruptDecision(NoPitcherSubstitution, System.Array.Empty<HitterSubstitution>());
+        new InterruptDecision(NoPitcherSubstitution, Array.Empty<HitterSubstitution>());
 
     private readonly List<HitterSubstitution> _pendingHitterSubs = new List<HitterSubstitution>();
     private int _pendingPitcherSlot = NoPitcherSubstitution;
@@ -48,6 +54,14 @@ public class LiveGameController : MonoBehaviour, IGameInterruptHandler
         ClearReservations();
 
         return decision;
+    }
+
+    /// <summary>
+    /// 넘긴 예약 중 하나라도 반영되면 시뮬이 호출한다
+    /// </summary>
+    public void OnSubstitutionApplied()
+    {
+        SubstitutionApplied?.Invoke();
     }
 
     /// <summary>

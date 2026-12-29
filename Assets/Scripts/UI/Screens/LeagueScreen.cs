@@ -20,15 +20,21 @@ public class LeagueScreen : UiScreenBehaviour
     private const float MenuHeight = 150f;
     private const float MenuFontSize = 36f;
     private const float ModeHeight = 120f;
-    private const float NextGameTop = 120f;
-    private const float NextGameHeight = 196f;
-    private const float NextGameLogoSize = 112f;
-    private const float NextGameTextLeft = 166f;
-    private const float StandingsTop = 340f;
+    private const float TierEmblemSize = 108f;
+    private const float TierTextLeft = 132f;
+    private const float NextGameTop = 128f;
+    private const float NextGameHeight = 212f;
+    private const float NextGameLogoSize = 146f;
+    private const float NextGameTextLeft = 200f;
+    private const float MessageTextLeft = 32f;
+    private const float StandingsTop = 356f;
+    private const float NoticeFontSize = 28f;
+    private const float SideFontSize = 36f;
     private const float OpponentFieldRatio = 0.55f;
     private const float SwitchWidth = 400f;
     private const float SwitchHeight = 84f;
 
+    [SerializeField] private Image _tierEmblem;
     [SerializeField] private TextMeshProUGUI _tierText;
     [SerializeField] private TextMeshProUGUI _progressText;
     [SerializeField] private Image _opponentField;
@@ -82,6 +88,8 @@ public class LeagueScreen : UiScreenBehaviour
 
         _remainingGameCount = season == null ? 0 : season.TotalDayCount - season.CurrentDayIndex;
 
+        _tierEmblem.enabled = season != null;
+
         if (season == null)
         {
             _tierText.text = "리그";
@@ -91,6 +99,7 @@ public class LeagueScreen : UiScreenBehaviour
             return;
         }
 
+        _tierEmblem.sprite = UiSprites.Get(LeagueTierNames.GetEmblemPath(LeagueTierNames.GetGroup(season.Tier)));
         _tierText.text = $"{LeagueTierNames.Get(season.Tier)} 리그";
         _progressText.text = $"{season.CurrentDayIndex} / {season.TotalDayCount} 경기";
 
@@ -156,8 +165,12 @@ public class LeagueScreen : UiScreenBehaviour
 
     protected override void Build()
     {
+        _tierEmblem = UiBuilder.CreateImage(Root, "TierEmblem", Color.white);
+        _tierEmblem.preserveAspect = true;
+        UiBuilder.Place(_tierEmblem.rectTransform, 18f, 10f, TierEmblemSize, TierEmblemSize);
+
         _tierText = UiBuilder.CreateText(Root, "Tier", 48f, UiPalette.Text1);
-        UiBuilder.Place(_tierText.rectTransform, 32f, 36f, 600f, 56f);
+        UiBuilder.Place(_tierText.rectTransform, TierTextLeft, 36f, 560f, 56f);
         _tierText.fontStyle = FontStyles.Bold;
 
         _progressText = BroadcastPanel.CreateNumber(Root, "Progress", 34f, UiPalette.Text2, TextAlignmentOptions.Right);
@@ -208,18 +221,18 @@ public class LeagueScreen : UiScreenBehaviour
         _opponentEdgeEmblem = BroadcastPanel.CreateEdgeEmblem(rect, "OpponentEdgeEmblem");
 
         _opponentLogo = TeamEmblemView.Bake(rect, NextGameLogoSize);
-        UiBuilder.PlaceMiddle(_opponentLogo.Root, 30f, 0f, NextGameLogoSize, NextGameLogoSize);
+        UiBuilder.PlaceMiddle(_opponentLogo.Root, 28f, 0f, NextGameLogoSize, NextGameLogoSize);
 
-        _nextLabelText = UiBuilder.CreateText(rect, "NextLabel", 26f, UiPalette.Text2);
-        UiBuilder.Place(_nextLabelText.rectTransform, NextGameTextLeft, 30f, 400f, 34f);
+        _nextLabelText = UiBuilder.CreateText(rect, "NextLabel", 32f, UiPalette.Text2);
+        UiBuilder.Place(_nextLabelText.rectTransform, NextGameTextLeft, 26f, 400f, 42f);
         _nextLabelText.characterSpacing = 2f;
 
         _nextGameText = UiBuilder.CreateText(rect, "NextGame", 48f, UiPalette.Text1);
-        UiBuilder.Place(_nextGameText.rectTransform, NextGameTextLeft, 66f, 600f, 60f);
+        UiBuilder.Place(_nextGameText.rectTransform, NextGameTextLeft, 72f, 600f, 60f);
         _nextGameText.fontStyle = FontStyles.Bold;
 
-        _noticeText = UiBuilder.CreateText(rect, "Notice", 28f, UiPalette.Text2);
-        UiBuilder.Place(_noticeText.rectTransform, NextGameTextLeft, 132f, 700f, 40f);
+        _noticeText = UiBuilder.CreateText(rect, "Notice", NoticeFontSize, UiPalette.Text2);
+        UiBuilder.Place(_noticeText.rectTransform, NextGameTextLeft, 142f, 800f, 44f);
     }
 
     //교체 모드 판: 왼쪽 "교체 모드" + 설명, 오른쪽 수동 · 자동 슬라이드 스위치
@@ -279,8 +292,10 @@ public class LeagueScreen : UiScreenBehaviour
 
         _nextLabelText.text = "다음 경기";
         _nextGameText.text = $"vs {opponent}";
-        _noticeText.text = isPlayerHome ? "홈 경기" : "원정 경기";
+        _noticeText.text = isPlayerHome ? "HOME" : "AWAY";
+        _noticeText.fontSize = SideFontSize;
 
+        MoveNextGameTexts(NextGameTextLeft);
         _opponentLogo.SetVisible(true);
         _opponentLogo.SetTeam(opponent);
         BroadcastPanel.PaintTeamField(_opponentField, opponent);
@@ -293,10 +308,26 @@ public class LeagueScreen : UiScreenBehaviour
         _nextLabelText.text = label;
         _nextGameText.text = title;
         _noticeText.text = notice;
+        _noticeText.fontSize = NoticeFontSize;
 
+        MoveNextGameTexts(MessageTextLeft);
         _opponentLogo.SetVisible(false);
         _opponentField.color = Color.clear;
         _opponentEdgeEmblem.enabled = false;
+    }
+
+    //다음 경기 판의 글자 세 줄을 옮긴다. 로고가 없을 때는 왼쪽 끝에 붙인다
+    private void MoveNextGameTexts(float left)
+    {
+        MoveTextLeft(_nextLabelText.rectTransform, left);
+        MoveTextLeft(_nextGameText.rectTransform, left);
+        MoveTextLeft(_noticeText.rectTransform, left);
+    }
+
+    //높이는 두고 왼쪽 위치만 바꾼다
+    private static void MoveTextLeft(RectTransform rect, float left)
+    {
+        rect.anchoredPosition = new Vector2(left, rect.anchoredPosition.y);
     }
 
     //경기 시작 칸

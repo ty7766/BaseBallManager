@@ -49,6 +49,7 @@ public static class UiSprites
     public const string IconClub = "Lobby/Icons/icon_club";
     public const string CardStarBack = "Card/card_star_back";
     public const string CardStarFill = "Card/card_star_fill";
+    public const string LockClosed = "Card/lock_closed";
     public const string CardSlotEmpty = "Card/card_slot_empty";
     public const string CardFill = "Card/card_fill";
     public const string CardFrame = "Card/card_frame";

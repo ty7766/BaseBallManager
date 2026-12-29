@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 팀 선택 칸 하나. 팀 색이 살짝 밴 불투명 버튼 바탕 위에 왼쪽에서 칸 80% 까지 옅어지는 팀 색을 깔고, 엠블럼을 왼쪽 끝에 반쯤 걸쳐 흐리게 둔다.
-/// 고르면 엠블럼이 제 색으로 또렷해진다
+/// 고르면 엠블럼이 제 색으로 또렷해진다. 경기 후 화면의 AWAY · HOME 탭도 이 칸을 쓴다
 /// </summary>
 public class TeamSelectButtonView : UiWidgetBehaviour
 {
@@ -20,6 +20,11 @@ public class TeamSelectButtonView : UiWidgetBehaviour
     private static readonly Color EmblemTint = new Color(0.35f, 0.35f, 0.35f, 0.35f);
     //고르면 엠블럼 제 색을 그대로 띄운다. 흰 부분이 없는 엠블럼(LG)도 회색으로 누르지 않아야 또렷해진다
     private static readonly Color EmblemSelectedTint = new Color(1f, 1f, 1f, 0.75f);
+
+    /// <summary>
+    /// 칸의 버튼 (프리팹 인스턴스에서 핸들러를 다시 건다)
+    /// </summary>
+    public Button Button => _button;
 
     [SerializeField] private float _height;
     [SerializeField] private Button _button;
@@ -59,11 +64,11 @@ public class TeamSelectButtonView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 팀 이름 · 팀 색 · 엠블럼을 채운다. 엠블럼 그림이 없으면 색과 이름만 보인다
+    /// 팀 이름 · 팀 색 · 엠블럼을 채운다. label 을 주면 팀 이름 대신 쓴다. 엠블럼 그림이 없으면 색과 글자만 보인다
     /// </summary>
-    public void SetTeam(string teamName)
+    public void SetTeam(string teamName, string label = null)
     {
-        _label.text = teamName;
+        _label.text = label ?? teamName;
         TeamColorBackdrop.Paint(_base, _tint, teamName);
 
         Sprite emblem = UiSprites.GetTeamEmblem(teamName);

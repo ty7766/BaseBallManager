@@ -11,6 +11,8 @@ public class AppFlowController : MonoBehaviour
 {
     //화면이 나타난 뒤 창(구단 레벨 업 · 닉네임)을 띄우기까지의 시간. 나타나는 중에 찍으면 흐린 배경이 비어 보인다
     private const float PopupDelay = 0.35f;
+    //교체 완료 안내는 예약 안내 바로 아래 줄에 뜬다
+    private const float SubstitutionToastBottom = 192f;
 
     private UiRouter _router;
     private GamePlaybackDriver _driver;
@@ -18,6 +20,7 @@ public class AppFlowController : MonoBehaviour
     private LiveGameController _interruptController;
     private RectTransform _canvasRoot;
     private ToastView _toast;
+    private ToastView _substitutionToast;
     private UiEffectLayer _effectLayer;
     private AppBackdrop _backdrop;
     //재화 설명 창. 어느 화면에서 눌러도 이것 하나를 띄운다. 처음 누를 때 만든다
@@ -35,6 +38,7 @@ public class AppFlowController : MonoBehaviour
     private TeamSelectScreen _teamSelectScreen;
     private StartingSignatureScreen _startingSignatureScreen;
     private LobbyScreen _lobbyScreen;
+    private LeagueSelectScreen _leagueSelectScreen;
     private LeagueScreen _leagueScreen;
     private PreGameScreen _preGameScreen;
     private LiveGameScreen _liveGameScreen;
@@ -65,6 +69,7 @@ public class AppFlowController : MonoBehaviour
 
         UiAnimator.Tick(deltaSeconds);
         _toast?.Tick(deltaSeconds);
+        _substitutionToast?.Tick(deltaSeconds);
 
         if (WasBackKeyPressed())
             GoBack();
@@ -82,6 +87,7 @@ public class AppFlowController : MonoBehaviour
         _driver.Finished -= OnPlaybackFinished;
         _consecutiveDriver.Progressed -= OnConsecutiveProgressed;
         _consecutiveDriver.Finished -= OnConsecutiveFinished;
+        _interruptController.SubstitutionApplied -= OnSubstitutionCompleted;
         CurrencyInfoTrigger.Requested -= ShowCurrencyInfo;
     }
 
@@ -107,6 +113,7 @@ public class AppFlowController : MonoBehaviour
         BuildScreens();
 
         _toast = new ToastView(canvasRoot);
+        _substitutionToast = new ToastView(canvasRoot, SubstitutionToastBottom);
 
         _effectLayer = new UiEffectLayer(canvasRoot);
         UiEffects.Layer = _effectLayer;
@@ -117,6 +124,7 @@ public class AppFlowController : MonoBehaviour
         _driver.Finished += OnPlaybackFinished;
         _consecutiveDriver.Progressed += OnConsecutiveProgressed;
         _consecutiveDriver.Finished += OnConsecutiveFinished;
+        _interruptController.SubstitutionApplied += OnSubstitutionCompleted;
         CurrencyInfoTrigger.Requested += ShowCurrencyInfo;
 
         ShowTitle();
@@ -164,7 +172,10 @@ public class AppFlowController : MonoBehaviour
         }
 
         if (_pauseScreen.gameObject.activeSelf)
+        {
+            _pauseScreen.HandleBack();
             return;
+        }
 
         if (_router.Current != null && _router.Current.HandleBack())
             return;
@@ -199,6 +210,7 @@ public class AppFlowController : MonoBehaviour
         _teamSelectScreen = _router.Create<TeamSelectScreen>("TeamSelectScreen");
         _startingSignatureScreen = _router.Create<StartingSignatureScreen>("StartingSignatureScreen");
         _lobbyScreen = _router.Create<LobbyScreen>("LobbyScreen");
+        _leagueSelectScreen = _router.Create<LeagueSelectScreen>("LeagueSelectScreen");
         _leagueScreen = _router.Create<LeagueScreen>("LeagueScreen");
         _preGameScreen = _router.Create<PreGameScreen>("PreGameScreen");
         _liveGameScreen = _router.Create<LiveGameScreen>("LiveGameScreen");
@@ -236,12 +248,13 @@ public class AppFlowController : MonoBehaviour
             () => ShowScreen(_achievementScreen)
         });
 
+        _leagueSelectScreen.Initialize(StartLeague, ShowLobby);
         _leagueScreen.Initialize(OnStartGameRequested, OnConsecutiveGamesRequested, OnToggleSubstitutionMode,
             OnClaimSeasonRewards, ShowLobby, () => ShowScreen(_postSeasonScreen));
-        _preGameScreen.Initialize(OnPreGameStart);
+        _preGameScreen.Initialize(OnPreGameStart, ShowLobby, OpenPlayerCardDetail);
         _liveGameScreen.Initialize(OnPauseRequested, OnSpeedRequested, OnSkipRequested);
-        _pauseScreen.Initialize(OnSubstitutionApplied, ClosePauseScreen);
-        _postGameScreen.Initialize(ShowLeague);
+        _pauseScreen.Initialize(OnSubstitutionReserved, ClosePauseScreen);
+        _postGameScreen.Initialize(ShowLeague, OnStartGameRequested);
         _consecutiveGameScreen.Initialize(ShowLeague);
         _postSeasonScreen.Initialize(ShowLobby, ShowToast, AnnounceClubLevelUp);
 
@@ -442,10 +455,12 @@ public class AppFlowController : MonoBehaviour
             GameFlowManager.Instance.AutoSave();
     }
 
-    //리그 입장. 라인업에 문제가 있으면 까닭을 알리고 막는다. 진행 중인 시즌이 없으면 최고 해금 티어로 새로 연다
+    //리그 입장. 라인업에 문제가 있으면 까닭을 알리고 막는다. 닫지 않은 시즌 · 포스트시즌이 있으면 그 화면으로, 없으면 난이도를 고르러 간다
     private void EnterLeague()
     {
-        if (LeagueManager.Instance == null || PlayerDataManager.Instance == null)
+        LeagueManager league = LeagueManager.Instance;
+
+        if (league == null || PlayerDataManager.Instance == null)
             return;
 
         string problem = LineUpProblem.Describe();
@@ -456,15 +471,28 @@ public class AppFlowController : MonoBehaviour
             return;
         }
 
-        LeagueManager.Instance.SetInterruptHandler(_interruptController);
+        league.SetInterruptHandler(_interruptController);
 
-        if (LeagueManager.Instance.IsSeasonRunning)
+        if (league.HasOpenSeason)
         {
             ShowLeague();
             return;
         }
 
-        if (!LeagueManager.Instance.StartLeague(PlayerDataManager.Instance.HighestUnlockedTier))
+        if (league.HasOpenPostSeason)
+        {
+            ShowScreen(_postSeasonScreen);
+            return;
+        }
+
+        _leagueSelectScreen.Refresh(PlayerDataManager.Instance.HighestUnlockedTier, league.GetGameCount);
+        _router.Show(_leagueSelectScreen);
+    }
+
+    //고른 난이도로 새 리그를 연다
+    private void StartLeague(LeagueTier tier)
+    {
+        if (LeagueManager.Instance == null || !LeagueManager.Instance.StartLeague(tier))
         {
             ShowToast("리그를 시작하지 못했습니다", false);
             return;
@@ -685,10 +713,16 @@ public class AppFlowController : MonoBehaviour
     }
 
     //교체 예약 후 재개
-    private void OnSubstitutionApplied()
+    private void OnSubstitutionReserved()
     {
         ClosePauseScreen();
         ShowToast("교체를 예약했습니다", true);
+    }
+
+    //예약한 교체가 경기에 들어갔다. 빠르게 이어지면 예약 안내가 아직 떠 있어 그 아래에 띄운다
+    private void OnSubstitutionCompleted()
+    {
+        _substitutionToast.Show("교체가 완료되었습니다", true);
     }
 
     //교체 화면을 닫고 경기를 이어 간다
@@ -725,6 +759,7 @@ public class AppFlowController : MonoBehaviour
         if (ClubLevelManager.Instance != null)
             _postGameScreen.ShowClubExp(ClubLevelManager.Instance.GetGainSince(startClubExp));
 
+        _postGameScreen.SetNextGameAvailable(LeagueManager.Instance.NextPlayerGame.HasValue);
         _postGameScreen.ShowMvp(LeagueManager.Instance.SelectMvp(boxScore, isPlayerHome));
 
         SaveLeagueProgress();
@@ -771,6 +806,15 @@ public class AppFlowController : MonoBehaviour
     {
         _cardDetailScreen.OpenFromMaster(cardId);
         _router.ShowOverlay(_cardDetailScreen);
+    }
+
+    //경기 화면에서 누른 선수의 상세. 내 카드는 보유 번호, 상대 카드는 카드 번호로 연다
+    private void OpenPlayerCardDetail(int snapshotId, bool isPlayerCard)
+    {
+        if (isPlayerCard)
+            OpenCardDetail(snapshotId);
+        else
+            OpenMasterCardDetail(snapshotId);
     }
 
     //상세에서 잠금을 바꿨을 수 있어 아래 화면을 다시 그린다. 사진은 아래 카드가 같이 쓰고 있어 로비로 갈 때 내린다
