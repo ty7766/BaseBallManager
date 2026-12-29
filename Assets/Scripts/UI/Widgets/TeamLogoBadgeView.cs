@@ -29,10 +29,12 @@ public class TeamLogoBadgeView : UiWidgetBehaviour
     /// </summary>
     public void ShowPlayerTeam()
     {
-        Sprite logo = PlayerDataManager.Instance == null ? null : UiSprites.GetTeamLogo(PlayerDataManager.Instance.PlayerTeamName);
+        string teamName = PlayerDataManager.Instance == null ? null : PlayerDataManager.Instance.PlayerTeamName;
+        Sprite logo = UiSprites.GetTeamLogo(teamName);
 
         _logo.sprite = logo != null ? logo : UiSprites.Get(UiSprites.IconClub);
         _logo.color = logo != null ? Color.white : UiPalette.BgPanel;
+        TeamLogoSizing.Apply(_logo, logo != null ? teamName : null);
     }
 
     //밝은 원판 → 로고

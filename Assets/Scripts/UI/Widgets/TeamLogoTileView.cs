@@ -34,7 +34,7 @@ public class TeamLogoTileView : UiWidgetBehaviour
     [SerializeField] private TextMeshProUGUI _label;
 
     /// <summary>
-    /// 칸을 만들어 부모 왼쪽 위 기준 자리에 놓는다. logoSize 는 보이는 로고 넓이의 제곱근
+    /// 칸을 만들어 부모 왼쪽 위 기준 자리에 놓는다. logoSize 는 팀별 배율을 걸기 전 로고의 긴 변
     /// </summary>
     public static TeamLogoTileView Create(Transform parent, string teamName, Rect place, float logoSize, UnityAction onClick)
     {
@@ -106,11 +106,12 @@ public class TeamLogoTileView : UiWidgetBehaviour
             _button.onClick.AddListener(onClick);
     }
 
-    //그림 여백을 뺀 부분의 넓이가 어느 로고나 같도록 키우고, 왼쪽 밖으로 밀어 너비의 LogoVisibleRatio 만 보이게 한다
+    //그림 여백을 뺀 부분을 팀별 배율에 맞춰 키우고, 왼쪽 밖으로 밀어 너비의 LogoVisibleRatio 만 보이게 한다
     private void FitLogo(Sprite logo)
     {
         Rect visible = GetVisibleRect(logo);
-        float scale = Mathf.Min(_logoSize / Mathf.Sqrt(visible.width * visible.height), _height * LogoMaxHeightRatio / visible.height);
+        float longSide = _logoSize * TeamLogoSizing.GetScale(_teamName);
+        float scale = Mathf.Min(longSide / Mathf.Max(visible.width, visible.height), _height * LogoMaxHeightRatio / visible.height);
         Vector2 size = logo.rect.size * scale;
         float left = -(visible.xMin + visible.width * (1f - LogoVisibleRatio)) * scale;
         float top = _height * 0.5f - (size.y - visible.center.y * scale);
