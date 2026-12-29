@@ -8,17 +8,23 @@ using UnityEngine;
 public class CardFilter
 {
     /// <summary>
-    /// 고른 조건 — 선수 타입(HitterOnly · PitcherOnly) · 등급 · 종류 · 팀. 비어 있는 항목은 검사하지 않는다
+    /// 투수 전체를 뜻하는 포지션 값. 선발 · 중계 · 마무리를 나누지 않는다
+    /// </summary>
+    public const string PitcherPosition = "P";
+
+    /// <summary>
+    /// 고른 조건 — 선수 타입(HitterOnly · PitcherOnly) · 등급 · 종류 · 포지션 · 팀. 비어 있는 항목은 검사하지 않는다
     /// </summary>
     public HashSet<PlayerTypeFilter> PlayerTypes { get; } = new HashSet<PlayerTypeFilter>();
     public HashSet<CardGrade> Grades { get; } = new HashSet<CardGrade>();
     public HashSet<CardType> Types { get; } = new HashSet<CardType>();
+    public HashSet<string> Positions { get; } = new HashSet<string>();
     public HashSet<string> TeamNames { get; } = new HashSet<string>();
 
     /// <summary>
     /// 고른 조건 수 (필터 버튼 배지)
     /// </summary>
-    public int SelectedCount => PlayerTypes.Count + Grades.Count + Types.Count + TeamNames.Count;
+    public int SelectedCount => PlayerTypes.Count + Grades.Count + Types.Count + Positions.Count + TeamNames.Count;
 
     /// <summary>
     /// 이 카드가 모든 항목을 통과하는지 판정
@@ -32,6 +38,9 @@ public class CardFilter
             return false;
 
         if (Types.Count > 0 && !Types.Contains(cardMasterData.CardType))
+            return false;
+
+        if (Positions.Count > 0 && !Positions.Contains(GetPosition(cardMasterData)))
             return false;
 
         if (TeamNames.Count > 0 && !TeamNames.Contains(cardMasterData.TeamName))
@@ -48,6 +57,7 @@ public class CardFilter
         PlayerTypes.Clear();
         Grades.Clear();
         Types.Clear();
+        Positions.Clear();
         TeamNames.Clear();
     }
 
@@ -66,6 +76,7 @@ public class CardFilter
         PlayerTypes.UnionWith(other.PlayerTypes);
         Grades.UnionWith(other.Grades);
         Types.UnionWith(other.Types);
+        Positions.UnionWith(other.Positions);
         TeamNames.UnionWith(other.TeamNames);
     }
 
@@ -73,6 +84,12 @@ public class CardFilter
     private static PlayerTypeFilter GetPlayerType(CardMasterData cardMasterData)
     {
         return cardMasterData is PitcherMasterData ? PlayerTypeFilter.PitcherOnly : PlayerTypeFilter.HitterOnly;
+    }
+
+    //타자는 카드에 적힌 포지션 그대로, 투수는 모두 하나로 묶는다
+    private static string GetPosition(CardMasterData cardMasterData)
+    {
+        return cardMasterData is PitcherMasterData ? PitcherPosition : cardMasterData.Position;
     }
 }
 

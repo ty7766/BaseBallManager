@@ -16,6 +16,7 @@ public class CardDetailScreen : UiScreenBehaviour
     //뽑기 결과 카드가 문구 뒤에 비치므로 거의 다 가린다
     private const float DimAlpha = 0.985f;
     private const string HintFront = "카드를 누르면 뒷면 · 왼쪽 아래 자물쇠로 잠금";
+    private const string HintFrontUnowned = "카드를 누르면 뒷면을 볼 수 있습니다";
     private const string HintBack = "다시 누르면 앞면으로 돌아갑니다";
 
     [SerializeField] private CardView _cardView;
@@ -24,6 +25,7 @@ public class CardDetailScreen : UiScreenBehaviour
     private Action _onClose;
     private Action<string, bool> _onNotify;
     private int _instanceId = InventoryManager.InvalidInstanceId;
+    private string _frontHint = HintFront;
     private bool _showBack;
 
     /// <summary>
@@ -36,26 +38,32 @@ public class CardDetailScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 카드 1장을 띄운다. 조회에 실패하면 아무것도 하지 않는다
+    /// 보유 카드 1장을 띄운다. 조회에 실패하면 아무것도 하지 않는다
     /// </summary>
     public void Open(int instanceId)
     {
         if (!CardDisplayInfo.TryCreate(instanceId, out CardDisplayInfo info))
             return;
 
-        _instanceId = instanceId;
-        _showBack = false;
+        _cardView.SetLockToggleHandler(ToggleLock);
+        ShowCard(info, HintFront);
+    }
 
-        _cardView.SetFlipped(false);
-        _hintText.text = HintFront;
-        _cardView.SetCard(info);
-        _cardView.PlayAppear();
+    /// <summary>
+    /// 보유하지 않은 카드 1장을 강화 · 훈련 없는 기본 상태로 띄운다. 자물쇠는 없다
+    /// </summary>
+    public void OpenFromMaster(int cardId)
+    {
+        if (!CardDisplayInfo.TryCreateFromMaster(cardId, out CardDisplayInfo info))
+            return;
+
+        _cardView.SetLockToggleHandler(null);
+        ShowCard(info, HintFrontUnowned);
     }
 
     protected override void BindEvents()
     {
         _cardView.SetClickHandler(Flip);
-        _cardView.SetLockToggleHandler(ToggleLock);
         BindButton("CloseButton", OnCloseClicked);
         BindButton("BackButton", OnCloseClicked);
     }
@@ -69,7 +77,6 @@ public class CardDetailScreen : UiScreenBehaviour
         _cardView = CardView.Bake(Root, CardWidth);
         UiBuilder.Place(_cardView.Root, (UiBuilder.DesignSize.x - CardWidth) * 0.5f, CardTop, CardWidth, CardHeight);
         _cardView.SetClickHandler(Flip);
-        _cardView.SetLockToggleHandler(ToggleLock);
 
         _hintText = UiBuilder.CreateText(Root, "Hint", 30f, UiPalette.Text2, TextAlignmentOptions.Center);
         UiBuilder.Place(_hintText.rectTransform, 40f, HintTop, 1000f, 44f);
@@ -88,12 +95,25 @@ public class CardDetailScreen : UiScreenBehaviour
         closeRect.offsetMax = new Vector2(-40f, 140f);
     }
 
+    //앞면부터 보이며 나타난다
+    private void ShowCard(in CardDisplayInfo info, string frontHint)
+    {
+        _instanceId = info.InstanceId;
+        _frontHint = frontHint;
+        _showBack = false;
+
+        _cardView.SetFlipped(false);
+        _hintText.text = frontHint;
+        _cardView.SetCard(info);
+        _cardView.PlayAppear();
+    }
+
     //카드를 누르면 뒤집고 안내 문구를 바꾼다
     private void Flip()
     {
         _showBack = !_showBack;
         _cardView.PlayFlip(_showBack);
-        _hintText.text = _showBack ? HintBack : HintFront;
+        _hintText.text = _showBack ? HintBack : _frontHint;
     }
 
     //자물쇠. 잠금을 뒤집어 저장하고 결과를 알린다

@@ -24,6 +24,11 @@ public sealed class CardStyle
     public string OverlaySprite { get; }
 
     /// <summary>
+    /// 배경 그림에 곱하는 색. 흰색이면 그림 그대로, 어두울수록 배경만 가라앉는다
+    /// </summary>
+    public Color BaseTint { get; }
+
+    /// <summary>
     /// 사진 가장자리 빛 · 빛 번짐 색 (배경의 밝은 강조색). 배경이 옅은 시그는 배경보다 진한 색이어야 드러난다
     /// </summary>
     public Color AccentColor { get; }
@@ -69,16 +74,18 @@ public sealed class CardStyle
         UiPalette.Hex("#FF2E8A"), UiPalette.Hex("#2E0418"), UiPalette.Hex("#E05A8C"), UiPalette.Hex("#4A0826"), true, 0.2f, 0.16f, 1.1f, 0.75f);
 
     private static readonly CardStyle GoldenGlove = new CardStyle(4, "Card/card_base_goldenglove", "Card/card_fg_goldenglove",
-        "Card/card_ov_goldenglove", UiPalette.Hex("#FFE9A8"), UiPalette.Hex("#221503"), UiPalette.Hex("#C8962E"), UiPalette.Hex("#3A2606"), true, 0.2f, 0.2f);
+        "Card/card_ov_goldenglove", UiPalette.Hex("#FFE9A8"), UiPalette.Hex("#221503"), UiPalette.Hex("#C8962E"), UiPalette.Hex("#3A2606"), true, 0.2f, 0.2f,
+        baseBrightness: 0.87f);
 
     private CardStyle(int index, string baseSprite, string foregroundSprite, string overlaySprite,
         Color accentColor, Color shadowColor, Color gradeColor, Color ovrColor, bool isLightBase,
-        float holoAmount, float shineStrength, float rimStrength = 0.7f, float glowStrength = 0.32f)
+        float holoAmount, float shineStrength, float rimStrength = 0.7f, float glowStrength = 0.32f, float baseBrightness = 1f)
     {
         Index = index;
         BaseSprite = baseSprite;
         ForegroundSprite = foregroundSprite;
         OverlaySprite = overlaySprite;
+        BaseTint = new Color(baseBrightness, baseBrightness, baseBrightness, 1f);
         AccentColor = accentColor;
         ShadowColor = shadowColor;
         GradeColor = gradeColor;

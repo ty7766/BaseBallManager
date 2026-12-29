@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 깔때기 필터 버튼. 누르면 필터 창이 뜨고, 고른 조건 수를 오른쪽 위 배지로 보여 준다.
-/// 인벤토리 · 카드 선택 모달이 같이 쓴다
+/// 카드 목록이 있는 화면이 같이 쓰고, 창에 넣을 항목은 화면마다 정한다
 /// </summary>
 public class CardFilterButtonView : UiWidgetBehaviour
 {
@@ -28,17 +28,19 @@ public class CardFilterButtonView : UiWidgetBehaviour
     [SerializeField] private Button _button;
     [SerializeField] private Image _badge;
     [SerializeField] private TextMeshProUGUI _badgeText;
+    [SerializeField] private CardFilterSections _sections = CardFilterSections.Owned;
 
     private Action _onChanged;
     private CardFilterPanel _panel;
 
     /// <summary>
-    /// 위젯을 조립한다 (프리팹 베이크 시점)
+    /// 위젯을 조립한다 (프리팹 베이크 시점). sections 는 필터 창에 넣을 항목
     /// </summary>
-    public static CardFilterButtonView Bake(Transform parent)
+    public static CardFilterButtonView Bake(Transform parent, CardFilterSections sections = CardFilterSections.Owned)
     {
         CardFilterButtonView view = CreateNode<CardFilterButtonView>(parent, "CardFilterButton");
 
+        view._sections = sections;
         view.BuildWidget();
 
         return view;
@@ -87,7 +89,7 @@ public class CardFilterButtonView : UiWidgetBehaviour
         {
             UiScreenBehaviour screen = GetComponentInParent<UiScreenBehaviour>();
 
-            _panel = CardFilterPanel.Create(screen != null ? screen.Root : Root.parent);
+            _panel = CardFilterPanel.Create(screen != null ? screen.Root : Root.parent, _sections);
         }
 
         _panel.Open(CurrentFilter, OnApplied);

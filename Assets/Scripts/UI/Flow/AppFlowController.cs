@@ -252,7 +252,7 @@ public class AppFlowController : MonoBehaviour
         _trainScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _combineScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
         _dismantleScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
-        _goldenGloveCraftScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail);
+        _goldenGloveCraftScreen.Initialize(ShowLobby, ShowToast, OpenCardDetail, OpenMasterCardDetail);
         _achievementScreen.Initialize(ShowLobby);
 
         _cardPickerScreen.Initialize(CloseCardPicker);
@@ -763,6 +763,13 @@ public class AppFlowController : MonoBehaviour
     private void OpenCardDetail(int instanceId)
     {
         _cardDetailScreen.Open(instanceId);
+        _router.ShowOverlay(_cardDetailScreen);
+    }
+
+    //보유하지 않은 카드의 상세를 덮어 띄운다
+    private void OpenMasterCardDetail(int cardId)
+    {
+        _cardDetailScreen.OpenFromMaster(cardId);
         _router.ShowOverlay(_cardDetailScreen);
     }
 
