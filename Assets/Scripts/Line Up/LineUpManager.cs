@@ -205,6 +205,8 @@ public class LineUpManager : SingletonBehaviour<LineUpManager>
         else
             SetInstanceId(slot, instanceId);
 
+        GrowthRecorder.RecordTeamOvr();
+
         return true;
     }
 

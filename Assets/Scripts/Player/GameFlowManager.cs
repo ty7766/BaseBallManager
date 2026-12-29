@@ -143,6 +143,7 @@ public class GameFlowManager : SingletonBehaviour<GameFlowManager>
         GrantStartingSignatureCard(teamName, startingCardId);
         FillEmptyLineUpSlots(teamName);
         LineUpAutoFill.Fill();
+        GrowthRecorder.RecordAll();
         _isGameActive = true;
 
         return true;

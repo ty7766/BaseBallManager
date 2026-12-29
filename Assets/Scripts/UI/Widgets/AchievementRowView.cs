@@ -24,8 +24,8 @@ public class AchievementRowView : UiWidgetBehaviour
     private const float ButtonRight = 28f;
     private const float ButtonWidth = 168f;
     private const float ButtonHeight = 92f;
-    private const float RewardRight = ButtonRight + ButtonWidth + 20f;
-    private const float RewardWidth = 150f;
+    private const float RewardRight = ButtonRight + ButtonWidth + 8f;
+    private const float RewardWidth = 184f;
     private const float RewardHeight = 148f;
     private const float RewardIconSize = 72f;
     private const float ShadeAlpha = 0.5f;
