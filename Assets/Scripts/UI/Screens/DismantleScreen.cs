@@ -13,21 +13,20 @@ public class DismantleScreen : CardWorkScreen
     private const int MaxBatchCount = 30;
     private const int RewardCount = 3;
     //담은 카드 줄 — 실선 칸 안에서 가로로 스크롤
-    private const float TrayTop = WorkTop;
-    private const float TrayHeight = 236f;
+    private const float TrayTop = WorkTop + 24f;
+    private const float TrayHeight = 280f;
     private const float TrayWidth = 1080f - SideMargin * 2f;
-    private const float TrayCardWidth = 136f;
+    private const float TrayCardWidth = 168f;
     private const float TrayCardHeight = TrayCardWidth * CardView.BaseHeight / CardView.BaseWidth;
-    private const float TrayCardGap = 12f;
+    private const float TrayCardGap = 14f;
     private const float TrayPadding = (TrayHeight - TrayCardHeight) * 0.5f;
-    //반환 재화 칩 3개 · 담은 수 · 훈련 카드 확률 안내
-    private const float RewardTop = TrayTop + TrayHeight + 28f;
+    //반환 재화 칩 3개 · 담은 수
+    private const float RewardTop = TrayTop + TrayHeight + 26f;
     private const float RewardChipWidth = 300f;
     private const float RewardChipHeight = 76f;
     private const float RewardChipGap = 18f;
     private const float RewardIconSize = 54f;
-    private const float CountTop = RewardTop + RewardChipHeight + 20f;
-    private const float NoteTop = CountTop + 56f;
+    private const float CountTop = RewardTop + RewardChipHeight + 18f;
     private const float ConsumeSeconds = 0.36f;
 
     private static readonly CurrencyType[] RewardTypes =
@@ -58,25 +57,17 @@ public class DismantleScreen : CardWorkScreen
     [SerializeField] private TextMeshProUGUI _trayEmptyText;
     [SerializeField] private TextMeshProUGUI[] _rewardAmounts = new TextMeshProUGUI[RewardCount];
     [SerializeField] private TextMeshProUGUI _countText;
-    [SerializeField] private TextMeshProUGUI _noteText;
 
     private readonly List<int> _pickedIds = new List<int>(MaxBatchCount);
     private readonly List<CardView> _trayCards = new List<CardView>(MaxBatchCount);
 
     private RewardPopupView _rewardPopup;
-    private ConfirmPopupView _confirmPopup;
 
     /// <summary>
-    /// 분해 확인 창 · 받은 재화 창이 열려 있으면 그것부터 닫는다
+    /// 받은 재화 창이 열려 있으면 그것부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
-        if (_confirmPopup != null && _confirmPopup.IsOpen)
-        {
-            _confirmPopup.Close();
-            return true;
-        }
-
         if (_rewardPopup != null && _rewardPopup.IsOpen)
         {
             _rewardPopup.Close();
@@ -86,7 +77,7 @@ public class DismantleScreen : CardWorkScreen
         return base.HandleBack();
     }
 
-    //담은 카드 줄(빈 칸 모양 + 가로 스크롤) · 반환 재화 칩 · 담은 수 · 안내
+    //담은 카드 줄(빈 칸 모양 + 가로 스크롤) · 반환 재화 칩 · 담은 수
     protected override void BuildWork()
     {
         Image tray = CreateEmptySlot(WorkArea, "Tray", SideMargin, TrayTop, TrayWidth, TrayHeight);
@@ -107,9 +98,6 @@ public class DismantleScreen : CardWorkScreen
 
         _countText = UiBuilder.CreateText(WorkArea, "Count", 40f, UiPalette.Text1, TextAlignmentOptions.Center);
         UiBuilder.CenterPivot(UiBuilder.Place(_countText.rectTransform, SideMargin, CountTop, TrayWidth, 52f));
-
-        _noteText = UiBuilder.CreateText(WorkArea, "Note", 24f, UiPalette.Text3, TextAlignmentOptions.Center);
-        UiBuilder.Place(_noteText.rectTransform, SideMargin, NoteTop, TrayWidth, 34f);
     }
 
     //담은 카드 줄 · 반환 재화 미리보기 · 담은 수
@@ -149,12 +137,9 @@ public class DismantleScreen : CardWorkScreen
         _pickedIds.Clear();
     }
 
-    //떠나면 분해 확인 창 · 받은 재화 창도 닫는다
+    //떠나면 받은 재화 창도 닫는다
     protected override void OnHidden()
     {
-        if (_confirmPopup != null)
-            _confirmPopup.CloseImmediately();
-
         if (_rewardPopup != null)
             _rewardPopup.CloseImmediately();
 
@@ -191,10 +176,7 @@ public class DismantleScreen : CardWorkScreen
             return;
         }
 
-        if (_confirmPopup == null)
-            _confirmPopup = ConfirmPopupView.Create(Root);
-
-        _confirmPopup.Show($"{rareNames} 카드가 선택되었습니다", "분해하시겠습니까?", null, DismantlePicked);
+        AskConfirm($"{rareNames} 카드가 선택되었습니다", "분해하시겠습니까?", null, DismantlePicked);
     }
 
     //담은 카드에 섞인 시그니쳐 · 골든글러브 이름. 없으면 null
@@ -332,12 +314,10 @@ public class DismantleScreen : CardWorkScreen
         }
 
         int maxTrainCard = DismantleManager.Instance == null ? 0 : _pickedIds.Count * DismantleManager.Instance.TrainCardDropAmount;
-        float dropChance = DismantleManager.Instance == null ? 0f : DismantleManager.Instance.TrainCardDropChance;
 
         _rewardAmounts[0].text = point.ToString("N0");
         _rewardAmounts[1].text = maxTrainCard > 0 ? $"0 ~ {maxTrainCard:N0}" : "0";
         _rewardAmounts[2].text = goldenGlovePoint.ToString("N0");
-        _noteText.text = $"훈련 카드는 장마다 {dropChance * 100f:0}% 확률로 나옵니다";
     }
 
     //담은 카드가 바뀌면 위 칸 · 목록 선택을 다시 맞춘다. 새로 담았으면 줄 끝으로 민다

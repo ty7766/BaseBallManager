@@ -6,9 +6,8 @@
 public class DismantleManager : SingletonBehaviour<DismantleManager>
 {
     /// <summary>
-    /// 카드 1장 분해 때 훈련 카드가 나올 확률과 나오는 장수 (미리보기 안내용)
+    /// 카드 1장 분해 때 훈련 카드가 나오면 받는 장수 (미리보기 안내용)
     /// </summary>
-    public float TrainCardDropChance => _settings.TrainCardDropChance;
     public int TrainCardDropAmount => _settings.TrainCardDropAmount;
 
     [Header("게임 설정 연결")]

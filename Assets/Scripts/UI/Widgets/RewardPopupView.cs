@@ -10,21 +10,23 @@ using UnityEngine.UI;
 public class RewardPopupView : BlurPopupView
 {
     private const int MaxLines = 12;
-    private const float WindowWidth = 900f;
+    private const float WindowWidth = 980f;
     private const float MaxRowWidth = WindowWidth - 32f;
     private const float WindowCornerScale = 0.5f;
-    private const float TitleTop = 36f;
-    private const float TitleHeight = 48f;
-    private const float RowTop = TitleTop + TitleHeight + 24f;
-    private const float RowHeight = 64f;
-    private const float IconSize = 56f;
-    private const float IconTextGap = 10f;
+    private const float TitleFontSize = 48f;
+    private const float HintFontSize = 30f;
+    private const float TitleTop = 48f;
+    private const float TitleHeight = 64f;
+    private const float RowTop = TitleTop + TitleHeight + 34f;
+    private const float RowHeight = 84f;
+    private const float IconSize = 76f;
+    private const float IconTextGap = 14f;
     private const float ItemGap = 48f;
-    private const float AmountFontSize = 34f;
+    private const float AmountFontSize = 48f;
     private const float RowGap = 12f;
-    private const float HintGap = 22f;
-    private const float HintHeight = 32f;
-    private const float HintBottom = 32f;
+    private const float HintGap = 34f;
+    private const float HintHeight = 40f;
+    private const float HintBottom = 40f;
 
     protected override float BackdropShade => 0.7f;
     protected override float DimAlpha => 0.25f;
@@ -65,16 +67,18 @@ public class RewardPopupView : BlurPopupView
         RectTransform window = PlaceCenter(panel.rectTransform, WindowWidth, GetWindowHeight(1));
         _panel = window;
 
-        _title = UiBuilder.CreateText(window, "Title", 34f, UiPalette.ButtonPrimaryText, TextAlignmentOptions.Center);
+        _title = UiBuilder.CreateText(window, "Title", TitleFontSize, UiPalette.ButtonPrimaryText, TextAlignmentOptions.Center);
+        _title.fontStyle = FontStyles.Bold;
         UiBuilder.Place(_title.rectTransform, 0f, TitleTop, WindowWidth, TitleHeight);
 
         for (int i = 0; i < MaxLines; i++)
             BuildItem(window);
 
-        TextMeshProUGUI hint = UiBuilder.CreateText(window, "Hint", 22f, UiPalette.Text3, TextAlignmentOptions.Center);
+        TextMeshProUGUI hint = UiBuilder.CreateText(window, "Hint", HintFontSize, UiPalette.TextOff, TextAlignmentOptions.Center);
         hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = hint.rectTransform.pivot = new Vector2(0.5f, 0f);
         hint.rectTransform.anchoredPosition = new Vector2(0f, HintBottom);
         hint.rectTransform.sizeDelta = new Vector2(WindowWidth, HintHeight);
+        hint.fontStyle = FontStyles.Bold;
         hint.text = "화면을 누르면 닫힙니다";
 
         return window;
@@ -87,6 +91,7 @@ public class RewardPopupView : BlurPopupView
         TextMeshProUGUI amount = UiBuilder.CreateText(window, "Amount", AmountFontSize, UiPalette.ButtonPrimaryText);
 
         icon.preserveAspect = true;
+        amount.fontStyle = FontStyles.Bold;
 
         _lineIcons.Add(icon);
         _lineAmounts.Add(amount);
