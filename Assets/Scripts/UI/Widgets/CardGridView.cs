@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택이 공유한다.
+/// 카드 타일을 여러 열로 깔고 스크롤한다. 인벤토리 · 강화 · 훈련 · 조합 · 분해 · 카드 선택 · 골든글러브 목록이 공유한다.
 /// 보이는 줄(+위아래 한 줄)만큼의 칸만 공용 풀(CardCellPool)에서 빌려 스크롤할 때 돌려 쓰고, 화면을 떠나면 돌려준다
 /// </summary>
 public class CardGridView : UiWidgetBehaviour
@@ -18,7 +18,7 @@ public class CardGridView : UiWidgetBehaviour
     private const float DefaultCellWidth = 242f;
     private const float ColumnGap = 16f;
     private const float RowGap = 16f;
-    //화면 좌우 여백 32 를 뺀 설계 폭. 가운데 정렬 기준이다
+    //화면 좌우 여백 32 를 뺀 설계 폭. 가운데 정렬 기준이다 (칸이 더 좁은 창 안에서는 칸 폭)
     private const float GridWidth = 1016f;
     private const float CenterNudgeUp = 60f;
     //스크롤바는 칸 오른쪽 바깥(화면 여백)에 붙인다
@@ -152,7 +152,16 @@ public class CardGridView : UiWidgetBehaviour
     public void SetCards(IReadOnlyList<int> instanceIds)
     {
         using (SetCardsMarker.Auto())
-            ReplaceCards(instanceIds);
+            ReplaceCards(instanceIds, true);
+    }
+
+    /// <summary>
+    /// 보유하지 않은 카드까지 cardId 로 깐다 (골든글러브 카드 목록). 누르면 cardId 를 넘긴다
+    /// </summary>
+    public void SetMasterCards(IReadOnlyList<int> cardIds)
+    {
+        using (SetCardsMarker.Auto())
+            ReplaceCards(cardIds, false);
     }
 
     /// <summary>
@@ -280,34 +289,39 @@ public class CardGridView : UiWidgetBehaviour
             scroll.onValueChanged.AddListener(OnScrolled);
     }
 
-    //생성자 본문. 베이크에서 한 번만 돈다
+    //생성자 본문. 베이크에서 한 번만 돈다. 창처럼 런타임에 만든 목록은 BindEvents 를 건너뛰므로 스크롤도 여기서 묶는다
     private void BuildWidget(int columns)
     {
         _columns = Mathf.Max(1, columns);
 
         ScrollRect scroll = UiBuilder.CreateVerticalScroll(Root, "GridScroll", out _content);
         UiBuilder.Stretch(scroll.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        scroll.onValueChanged.AddListener(OnScrolled);
 
         _emptyText = UiBuilder.CreateText(Root, "Empty", 34f, UiPalette.Text3, TextAlignmentOptions.Center);
         UiBuilder.Stretch(_emptyText.rectTransform, 0f, 0f, 0f, 0f);
         _emptyText.text = "카드가 없습니다";
     }
 
-    //목록을 교체하고 보이는 칸만 다시 채운다
-    private void ReplaceCards(IReadOnlyList<int> instanceIds)
+    //목록을 교체하고 보이는 칸만 다시 채운다. owned 면 보유 카드 번호, 아니면 마스터 카드 번호다
+    private void ReplaceCards(IReadOnlyList<int> ids, bool owned)
     {
         EnsureScrollbar();
         EnsureEdgeLines();
 
         _items.Clear();
 
-        if (instanceIds != null)
+        if (ids != null)
         {
             using (MakeInfosMarker.Auto())
             {
-                for (int i = 0; i < instanceIds.Count; i++)
+                for (int i = 0; i < ids.Count; i++)
                 {
-                    if (CardDisplayInfo.TryCreate(instanceIds[i], out CardDisplayInfo info))
+                    bool found = owned
+                        ? CardDisplayInfo.TryCreate(ids[i], out CardDisplayInfo info)
+                        : CardDisplayInfo.TryCreateFromMaster(ids[i], out info);
+
+                    if (found)
                         _items.Add(info);
                 }
             }
@@ -320,7 +334,7 @@ public class CardGridView : UiWidgetBehaviour
 
         _layoutCellWidth = cellWidth;
         _rowPitch = cellHeight + RowGap;
-        _offsetX = Mathf.Max(0f, (GridWidth - rowWidth) * 0.5f);
+        _offsetX = Mathf.Max(0f, (Mathf.Min(GridWidth, Root.rect.width) - rowWidth) * 0.5f);
         _offsetY = 0f;
 
         if (_centerInHeight > 0f && _items.Count > 0)

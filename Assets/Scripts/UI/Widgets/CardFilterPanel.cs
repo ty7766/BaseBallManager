@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 필터 창. 선수 · 등급 · 종류 · 팀을 체크박스로 골라 조합한다 (팀은 로고 + 이름 타일).
+/// 필터 창. 선수 · 등급 · 종류 · 포지션 · 팀 중 화면이 정한 항목을 체크박스로 골라 조합한다 (팀은 로고 + 이름 타일).
 /// 고르는 동안은 사본을 바꾸고, 적용을 눌러야 대상 필터에 옮긴다. 바깥을 누르거나 닫으면 바꾼 것을 버린다
 /// </summary>
 public class CardFilterPanel : UiWidgetBehaviour
@@ -33,6 +33,11 @@ public class CardFilterPanel : UiWidgetBehaviour
 
     //팀 타일 = 리그 구단 순서
     private static readonly IReadOnlyList<string> TeamNames = LeagueTeams.Names;
+    //포지션 칸 이름과 카드 데이터의 포지션 값 (같은 순서)
+    private static readonly string[] PositionLabels =
+        { "투수", "포수", "1루수", "2루수", "3루수", "유격수", "좌익수", "중견수", "우익수" };
+    private static readonly string[] PositionValues =
+        { CardFilter.PitcherPosition, "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF" };
 
     private readonly CardFilter _working = new CardFilter();
     private readonly List<FilterOption> _options = new List<FilterOption>(24);
@@ -43,13 +48,13 @@ public class CardFilterPanel : UiWidgetBehaviour
     private Action _onApplied;
 
     /// <summary>
-    /// 화면 위에 덮을 필터 창을 만든다. 처음엔 닫혀 있다
+    /// 화면 위에 덮을 필터 창을 고른 항목만 넣어 만든다. 처음엔 닫혀 있다
     /// </summary>
-    public static CardFilterPanel Create(Transform parent)
+    public static CardFilterPanel Create(Transform parent, CardFilterSections sections)
     {
         CardFilterPanel panel = CreateNode<CardFilterPanel>(parent, "CardFilterPanel");
 
-        panel.BuildPanel();
+        panel.BuildPanel(sections);
         panel.SetVisible(false);
 
         return panel;
@@ -95,7 +100,7 @@ public class CardFilterPanel : UiWidgetBehaviour
         RefreshOptions();
     }
 
-    //켜진 칸은 흰 테두리 + 체크 + 밝은 글자, 꺼진 칸은 흐린 테두리
+    //켜진 칸은 체크 + 밝은 바탕(글자 칸)이나 흰 테두리(팀 칸), 꺼진 칸은 흐리게
     private void RefreshOptions()
     {
         foreach (FilterOption option in _options)
@@ -108,8 +113,8 @@ public class CardFilterPanel : UiWidgetBehaviour
         }
     }
 
-    //Dim(누르면 닫힘) > Window > [제목 · 닫기, 선수 · 등급 · 종류 체크박스 줄, 팀 타일 2줄, 초기화 · 적용]
-    private void BuildPanel()
+    //Dim(누르면 닫힘) > Window > [제목 · 닫기, 고른 항목들, 초기화 · 적용]
+    private void BuildPanel(CardFilterSections sections)
     {
         UiBuilder.Stretch(Root, 0f, 0f, 0f, 0f);
         _fade = gameObject.AddComponent<CanvasGroup>();
@@ -136,15 +141,7 @@ public class CardFilterPanel : UiWidgetBehaviour
         Button closeButton = UiBuilder.CreateButton(_window, "CloseButton", "닫기", 30f, false, Close);
         UiBuilder.PlaceRight(closeButton.GetComponent<RectTransform>(), Padding, TitleTop, 140f, 72f);
 
-        float top = TitleTop + TitleHeight + 12f;
-
-        top = AddChipSection("선수", top, new[] { "타자", "투수" },
-            new[] { PlayerTypeFilter.HitterOnly, PlayerTypeFilter.PitcherOnly }, _working.PlayerTypes);
-        top = AddChipSection("등급", top, new[] { "3성", "4성", "5성" },
-            new[] { CardGrade.Star3, CardGrade.Star4, CardGrade.Star5 }, _working.Grades);
-        top = AddChipSection("종류", top, new[] { "노말", "시그니쳐", "골든글러브" },
-            new[] { CardType.Normal, CardType.Signature, CardType.GoldenGlove }, _working.Types);
-        top = AddTeamSection(top);
+        float top = AddSections(sections, TitleTop + TitleHeight + 12f);
 
         float footerWidth = (ContentWidth - ChipGap) * 0.5f;
 
@@ -158,7 +155,34 @@ public class CardFilterPanel : UiWidgetBehaviour
         _window.sizeDelta = new Vector2(WindowWidth, top + FooterHeight + Padding);
     }
 
-    //제목 + 체크박스 칸 한 줄. 누르면 그 값을 넣었다 뺐다 한다. 다음 항목이 시작할 높이를 돌려준다
+    //고른 항목만 위에서부터 쌓는다. 아래 버튼이 시작할 높이를 돌려준다
+    private float AddSections(CardFilterSections sections, float top)
+    {
+        if (sections.HasFlag(CardFilterSections.PlayerType))
+        {
+            top = AddChipSection("선수", top, new[] { "타자", "투수" },
+                new[] { PlayerTypeFilter.HitterOnly, PlayerTypeFilter.PitcherOnly }, _working.PlayerTypes);
+        }
+
+        if (sections.HasFlag(CardFilterSections.Grade))
+        {
+            top = AddChipSection("등급", top, new[] { "3성", "4성", "5성" },
+                new[] { CardGrade.Star3, CardGrade.Star4, CardGrade.Star5 }, _working.Grades);
+        }
+
+        if (sections.HasFlag(CardFilterSections.CardType))
+        {
+            top = AddChipSection("종류", top, new[] { "노말", "시그니쳐", "골든글러브" },
+                new[] { CardType.Normal, CardType.Signature, CardType.GoldenGlove }, _working.Types);
+        }
+
+        if (sections.HasFlag(CardFilterSections.Position))
+            top = AddChipSection("포지션", top, PositionLabels, PositionValues, _working.Positions);
+
+        return sections.HasFlag(CardFilterSections.Team) ? AddTeamSection(top) : top;
+    }
+
+    //제목 + 체크박스 칸(한 줄에 ChipColumns 개). 누르면 그 값을 넣었다 뺐다 한다. 다음 항목이 시작할 높이를 돌려준다
     private float AddChipSection<T>(string title, float top, string[] labels, T[] values, HashSet<T> selected)
     {
         float chipTop = AddHeader(title, top);
@@ -171,7 +195,8 @@ public class CardFilterPanel : UiWidgetBehaviour
                 () => Toggle(selected, value), out TextMeshProUGUI chipLabel);
             RectTransform chipRect = chip.GetComponent<RectTransform>();
 
-            UiBuilder.Place(chipRect, Padding + i * (chipWidth + ChipGap), chipTop, chipWidth, ChipHeight);
+            UiBuilder.Place(chipRect, Padding + i % ChipColumns * (chipWidth + ChipGap),
+                chipTop + i / ChipColumns * (ChipHeight + ChipGap), chipWidth, ChipHeight);
 
             Image check = AddOption(chip.transform, () => selected.Contains(value), on => PaintChip(chip, chipLabel, on));
 
@@ -180,7 +205,9 @@ public class CardFilterPanel : UiWidgetBehaviour
             chipLabel.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
-        return chipTop + ChipHeight + SectionGap;
+        int rows = (values.Length + ChipColumns - 1) / ChipColumns;
+
+        return chipTop + rows * (ChipHeight + ChipGap) - ChipGap + SectionGap;
     }
 
     //팀 로고 칸 5열 2줄. 오른쪽 위 체크박스
@@ -230,11 +257,12 @@ public class CardFilterPanel : UiWidgetBehaviour
         return check;
     }
 
-    //글자 칸의 테두리 · 글자색
+    //글자 칸의 바탕 · 글자색. 고른 칸은 바탕이 밝아지므로 글자는 진하고 굵게
     private static void PaintChip(Button chip, TextMeshProUGUI label, bool on)
     {
         chip.targetGraphic.color = on ? UiPalette.Text1 : UiPalette.LineBorder;
-        label.color = on ? UiPalette.Text1 : UiPalette.Text2;
+        label.color = on ? UiPalette.ButtonPrimaryText : UiPalette.Text2;
+        label.fontStyle = on ? FontStyles.Bold : FontStyles.Normal;
     }
 
     //체크 칸을 누르면 그 값을 넣었다 뺐다 한다

@@ -84,6 +84,20 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float LockSize = 176f;
     private const string LockClosedSprite = "Card/lock_closed";
     private const string LockOpenSprite = "Card/lock_open";
+    //팀이 정해지지 않은 카드의 로고 자리
+    private const string UnknownTeamSprite = "Card/icon_team_unknown";
+    //오른쪽 위 로고 칸 (카드 그림 좌표)
+    private const float LogoLeft = 1046f;
+    private const float LogoTop = 60f;
+    private const float LogoSize = 300f;
+    //아직 만들지 않은 카드는 로고가 유일한 정보라 보통 카드보다 크게 보인다
+    private const float SilhouetteLogoScale = 1.3f;
+    //로고가 바뀌는 연출 — 작게 시작해 튀어나오는 구간(연출 길이 대비)과, 같은 모양이 한 겹 퍼지며 옅어지는 정도
+    private const float LogoAppearSeconds = 0.45f;
+    private const float LogoAppearFrom = 0.5f;
+    private const float LogoPopPortion = 0.6f;
+    private const float LogoEchoGrowth = 1.45f;
+    private const float LogoEchoAlpha = 0.55f;
     private const string GlowSignatureSprite = "Card/card_fx_glow_signature";
     private const string GlowGoldenGloveSprite = "Card/card_fx_glow_goldenglove";
     //화면 폭이 이 이하인 카드는 썸네일 사진(320×400)으로 충분하다
@@ -149,6 +163,9 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //굵은 광택 · 게이지 · 자물쇠는 처음 쓸 때 만든다. 이미 구운 화면 프리팹을 다시 굽지 않아도 된다
     private Image _gloss;
     private UiTween _glossTween;
+    private Image _logoEcho;
+    private UiTween _logoTween;
+    private Vector3 _logoRestScale = Vector3.one;
     private RectTransform _pressGauge;
     private Image _pressFill;
     private Button _lockButton;
@@ -162,6 +179,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         StopPress();
         StopGloss();
+        StopLogoAppear();
     }
 
     /// <summary>
@@ -240,16 +258,38 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     }
 
     /// <summary>
-    /// 아직 만들지 않은 카드 (골든글러브 제작 자리). 종류에 맞는 카드 그림에 사진 대신 선수 실루엣만 세운다
+    /// 아직 만들지 않은 카드 (골든글러브 제작 자리). 종류에 맞는 카드 그림에 사진 대신 선수 실루엣을 세우고,
+    /// 로고 자리에는 정해진 팀의 로고를, 팀이 없으면(null) 물음표를 둔다
     /// </summary>
-    public void SetSilhouette(CardType cardType)
+    public void SetSilhouette(CardType cardType, string teamName)
     {
         SetEmpty(string.Empty);
         _emptyText.gameObject.SetActive(false);
 
         DrawArt(CardStyle.Get(cardType, CardGrade.Star5));
         ShowPhoto(PlayerPhotoProvider.Silhouette);
+        ShowTeamLogo(string.IsNullOrEmpty(teamName) ? UiSprites.Get(UnknownTeamSprite) : UiSprites.GetTeamLogo(teamName),
+            teamName, SilhouetteLogoScale);
         ApplyGlow(cardType, CardVisualLookup.GetTypeColor(cardType));
+    }
+
+    /// <summary>
+    /// 로고(물음표)가 제자리에서 튀어나오고, 같은 모양이 한 겹 퍼지며 사라진다 (팀을 고를 때)
+    /// </summary>
+    public void PlayTeamLogoAppear()
+    {
+        StopLogoAppear();
+
+        if (!_teamLogo.gameObject.activeSelf)
+            return;
+
+        if (_logoEcho == null)
+            CreateLogoEcho();
+
+        _logoEcho.sprite = _teamLogo.sprite;
+        _logoEcho.rectTransform.anchoredPosition = _teamLogo.rectTransform.anchoredPosition;
+        _logoEcho.gameObject.SetActive(true);
+        _logoTween = UiAnimator.Play(LogoAppearSeconds, ShowLogoAppear, StopLogoAppear, UiEase.Linear);
     }
 
     /// <summary>
@@ -419,7 +459,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _ovrText = CreateCardText(_front, "Ovr", 218f, OvrLeft, OvrTop, OvrWidth, 230f, TextAlignmentOptions.Center);
         CenterPivotX(_ovrText.rectTransform);
         _positionText = CreateCardText(_front, "Position", 120f, OvrLeft, PositionTop, OvrWidth, 120f, TextAlignmentOptions.Center);
-        _teamLogo = CreateLayer(_front, "TeamLogo", null, 1046f, 60f, 300f, 300f);
+        _teamLogo = CreateLayer(_front, "TeamLogo", null, LogoLeft, LogoTop, LogoSize, LogoSize);
         _teamLogo.preserveAspect = true;
         UiBuilder.CenterPivot(_teamLogo.rectTransform);
 
@@ -676,11 +716,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _positionText.color = style.OvrColor;
         _positionText.fontSharedMaterial = ovrMaterial;
 
-        Sprite logo = UiSprites.GetTeamLogo(info.TeamName);
-
-        _teamLogo.sprite = logo;
-        _teamLogo.gameObject.SetActive(logo != null);
-        TeamLogoSizing.Apply(_teamLogo, info.TeamName);
+        ShowTeamLogo(UiSprites.GetTeamLogo(info.TeamName), info.TeamName, 1f);
 
         ApplyStars(_starBacks, _stars, info.CardGrade);
         ApplyEnhanceBadge(info.EnhanceLevel);
@@ -694,6 +730,60 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         _showsCard = true;
         SetLocked(info.IsLocked);
+    }
+
+    //오른쪽 위 로고. 팀마다 눈에 같은 크기로 보이게 맞추고, 그림이 없으면 끈다. 크게 보일 때는 모서리 여백을 지켜 안쪽으로 커진다
+    private void ShowTeamLogo(Sprite logo, string teamName, float emphasis)
+    {
+        StopLogoAppear();
+        _teamLogo.sprite = logo;
+        _teamLogo.gameObject.SetActive(logo != null);
+        TeamLogoSizing.Apply(_teamLogo, teamName, emphasis);
+
+        float inset = LogoSize * emphasis * 0.5f;
+
+        _teamLogo.rectTransform.anchoredPosition = new Vector2(LogoLeft + LogoSize - inset, -(LogoTop + inset)) * _scale;
+        _logoRestScale = _teamLogo.rectTransform.localScale;
+    }
+
+    //로고가 나타나는 정도(0 ~ 1)의 모습. 살짝 넘치게 커졌다 제자리로 오고, 뒤의 같은 모양은 퍼지며 옅어진다
+    private void ShowLogoAppear(float progress)
+    {
+        float pop = Mathf.LerpUnclamped(LogoAppearFrom, 1f, UiEase.OutBack(Mathf.Clamp01(progress / LogoPopPortion)));
+        float spread = Mathf.Lerp(1f, LogoEchoGrowth, UiEase.OutCubic(progress));
+
+        _teamLogo.rectTransform.localScale = _logoRestScale * pop;
+        _logoEcho.rectTransform.localScale = _logoRestScale * spread;
+        _logoEcho.color = UiPalette.WithAlpha(Color.white, LogoEchoAlpha * (1f - progress));
+    }
+
+    //로고 연출을 멈추고 제 크기로 돌린다
+    private void StopLogoAppear()
+    {
+        if (_logoTween == null)
+            return;
+
+        UiAnimator.Cancel(_logoTween);
+        _logoTween = null;
+        _teamLogo.rectTransform.localScale = _logoRestScale;
+        _logoEcho.gameObject.SetActive(false);
+    }
+
+    //로고 바로 뒤에 같은 크기로 깐다. 처음 연출할 때 만든다
+    private void CreateLogoEcho()
+    {
+        RectTransform logo = _teamLogo.rectTransform;
+
+        _logoEcho = UiBuilder.CreateImage(_front, "TeamLogoEcho", Color.white);
+        _logoEcho.preserveAspect = true;
+
+        RectTransform echo = _logoEcho.rectTransform;
+
+        echo.anchorMin = logo.anchorMin;
+        echo.anchorMax = logo.anchorMax;
+        echo.pivot = logo.pivot;
+        echo.sizeDelta = logo.sizeDelta;
+        echo.SetSiblingIndex(logo.GetSiblingIndex());
     }
 
     //글자 · 사진을 뺀 앞면 그림. 배경(홀로) · 장식 · 물감 띠 · 사진 빛 · 광택
@@ -729,7 +819,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         target.sprite = baseSprite;
         target.type = Image.Type.Simple;
-        target.color = baseSprite != null ? Color.white : UiPalette.BgPanel;
+        target.color = baseSprite != null ? style.BaseTint : UiPalette.BgPanel;
     }
 
     //경로가 없거나 그림이 없으면 레이어를 끈다

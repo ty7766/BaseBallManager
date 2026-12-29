@@ -49,6 +49,8 @@ public class CardCellView
 
     private Action<int> _onClick;
     private Action<int> _onLongPress;
+    //누르면 넘기는 번호. 보유 카드는 instanceId, 보유하지 않은 카드는 cardId
+    private int _pressId;
     private Image _checkDim;
     private Image _checkMark;
     private Image _noteBand;
@@ -167,6 +169,7 @@ public class CardCellView
     public void SetCard(in CardDisplayInfo info)
     {
         InstanceId = info.InstanceId;
+        _pressId = info.InstanceId == InventoryManager.InvalidInstanceId ? info.CardId : info.InstanceId;
 
         _card.SetCard(info);
         _card.SetLongPressHandler(_onLongPress == null ? null : _longPressAction);
@@ -206,7 +209,7 @@ public class CardCellView
     }
 
     /// <summary>
-    /// 카드를 눌렀을 때 instanceId 를 넘긴다. null 이면 누를 수 없다
+    /// 카드를 눌렀을 때 instanceId 를 넘긴다 (보유하지 않은 카드면 cardId). null 이면 누를 수 없다
     /// </summary>
     public void SetClickHandler(Action<int> onClick)
     {
@@ -300,7 +303,7 @@ public class CardCellView
     //길게 누른 카드 번호를 넘긴다
     private void OnLongPressed()
     {
-        _onLongPress?.Invoke(InstanceId);
+        _onLongPress?.Invoke(_pressId);
     }
 
     //선택 표시. 테두리 방식이면 테두리, 체크 방식이면 어둡게 덮고 체크를 띄운다
@@ -344,6 +347,6 @@ public class CardCellView
     //누른 카드 번호를 넘긴다
     private void OnClicked()
     {
-        _onClick?.Invoke(InstanceId);
+        _onClick?.Invoke(_pressId);
     }
 }

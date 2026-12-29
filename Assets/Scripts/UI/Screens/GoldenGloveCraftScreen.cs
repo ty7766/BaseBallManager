@@ -7,8 +7,8 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// 골든글러브 제작. 위는 만들어질 카드 자리(선수 실루엣이 선 골든글러브 카드), 아래는 제작 방식(랜덤 / 팀 지정) · 팀 · 비용.
-/// 카드를 재료로 쓰지 않으므로 카드 목록은 없다. 제작하면 빛이 차오른 뒤 칸에 새 카드가 나타난다
+/// 골든글러브 제작. 위는 만들어질 카드 자리(선수 실루엣 + 고른 팀 로고), 아래는 제작 방식(무작위 / 팀 지정) · 팀 · 비용.
+/// 나올 수 있는 카드는 오른쪽 위 카드 목록 창에서 본다. 제작하면 빛이 차오른 뒤 칸에 새 카드가 나타난다
 /// </summary>
 public class GoldenGloveCraftScreen : UiScreenBehaviour
 {
@@ -30,6 +30,9 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const float TabHeight = 96f;
     private const float TabInset = 8f;
     private const float StageTop = 120f;
+    private const float ListButtonTop = 22f;
+    private const float ListButtonWidth = 200f;
+    private const float ListButtonHeight = 80f;
     private const float StageBottom = TabBottom + TabHeight + 24f;
     private const float SlotWidth = 400f;
     private const float SlotHeight = SlotWidth * CardView.BaseHeight / CardView.BaseWidth;
@@ -50,12 +53,16 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private const float RevealGlossSeconds = 0.75f;
     private const float RevealGlossStrength = 0.6f;
     private const float RevealGlossDelay = 0.3f;
+    //팀 로고가 바뀔 때 카드를 옅게 한 번 훑는 광택
+    private const float LogoGlossSeconds = 0.5f;
+    private const float LogoGlossStrength = 0.3f;
     private const string TabTrackSprite = "Gacha/tab_track";
     private const string TabPillSprite = "Gacha/tab_pill";
     private const string BloomSprite = "Fx/card_bloom";
     private const string CardMaskSprite = "Fx/card_mask";
     private const string AdditiveMaterialPath = "UI/Materials/AdditiveLight";
 
+    [SerializeField] private Button _listButton;
     [SerializeField] private Image _bloom;
     [SerializeField] private CardView _previewCard;
     [SerializeField] private CardView _resultCard;
@@ -81,19 +88,25 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     private Action _onBack;
     private Action<string, bool> _onNotify;
     private Action<int> _onShowCardDetail;
+    private Action<int> _onShowMasterCard;
+    private GoldenGloveListPopupView _listPopup;
     private GoldenGloveCraftType _craftType = GoldenGloveCraftType.Random;
     private string _selectedTeam;
     private int _resultInstanceId = InventoryManager.InvalidInstanceId;
     private Coroutine _craftRoutine;
 
+    //미리보기 카드에 보일 팀. 무작위이거나 아직 고르지 않았으면 null (물음표)
+    private string PreviewTeam => _craftType == GoldenGloveCraftType.TeamSelect ? _selectedTeam : null;
+
     /// <summary>
-    /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
+    /// 프리팹 인스턴스에 콜백을 꽂는다. onShowCardDetail 은 instanceId, onShowMasterCard 는 cardId 를 받는다
     /// </summary>
-    public void Initialize(Action onBack, Action<string, bool> onNotify, Action<int> onShowCardDetail)
+    public void Initialize(Action onBack, Action<string, bool> onNotify, Action<int> onShowCardDetail, Action<int> onShowMasterCard)
     {
         _onBack = onBack;
         _onNotify = onNotify;
         _onShowCardDetail = onShowCardDetail;
+        _onShowMasterCard = onShowMasterCard;
     }
 
     /// <summary>
@@ -111,6 +124,8 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         for (int i = 0; i < TeamNames.Count; i++)
             _teamTiles[i].SetSelected(TeamNames[i] == _selectedTeam, UiPalette.AccentGold);
 
+        _previewCard.SetSilhouette(CardType.GoldenGlove, PreviewTeam);
+
         bool affordable = RefreshCosts();
         bool ready = affordable && (!teamMode || !string.IsNullOrEmpty(_selectedTeam));
 
@@ -121,16 +136,17 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 연출 중에는 뒤로가기를 막는다
+    /// 연출 중에는 뒤로가기를 막고, 카드 목록 창이 열려 있으면 그것부터 닫는다
     /// </summary>
     public override bool HandleBack()
     {
-        return _craftRoutine != null;
+        return _craftRoutine != null || (_listPopup != null && _listPopup.HandleBack());
     }
 
     protected override void BindEvents()
     {
         WireWidgets();
+        Bind(_listButton, OnListClicked);
         Bind(_randomTab, SelectRandom);
         Bind(_teamTab, SelectTeamMode);
         BindEach(Array.ConvertAll(_teamTiles, tile => tile.Button), SelectTeam);
@@ -138,12 +154,17 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         Bind(_craftButton, OnCraftClicked);
     }
 
-    //제목 · 카드 자리(빛 · 실루엣 카드 · 결과 카드 · 이름) · 탭 · 방식별 내용 · 비용 칩 · 아래 버튼 · 입력 막이
+    //제목 · 카드 목록 버튼 · 카드 자리(빛 · 실루엣 카드 · 결과 카드 · 이름) · 탭 · 방식별 내용 · 비용 칩 · 아래 버튼 · 입력 막이
     protected override void Build()
     {
         TextMeshProUGUI title = UiBuilder.CreateText(Root, "Title", 48f, UiPalette.Text1);
         UiBuilder.Place(title.rectTransform, SideMargin, 32f, 700f, 60f);
         title.text = "골든글러브 제작";
+
+        _listButton = UiBuilder.CreateButton(Root, "ListButton", "카드 목록", 34f, true, OnListClicked,
+            out TextMeshProUGUI listLabel);
+        listLabel.fontStyle = FontStyles.Bold;
+        UiBuilder.PlaceRight(_listButton.GetComponent<RectTransform>(), SideMargin, ListButtonTop, ListButtonWidth, ListButtonHeight);
 
         BuildStage();
         BuildTabs();
@@ -172,11 +193,10 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         foreach (TeamLogoTileView tile in _teamTiles)
             tile.LoadLogo();
 
-        _previewCard.SetSilhouette(CardType.GoldenGlove);
         Refresh();
     }
 
-    //다시 들어오면 랜덤 · 팀 없음 · 빈 칸
+    //다시 들어오면 무작위 · 팀 없음 · 빈 칸
     protected override void OnHidden()
     {
         _craftRoutine = null;
@@ -184,6 +204,9 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _craftType = GoldenGloveCraftType.Random;
         _selectedTeam = null;
         _resultInstanceId = InventoryManager.InvalidInstanceId;
+
+        if (_listPopup != null)
+            _listPopup.CloseImmediately();
     }
 
     //위 남는 칸 가운데: 뒤의 금빛 번짐 · 실루엣 카드 · 결과 카드 · 번쩍임, 칸 아래 이름
@@ -219,7 +242,7 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
 
         float half = RowWidth * 0.5f;
 
-        _randomTab = CreateTab(row, "RandomTab", "랜덤", 0f, half, SelectRandom, out _randomTabLabel);
+        _randomTab = CreateTab(row, "RandomTab", "무작위", 0f, half, SelectRandom, out _randomTabLabel);
         _teamTab = CreateTab(row, "TeamTab", "팀 지정", half, half, SelectTeamMode, out _teamTabLabel);
     }
 
@@ -238,18 +261,14 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         return tab;
     }
 
-    //랜덤 방식 안내 두 줄
+    //무작위 방식 안내 한 줄
     private void BuildRandomContent()
     {
         _randomContent = CreateBottomRow("RandomContent", ContentBottom, ContentHeight);
 
-        TextMeshProUGUI main = UiBuilder.CreateText(_randomContent, "Main", 34f, UiPalette.Text2, TextAlignmentOptions.Center);
-        UiBuilder.Place(main.rectTransform, 0f, ContentHeight * 0.5f - 52f, RowWidth, 52f);
+        TextMeshProUGUI main = UiBuilder.CreateText(_randomContent, "Main", 44f, UiPalette.Text1, TextAlignmentOptions.Center);
+        UiBuilder.Stretch(main.rectTransform, 0f, 0f, 0f, 0f);
         main.text = "전체 골든글러브 카드 중 무작위 1장";
-
-        TextMeshProUGUI sub = UiBuilder.CreateText(_randomContent, "Sub", 26f, UiPalette.Text3, TextAlignmentOptions.Center);
-        UiBuilder.Place(sub.rectTransform, 0f, ContentHeight * 0.5f + 8f, RowWidth, 40f);
-        sub.text = "팀을 정하려면 팀 지정 (비용이 더 듭니다)";
     }
 
     //팀 로고 칸 5 × 2. 고른 팀은 금색 테두리
@@ -398,26 +417,41 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
         _resultLabel.text = $"{info.TeamName}  {PlayerLabelFormat.NameWithYear(info.Name, info.Year)}";
     }
 
-    //랜덤 탭
+    //무작위 탭
     private void SelectRandom()
     {
-        _craftType = GoldenGloveCraftType.Random;
-        Refresh();
+        SelectCraft(GoldenGloveCraftType.Random, _selectedTeam);
     }
 
     //팀 지정 탭
     private void SelectTeamMode()
     {
-        _craftType = GoldenGloveCraftType.TeamSelect;
-        Refresh();
+        SelectCraft(GoldenGloveCraftType.TeamSelect, _selectedTeam);
     }
 
     //팀 칸
     private void SelectTeam(int index)
     {
-        _selectedTeam = TeamNames[index];
-        Refresh();
+        SelectCraft(GoldenGloveCraftType.TeamSelect, TeamNames[index]);
         UiEffects.Pop(_teamTiles[index].transform, 0.92f, 0.2f);
+    }
+
+    //방식 · 팀을 바꾸면 방금 만든 카드를 치우고 새로 만들 카드 자리를 보인다. 로고가 바뀌었을 때만 연출한다
+    private void SelectCraft(GoldenGloveCraftType craftType, string teamName)
+    {
+        string shownTeam = PreviewTeam;
+        bool hadResult = _resultInstanceId != InventoryManager.InvalidInstanceId;
+
+        _craftType = craftType;
+        _selectedTeam = teamName;
+        _resultInstanceId = InventoryManager.InvalidInstanceId;
+        Refresh();
+
+        if (!hadResult && PreviewTeam == shownTeam)
+            return;
+
+        _previewCard.PlayTeamLogoAppear();
+        _previewCard.PlayGloss(LogoGlossSeconds, LogoGlossStrength);
     }
 
     //제작. 성공하면 빛이 차오르는 연출 뒤 결과 카드
@@ -498,6 +532,15 @@ public class GoldenGloveCraftScreen : UiScreenBehaviour
     {
         if (_resultInstanceId != InventoryManager.InvalidInstanceId)
             _onShowCardDetail?.Invoke(_resultInstanceId);
+    }
+
+    //나올 수 있는 카드 목록 창을 연다. 고르던 팀은 그대로 남는다
+    private void OnListClicked()
+    {
+        if (_listPopup == null)
+            _listPopup = GoldenGloveListPopupView.Create(Root, _onShowMasterCard);
+
+        _listPopup.Show();
     }
 
     //로비로

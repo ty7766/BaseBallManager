@@ -29,11 +29,11 @@ public static class TeamLogoSizing
     }
 
     /// <summary>
-    /// 비율을 지켜 칸에 맞춘 로고 그림(가운데 피벗)에 배율을 건다
+    /// 비율을 지켜 칸에 맞춘 로고 그림(가운데 피벗)에 배율을 건다. emphasis 는 칸보다 더 크게 보일 때의 추가 배율
     /// </summary>
-    public static void Apply(Image logo, string teamName)
+    public static void Apply(Image logo, string teamName, float emphasis = 1f)
     {
-        float scale = GetScale(teamName);
+        float scale = GetScale(teamName) * emphasis;
 
         logo.rectTransform.localScale = new Vector3(scale, scale, 1f);
     }
