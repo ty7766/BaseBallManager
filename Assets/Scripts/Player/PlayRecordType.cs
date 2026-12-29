@@ -19,5 +19,15 @@ public enum PlayRecordType
     CardDismantled = 11,         //분해한 카드
     GoldenGloveCrafted = 12,     //골든글러브 제작
 
-    ClubLevelReached = 13        //오른 구단 레벨. 횟수가 아니라 레벨
+    ClubLevelReached = 13,       //오른 구단 레벨. 횟수가 아니라 레벨
+
+    CardEnhanceReached = 14,     //카드 한 장을 올린 가장 높은 강화 단계
+    CardTrainReached = 15,       //카드 한 장을 올린 가장 높은 훈련 레벨
+    TeamOvrReached = 16,         //가장 높았던 팀 OVR (소수점 아래 버림)
+    SignatureCardRolled = 17,    //뽑은 시그니쳐 카드
+
+    ShutoutWon = 18,             //한 점도 주지 않고 이긴 경기
+    GameRunsReached = 19,        //한 경기에서 낸 가장 많은 점수
+    CurrentWinStreak = 20,       //지금 이어지는 연승. 이기지 못하면 0 으로 돌아간다
+    WinStreakReached = 21        //가장 길었던 연승
 }

@@ -53,6 +53,15 @@ public class PlayRecordManager : SingletonBehaviour<PlayRecordManager>
     }
 
     /// <summary>
+    /// 이어지던 기록(연승)이 끊겼을 때 0 으로 되돌린다
+    /// </summary>
+    public static void Clear(PlayRecordType type)
+    {
+        if (IsReady(type))
+            Instance._values[(int)type] = 0;
+    }
+
+    /// <summary>
     /// 세이브 복원. 두 배열은 같은 길이이며 인덱스가 서로 대응한다. 기록이 생기기 전 세이브(null)는 모두 0 이다
     /// </summary>
     public void Restore(int[] types, int[] values)

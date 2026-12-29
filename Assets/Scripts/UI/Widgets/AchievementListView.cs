@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 업적 목록. 받을 수 있는 단계 → 진행 중인 단계 → 이미 깬 단계 순으로 늘어놓는다.
-/// 깬 단계가 쌓여도 줄이 늘지 않게 화면에 보이는 만큼만 만들고 스크롤하면 돌려쓴다
+/// 깬 단계는 업적마다 가장 마지막 것 하나만 남긴다. 줄은 화면에 보이는 만큼만 만들고 스크롤하면 돌려쓴다
 /// </summary>
 public class AchievementListView : UiWidgetBehaviour
 {
@@ -69,7 +69,7 @@ public class AchievementListView : UiWidgetBehaviour
         ShowVisibleRows();
     }
 
-    //업적마다 도전 중인 단계 하나와 이미 깬 단계들. 같은 상태 안에서는 표 순서를 지킨다
+    //업적마다 도전 중인 단계 하나와 마지막으로 깬 단계 하나. 같은 상태 안에서는 표 순서를 지킨다
     private void BuildEntries()
     {
         AchievementManager achievements = AchievementManager.Instance;
@@ -80,8 +80,10 @@ public class AchievementListView : UiWidgetBehaviour
 
         for (int i = 0; i < achievements.Series.Count; i++)
         {
-            for (int step = 0; step < achievements.GetClaimedStepCount(i); step++)
-                _entries.Add(new Entry(i, step, AchievementRowState.Cleared));
+            int claimedSteps = achievements.GetClaimedStepCount(i);
+
+            if (claimedSteps > 0)
+                _entries.Add(new Entry(i, claimedSteps - 1, AchievementRowState.Cleared));
         }
     }
 

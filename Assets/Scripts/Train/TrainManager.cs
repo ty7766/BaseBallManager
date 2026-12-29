@@ -124,6 +124,7 @@ public class TrainManager : SingletonBehaviour<TrainManager>
         }
 
         PlayRecordManager.Add(PlayRecordType.CardTrained, levels);
+        GrowthRecorder.RecordCard(card);
 
         return true;
     }

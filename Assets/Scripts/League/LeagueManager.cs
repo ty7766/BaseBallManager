@@ -474,16 +474,31 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
         if (!isPlayerHome && score.Game.AwayTeamName != playerTeamName)
             return;
 
-        PlayRecordManager.Add(PlayRecordType.GamePlayed);
+        int runsScored = isPlayerHome ? score.HomeScore : score.AwayScore;
+        int runsAllowed = isPlayerHome ? score.AwayScore : score.HomeScore;
+        bool isWin = runsScored > runsAllowed;
 
-        int runDifference = score.HomeScore - score.AwayScore;
-        bool isWin = isPlayerHome ? runDifference > 0 : runDifference < 0;
+        PlayRecordManager.Add(PlayRecordType.GamePlayed);
+        PlayRecordManager.RaiseTo(PlayRecordType.GameRunsReached, runsScored);
 
         if (isWin)
-            PlayRecordManager.Add(PlayRecordType.GameWon);
+            RecordWin(runsAllowed);
+        else
+            PlayRecordManager.Clear(PlayRecordType.CurrentWinStreak);
 
         if (ClubLevelManager.Instance != null)
             ClubLevelManager.Instance.AddGameExp(_currentTier, isWin);
+    }
+
+    //이긴 경기의 누적 기록 — 승수 · 이어지는 연승 · 무실점 승리
+    private static void RecordWin(int runsAllowed)
+    {
+        PlayRecordManager.Add(PlayRecordType.GameWon);
+        PlayRecordManager.Add(PlayRecordType.CurrentWinStreak);
+        PlayRecordManager.RaiseTo(PlayRecordType.WinStreakReached, PlayRecordManager.Get(PlayRecordType.CurrentWinStreak));
+
+        if (runsAllowed == 0)
+            PlayRecordManager.Add(PlayRecordType.ShutoutWon);
     }
 
     //도달 단계별 보상 수량. 우승은 한국시리즈 진출 보상을 대체한다

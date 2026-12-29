@@ -64,7 +64,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
 
         int instanceId = InventoryManager.Instance.AddCard(gachaResult.CardId);
 
-        RecordHistory(gachaResult.CardId, gachaType);
+        RecordRoll(gachaResult, gachaType);
 
         return new GachaResult(gachaResult.CardId, gachaResult.CardGrade, gachaResult.CardType, instanceId);
     }
@@ -99,7 +99,7 @@ public class GachaManager : SingletonBehaviour<GachaManager>
             GachaResult result = gachaResults[i];
             int instanceId = InventoryManager.Instance.AddCard(result.CardId);
 
-            RecordHistory(result.CardId, gachaType);
+            RecordRoll(result, gachaType);
             gachaResults[i] = new GachaResult(result.CardId, result.CardGrade, result.CardType, instanceId);
         }
 
@@ -268,11 +268,14 @@ public class GachaManager : SingletonBehaviour<GachaManager>
         return new GachaResult(cardId, grade, masterData.CardType);
     }
 
-    //뽑은 카드를 기록에 남긴다. 시각은 UTC 로 두고 보여줄 때 현지 시간으로 바꾼다
-    private void RecordHistory(int cardId, GachaType gachaType)
+    //뽑은 카드를 뽑기 기록과 누적 기록에 남긴다. 시각은 UTC 로 두고 보여줄 때 현지 시간으로 바꾼다
+    private void RecordRoll(GachaResult result, GachaType gachaType)
     {
-        _history.Add(new GachaHistoryEntry(cardId, gachaType, System.DateTime.UtcNow.Ticks), _settings.HistoryLimit);
+        _history.Add(new GachaHistoryEntry(result.CardId, gachaType, System.DateTime.UtcNow.Ticks), _settings.HistoryLimit);
         PlayRecordManager.Add(PlayRecordType.CardRolled);
+
+        if (result.CardType == CardType.Signature)
+            PlayRecordManager.Add(PlayRecordType.SignatureCardRolled);
     }
 
     //뽑기 종류에 맞는 천장 카운터를 참조로 반환

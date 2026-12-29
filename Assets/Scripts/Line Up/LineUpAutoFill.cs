@@ -54,6 +54,7 @@ public static class LineUpAutoFill
         }
 
         Apply(fielders, bench, staff);
+        GrowthRecorder.RecordTeamOvr();
 
         return LineUpManager.Instance.IsLineupComplete();
     }

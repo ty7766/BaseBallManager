@@ -71,7 +71,10 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
         target.ApplyEnhance(result);
 
         if (gainedLevels > 0)
+        {
             PlayRecordManager.Add(PlayRecordType.CardEnhanced, gainedLevels);
+            GrowthRecorder.RecordCard(target);
+        }
 
         return true;
     }

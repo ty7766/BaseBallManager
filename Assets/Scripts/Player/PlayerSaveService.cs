@@ -114,6 +114,7 @@ public class PlayerSaveService
         AchievementManager.Instance.Restore(saveData.AchievementIds, saveData.AchievementClaimedSteps);
 
         RestoreLineUp(saveData.LineUp);
+        GrowthRecorder.RecordAll();
 
         return true;
     }
