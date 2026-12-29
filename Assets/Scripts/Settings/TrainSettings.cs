@@ -2,61 +2,81 @@
 using UnityEngine;
 
 /// <summary>
-/// 훈련 최대 레벨 · 비용 · 스탯 분배와 훈련돌파 카드 소모량
+/// 1레벨당 스탯 분배 · 종류와 등급별 훈련 상한 · 돌파 카드 수 · 훈련 비용
 /// </summary>
-[SettingsPanel("훈련 · 돌파", "훈련 비용은 현재 훈련 레벨에 비례한다. 훈련돌파로 최대 레벨이 늘어난다", "#4FD1C5")]
+[SettingsPanel("훈련 · 돌파", "훈련 비용은 현재 훈련 레벨에 비례한다. 등급이 높을수록 상한이 높고 비용도 크다. 돌파하면 상한이 늘어난다", "#4FD1C5")]
 public class TrainSettings : GameSettingsBehaviour
 {
-    public int MaxTrainLevel => _maxTrainLevel;
-    public int MaxTrainLevelAfterBreakthrough => _maxTrainLevelAfterBreakthrough;
-    public int PointCostPerLevel => _pointCostPerLevel;
-    public int TrainCardCostPerLevel => _trainCardCostPerLevel;
     public int StatPointPerTrain => _statPointPerTrain;
-    public int GoldenGloveBreakthroughCost => _goldenGloveBreakthroughCost;
-    public int SignatureBreakthroughCost => _signatureBreakthroughCost;
-    public int NormalStar5BreakthroughCost => _normalStar5BreakthroughCost;
-    public int NormalStar4BreakthroughCost => _normalStar4BreakthroughCost;
-    public int NormalStar3BreakthroughCost => _normalStar3BreakthroughCost;
 
-    [Header("훈련 레벨")]
-    [SerializeField, Min(1), Setting("최대 훈련 레벨", "레벨")]
-    private int _maxTrainLevel = 30;
-
-    [SerializeField, Min(1), Setting("돌파 후 최대 훈련 레벨", "레벨")]
-    private int _maxTrainLevelAfterBreakthrough = 50;
-
-    [Header("훈련 비용 (× 현재 훈련 레벨)")]
-    [SerializeField, Min(0), Setting("포인트", "P"), Tooltip("실제 비용 = 현재 훈련 레벨 × 이 값")]
-    private int _pointCostPerLevel = 100;
-
-    [SerializeField, Min(0), Setting("훈련 카드", "장"), Tooltip("실제 비용 = 현재 훈련 레벨 × 이 값")]
-    private int _trainCardCostPerLevel = 1;
-
+    [Header("훈련 효과")]
     [SerializeField, Min(1), Setting("1레벨당 스탯 분배", "점"), Tooltip("4개 스탯에 무작위로 1점씩 나눠 준다")]
     private int _statPointPerTrain = 2;
 
-    [Header("훈련돌파 카드 소모")]
-    [SerializeField, Min(0), Setting("골든글러브", "장")]
-    private int _goldenGloveBreakthroughCost = 50;
+    [Header("종류 · 등급별 훈련 상한 · 돌파 카드 · 비용 (비용은 현재 훈련 레벨 × 값)")]
+    [SerializeField, Setting("일반 3성")]
+    private TrainRule _star3 = new TrainRule(20, 30, 5, 500, 1);
 
-    [SerializeField, Min(0), Setting("시그니쳐", "장")]
-    private int _signatureBreakthroughCost = 20;
+    [SerializeField, Setting("일반 4성")]
+    private TrainRule _star4 = new TrainRule(30, 40, 10, 750, 2);
 
-    [SerializeField, Min(0), Setting("노말 5성", "장")]
-    private int _normalStar5BreakthroughCost = 10;
+    [SerializeField, Setting("일반 5성")]
+    private TrainRule _star5 = new TrainRule(50, 60, 30, 1000, 2);
 
-    [SerializeField, Min(0), Setting("노말 4성", "장")]
-    private int _normalStar4BreakthroughCost = 5;
+    [SerializeField, Setting("시그니쳐")]
+    private TrainRule _signature = new TrainRule(50, 80, 50, 1500, 3);
 
-    [SerializeField, Min(0), Setting("노말 3성", "장")]
-    private int _normalStar3BreakthroughCost = 3;
+    [SerializeField, Setting("골든글러브")]
+    private TrainRule _goldenGlove = new TrainRule(50, 100, 100, 2000, 4);
 
     /// <summary>
-    /// 돌파 후 최대 레벨이 돌파 전보다 낮으면 알린다
+    /// 카드 종류 · 등급에 맞는 훈련 규칙. 시그니쳐 · 골든글러브는 등급을 보지 않는다. 없는 조합이면 false
+    /// </summary>
+    public bool TryGetRule(CardType cardType, CardGrade cardGrade, out TrainRule rule)
+    {
+        switch (cardType)
+        {
+            case CardType.Signature:
+                rule = _signature;
+                return true;
+            case CardType.GoldenGlove:
+                rule = _goldenGlove;
+                return true;
+        }
+
+        switch (cardGrade)
+        {
+            case CardGrade.Star3:
+                rule = _star3;
+                return true;
+            case CardGrade.Star4:
+                rule = _star4;
+                return true;
+            case CardGrade.Star5:
+                rule = _star5;
+                return true;
+        }
+
+        rule = default;
+        return false;
+    }
+
+    /// <summary>
+    /// 돌파 후 상한이 돌파 전보다 높지 않은 종류를 알린다
     /// </summary>
     public override void CollectWarnings(List<string> warnings)
     {
-        if (_maxTrainLevelAfterBreakthrough < _maxTrainLevel)
-            warnings.Add($"돌파 후 최대 훈련 레벨({_maxTrainLevelAfterBreakthrough})이 돌파 전({_maxTrainLevel})보다 낮습니다");
+        CheckLimit("일반 3성", _star3, warnings);
+        CheckLimit("일반 4성", _star4, warnings);
+        CheckLimit("일반 5성", _star5, warnings);
+        CheckLimit("시그니쳐", _signature, warnings);
+        CheckLimit("골든글러브", _goldenGlove, warnings);
+    }
+
+    //돌파해도 상한이 늘지 않으면 돌파 카드만 사라진다
+    private static void CheckLimit(string label, TrainRule rule, List<string> warnings)
+    {
+        if (rule.MaxLevelAfterBreakthrough <= rule.MaxLevel)
+            warnings.Add($"{label} : 돌파 후 최대 레벨({rule.MaxLevelAfterBreakthrough})이 돌파 전({rule.MaxLevel})보다 높아야 합니다");
     }
 }

@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 
 /// <summary>
-/// 강화 로직 - 동일 카드 1장 또는 강화 전용 카드 5장(1묶음)마다 +1.
-/// 여러 장을 한 번에 넣어 여러 단계를 올릴 수 있다
+/// 강화 로직 - 같은 선수 카드와 강화 전용 카드로 포인트를 채우고, 단계마다 필요한 포인트가 차면 +1.
+/// 한 단계를 다 채우지 못한 포인트는 카드에 남는다
 /// </summary>
 public class EnhanceManager : SingletonBehaviour<EnhanceManager>
 {
@@ -23,10 +23,10 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
     }
 
     /// <summary>
-    /// 동일 카드 여러 장과 전용 카드 묶음을 한 번에 써서 강화한다. 동일 카드 1장 · 전용 카드 1묶음마다 +1.
+    /// 같은 선수 카드 여러 장과 전용 카드 여러 장을 한 번에 써서 강화 포인트를 채운다.
     /// 재료를 모두 검사한 뒤에 소모하므로 중간에 실패해 재료만 사라지는 일은 없다
     /// </summary>
-    public bool Enhance(int targetInstanceId, IReadOnlyList<int> materialInstanceIds, int enhanceCardSets)
+    public bool Enhance(int targetInstanceId, IReadOnlyList<int> materialInstanceIds, int enhanceCardCount)
     {
         CardInstance target = InventoryManager.Instance.GetCard(targetInstanceId);
 
@@ -34,48 +34,95 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
             return false;
 
         int materialCount = materialInstanceIds == null ? 0 : materialInstanceIds.Count;
-        int levels = materialCount + enhanceCardSets;
 
-        if (enhanceCardSets < 0 || levels <= 0)
+        if (enhanceCardCount < 0 || materialCount + enhanceCardCount <= 0)
         {
             Debug.LogWarning($"[EnhanceManager] : 재료가 없습니다 (instanceId {targetInstanceId})");
             return false;
         }
 
-        if (target.EnhanceLevel + levels > _settings.MaxEnhanceLevel)
+        if (!CanEnhance(target))
         {
-            Debug.LogWarning($"[EnhanceManager] : 최대 강화 레벨을 넘습니다 (instanceId {targetInstanceId} / +{target.EnhanceLevel} + {levels})");
+            Debug.LogWarning($"[EnhanceManager] : 이미 최대 강화입니다 (instanceId {targetInstanceId} / +{target.EnhanceLevel})");
             return false;
         }
 
-        if (!ValidateMaterials(target, materialInstanceIds))
+        if (!TryGetPointRule(target, out EnhancePointRule rule) || !ValidateMaterials(target, materialInstanceIds))
             return false;
 
-        int enhanceCardCost = enhanceCardSets * _settings.MaterialCountPerLevel;
-        CurrencyType enhanceCardType = CurrencyType.None;
-
-        if (enhanceCardSets > 0 && !TryGetAffordableEnhanceCard(target, enhanceCardCost, out enhanceCardType))
+        if (enhanceCardCount > 0 && !SpendEnhanceCards(target, enhanceCardCount))
             return false;
 
-        if (enhanceCardSets > 0 && !CurrencyManager.Instance.Spend(enhanceCardType, enhanceCardCost))
-            return false;
-
-        int gainedLevels = enhanceCardSets;
+        int addedPoint = enhanceCardCount * rule.EnhanceCardPoint;
 
         for (int i = 0; i < materialCount; i++)
         {
+            int materialPoint = GetMaterialPoint(materialInstanceIds[i]);
+
             if (InventoryManager.Instance.RemoveCard(materialInstanceIds[i]))
-                gainedLevels++;
+                addedPoint += materialPoint;
             else
                 Debug.LogError($"[EnhanceManager] : 검사를 통과한 재료를 지우지 못했습니다 (instanceId {materialInstanceIds[i]})");
         }
 
-        for (int i = 0; i < gainedLevels; i++)
-            target.ApplyEnhance();
+        EnhanceProgress result = rule.Advance(GetProgress(target), addedPoint, _settings.MaxEnhanceLevel);
+        int gainedLevels = result.Level - target.EnhanceLevel;
 
-        PlayRecordManager.Add(PlayRecordType.CardEnhanced, gainedLevels);
+        target.ApplyEnhance(result);
+
+        if (gainedLevels > 0)
+            PlayRecordManager.Add(PlayRecordType.CardEnhanced, gainedLevels);
 
         return true;
+    }
+
+    /// <summary>
+    /// 포인트를 더하면 될 강화 상태 (미리보기). 카드가 없으면 0단계
+    /// </summary>
+    public EnhanceProgress Preview(int targetInstanceId, int addedPoint)
+    {
+        CardInstance target = InventoryManager.Instance.GetCard(targetInstanceId);
+
+        if (target == null || !TryGetPointRule(target, out EnhancePointRule rule))
+            return default;
+
+        return rule.Advance(GetProgress(target), addedPoint, _settings.MaxEnhanceLevel);
+    }
+
+    /// <summary>
+    /// 이 카드가 level 에서 다음 단계로 오르는 데 필요한 포인트. 최대 단계면 0
+    /// </summary>
+    public int GetRequiredPoint(int targetInstanceId, int level)
+    {
+        CardInstance target = InventoryManager.Instance.GetCard(targetInstanceId);
+
+        if (target == null || !TryGetPointRule(target, out EnhancePointRule rule))
+            return 0;
+
+        return rule.GetRequiredPoint(level, _settings.MaxEnhanceLevel);
+    }
+
+    /// <summary>
+    /// 이 카드가 최대 강화까지 더 채울 수 있는 포인트
+    /// </summary>
+    public int GetRemainingPoint(int targetInstanceId)
+    {
+        CardInstance target = InventoryManager.Instance.GetCard(targetInstanceId);
+
+        if (target == null || !TryGetPointRule(target, out EnhancePointRule rule))
+            return 0;
+
+        return rule.GetRemainingPoint(GetProgress(target), _settings.MaxEnhanceLevel);
+    }
+
+    /// <summary>
+    /// 이 카드를 재료로 넣으면 채워지는 포인트 (종류 · 등급으로 정해지고 강화 · 훈련 단계는 보지 않는다)
+    /// </summary>
+    public int GetMaterialPoint(int instanceId)
+    {
+        CardInstance material = InventoryManager.Instance.GetCard(instanceId);
+
+        return material != null && TryGetPointRule(material, out EnhancePointRule rule) ? rule.CardPoint : 0;
     }
 
     /// <summary>
@@ -110,21 +157,16 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
     }
 
     /// <summary>
-    /// 강화에 필요한 전용 카드 종류와 1레벨당 장수. 조회 실패 시 <c>CurrencyType.None</c>
+    /// 이 카드에 쓰는 전용 카드 종류와 1장이 채우는 포인트. 조회 실패 시 <c>CurrencyType.None</c>
     /// </summary>
-    public (CurrencyType enhanceCardType, int count) GetRequiredEnhanceCard(int targetInstanceId)
+    public (CurrencyType enhanceCardType, int point) GetEnhanceCard(int targetInstanceId)
     {
-        CardInstance cardInstance = InventoryManager.Instance.GetCard(targetInstanceId);
+        CardInstance target = InventoryManager.Instance.GetCard(targetInstanceId);
 
-        if (cardInstance == null)
+        if (target == null || !TryGetPointRule(target, out EnhancePointRule rule))
             return (CurrencyType.None, 0);
 
-        CardMasterData masterData = CardDataManager.Instance.GetCardMasterData(cardInstance.CardId);
-
-        if (masterData == null)
-            return (CurrencyType.None, 0);
-
-        return (GetRequiredEnhanceCardType(masterData), _settings.MaterialCountPerLevel);
+        return (GetEnhanceCardType(CardDataManager.Instance.GetCardMasterData(target.CardId)), rule.EnhanceCardPoint);
     }
 
     /// <summary>
@@ -136,7 +178,7 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
     }
 
     //카드 종류·등급 -> 대응하는 강화 전용 카드 재화
-    private static CurrencyType GetRequiredEnhanceCardType(CardMasterData masterData)
+    private static CurrencyType GetEnhanceCardType(CardMasterData masterData)
     {
         if (masterData.CardType == CardType.Signature)
             return CurrencyType.EnhanceCardSignature;
@@ -159,40 +201,53 @@ public class EnhanceManager : SingletonBehaviour<EnhanceManager>
         return cardInstance != null && cardInstance.EnhanceLevel < _settings.MaxEnhanceLevel;
     }
 
-    //대상에 맞는 전용 카드를 찾아 cost 장 이상 있는지 검사
-    private bool TryGetAffordableEnhanceCard(CardInstance target, int cost, out CurrencyType enhanceCardType)
+    //카드의 지금 강화 단계 · 모은 포인트
+    private static EnhanceProgress GetProgress(CardInstance card)
     {
-        enhanceCardType = CurrencyType.None;
+        return new EnhanceProgress(card.EnhanceLevel, card.EnhancePoint);
+    }
 
+    //카드 종류 · 등급에 맞는 강화 포인트. 마스터 데이터나 설정에 없으면 오류를 남긴다
+    private bool TryGetPointRule(CardInstance card, out EnhancePointRule rule)
+    {
+        rule = default;
+
+        CardMasterData masterData = CardDataManager.Instance.GetCardMasterData(card.CardId);
+
+        if (masterData == null)
+        {
+            Debug.LogError($"[EnhanceManager] : 마스터 데이터를 찾지 못했습니다 (cardId {card.CardId})");
+            return false;
+        }
+
+        if (_settings.TryGetPointRule(masterData.CardType, masterData.CardGrade, out rule))
+            return true;
+
+        Debug.LogError($"[EnhanceManager] : 강화 포인트가 없는 카드 등급입니다 (cardId {card.CardId} / {masterData.CardGrade})");
+        return false;
+    }
+
+    //대상에 맞는 전용 카드를 count 장 소모한다. 모자라면 소모하지 않고 false
+    private bool SpendEnhanceCards(CardInstance target, int count)
+    {
         if (CurrencyManager.Instance == null)
         {
             Debug.LogError("[EnhanceManager] : CurrencyManager가 씬에 없습니다");
             return false;
         }
 
-        CardMasterData masterData = CardDataManager.Instance.GetCardMasterData(target.CardId);
-
-        if (masterData == null)
-        {
-            Debug.LogError($"[EnhanceManager] : 마스터 데이터를 찾지 못했습니다 (cardId {target.CardId})");
-            return false;
-        }
-
-        enhanceCardType = GetRequiredEnhanceCardType(masterData);
+        CurrencyType enhanceCardType = GetEnhanceCard(target.InstanceId).enhanceCardType;
 
         if (enhanceCardType == CurrencyType.None)
+            return false;
+
+        if (!CurrencyManager.Instance.CanAfford(enhanceCardType, count))
         {
-            Debug.LogError($"[EnhanceManager] : 알 수 없는 카드 등급입니다 (cardId {target.CardId} / {masterData.CardGrade})");
+            Debug.LogWarning($"[EnhanceManager] : 전용 카드가 부족합니다 ({enhanceCardType} {count}장 필요)");
             return false;
         }
 
-        if (!CurrencyManager.Instance.CanAfford(enhanceCardType, cost))
-        {
-            Debug.LogWarning($"[EnhanceManager] : 전용 카드가 부족합니다 ({enhanceCardType} {cost}장 필요)");
-            return false;
-        }
-
-        return true;
+        return CurrencyManager.Instance.Spend(enhanceCardType, count);
     }
 
     //재료 목록 전체를 소모 전에 검사 - 대상 자신 · 중복 지정 · 없는 카드 · 조건 불일치

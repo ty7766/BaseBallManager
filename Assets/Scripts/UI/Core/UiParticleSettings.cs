@@ -69,14 +69,6 @@ public readonly struct UiParticleSettings
     {
         return kind switch
         {
-            UiEffectKind.GradeUp => new UiParticleSettings(32, StarSprite,
-                UiPalette.CardSignature, UiPalette.AccentGold,
-                340f, 760f, 900f, 1.1f, 18f, 36f, 360f, 0.2f, true),
-
-            UiEffectKind.Enhance => new UiParticleSettings(24, SparkSprite,
-                UiPalette.StateReserved, UiPalette.Text1,
-                300f, 640f, 700f, 0.85f, 12f, 24f, 360f, 0.3f, false),
-
             UiEffectKind.Craft => new UiParticleSettings(36, StarSprite,
                 UiPalette.CardGoldenGlove, UiPalette.AccentGold,
                 360f, 820f, 820f, 1.2f, 16f, 34f, 360f, 0.2f, true),

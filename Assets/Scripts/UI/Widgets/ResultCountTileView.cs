@@ -33,7 +33,7 @@ public class ResultCountTileView : UiWidgetBehaviour
     public void PlayCount(int count, float delay)
     {
         _countText.text = NumberTexts.Get(0);
-        UiEffects.CountUp(_countText, 0, count, "{0}", CountSeconds, delay);
+        UiEffects.CountUp(_countText, 0, count, NumberTexts.Get, CountSeconds, delay);
     }
 
     //깎인 판 · 왼쪽 아이콘 · 오른쪽 숫자와 이름

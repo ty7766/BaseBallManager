@@ -15,6 +15,7 @@ public class CardInstance
     public int InstanceId { get; private set; }              //인스턴스ID
     public int CardId { get; private set; }                  //카드 ID - CSV와 연결
     public int EnhanceLevel { get; private set; }            //강화 레벨
+    public int EnhancePoint { get; private set; }            //다음 강화 레벨까지 모은 포인트
     public int TrainLevel { get; private set; }              //훈련 레벨
     public bool IsLocked { get; private set; }               //잠금 상태
     public bool BreakthroughUsed { get; private set; }       //훈련 돌파 사용 여부
@@ -31,6 +32,7 @@ public class CardInstance
         CardId = cardId;
         TrainLevel = 1;
         EnhanceLevel = 0;
+        EnhancePoint = 0;
         IsLocked = false;
         BreakthroughUsed = false;
         _trainDelta = new int[TrainStatCount];
@@ -39,11 +41,12 @@ public class CardInstance
     /// <summary>
     /// 세이브 복원 전용 생성자 - 저장된 상태를 그대로 되살린다
     /// </summary>
-    public CardInstance(int instanceId, int cardId, int enhanceLevel, int trainLevel,
+    public CardInstance(int instanceId, int cardId, int enhanceLevel, int enhancePoint, int trainLevel,
         bool breakthroughUsed, int[] trainDelta, bool isLocked)
         :this(instanceId, cardId)
     {
         EnhanceLevel = enhanceLevel;
+        EnhancePoint = enhancePoint;
         TrainLevel = trainLevel;
         BreakthroughUsed = breakthroughUsed;
         IsLocked = isLocked;
@@ -66,17 +69,18 @@ public class CardInstance
     }
 
     /// <summary>
-    /// 강화 레벨 1 증가
+    /// 강화 결과(레벨 · 모은 포인트) 반영
     /// </summary>
-    public void ApplyEnhance()
+    public void ApplyEnhance(EnhanceProgress progress)
     {
-        EnhanceLevel++;
+        EnhanceLevel = progress.Level;
+        EnhancePoint = progress.Point;
     }
 
     /// <summary>
-    /// 훈련 레벨 1 증가 + 스탯 분배 반영
+    /// 훈련 레벨을 levels 만큼 올리고 스탯 분배를 반영한다
     /// </summary>
-    public bool ApplyTrain(int[] increasedStat)
+    public bool ApplyTrain(int[] increasedStat, int levels)
     {
         if (increasedStat == null || increasedStat.Length != TrainStatCount)
         {
@@ -87,7 +91,7 @@ public class CardInstance
         for (int i = 0; i < TrainStatCount; i++)
             _trainDelta[i] += increasedStat[i];
 
-        TrainLevel++;
+        TrainLevel += levels;
         return true;
     }
 

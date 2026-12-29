@@ -39,7 +39,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     private const float StarSize = 119f;
     private const float StarGap = 12f;
     private const float StarTop = 37f;
-    private const float StatBarMaxStat = 150f;
+    private const float StatBarMaxStat = 200f;
     //뒷면 스탯 줄 (카드 좌표). 줄마다 이름 · 값을 쓰고 그 아래에 막대를 깐다
     private const float StatRowTop = 690f;
     private const float StatRowStep = 182f;
@@ -54,8 +54,13 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
     //스탯이 StatBarMaxStat 일 때 막대가 꽉 차는 폭
     private const float StatBarFullWidth = 1218f;
     //강화 숫자 크기. 두 자리(+10)는 메달 안에 들도록 줄인다
-    private const float EnhanceFontSize = 108f;
-    private const float EnhanceWideFontSize = 92f;
+    private const float EnhanceFontSize = 142f;
+    private const float EnhanceWideFontSize = 116f;
+    //강화 메달 (카드 좌표). 팀 로고와 가운데를 맞춰 바로 아래에 둔다
+    private const float EnhanceBadgeWidth = 322f;
+    private const float EnhanceBadgeHeight = EnhanceBadgeWidth * 208f / 240f;
+    private const float EnhanceBadgeLeft = 1196f - EnhanceBadgeWidth * 0.5f;
+    private const float EnhanceBadgeTop = 392f;
     //이름 뒤 연도는 한 칸 띄우고 조금 작게 쓴다 (곽빈 '26)
     private const string YearOpenTag = "<size=85%> '";
     private const string YearCloseTag = "</size>";
@@ -416,12 +421,14 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
         _positionText = CreateCardText(_front, "Position", 120f, OvrLeft, PositionTop, OvrWidth, 120f, TextAlignmentOptions.Center);
         _teamLogo = CreateLayer(_front, "TeamLogo", null, 1046f, 60f, 300f, 300f);
         _teamLogo.preserveAspect = true;
+        UiBuilder.CenterPivot(_teamLogo.rectTransform);
 
         CreateStarRow(_front, _starBacks, _stars);
 
-        _enhanceBadge = CreateHiddenLayer(_front, "EnhanceBadge", 1076f, 372f, 240f, 208f);
-        _enhanceText = CreateCardText(_front, "EnhanceText", EnhanceFontSize, 1076f, 372f, 240f, 208f,
-            TextAlignmentOptions.Center);
+        _enhanceBadge = CreateHiddenLayer(_front, "EnhanceBadge", EnhanceBadgeLeft, EnhanceBadgeTop,
+            EnhanceBadgeWidth, EnhanceBadgeHeight);
+        _enhanceText = CreateCardText(_front, "EnhanceText", EnhanceFontSize, EnhanceBadgeLeft, EnhanceBadgeTop,
+            EnhanceBadgeWidth, EnhanceBadgeHeight, TextAlignmentOptions.Center);
 
         _nameText = CreateCardText(_front, "Name", 138f, 40f, 1728f, 1318f, 170f, TextAlignmentOptions.Center);
 
@@ -673,6 +680,7 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
 
         _teamLogo.sprite = logo;
         _teamLogo.gameObject.SetActive(logo != null);
+        TeamLogoSizing.Apply(_teamLogo, info.TeamName);
 
         ApplyStars(_starBacks, _stars, info.CardGrade);
         ApplyEnhanceBadge(info.EnhanceLevel);
@@ -820,13 +828,13 @@ public class CardView : UiWidgetBehaviour, IPointerDownHandler, IPointerUpHandle
                 : NumberTexts.Get(baseStat);
 
             float barY = StatRowTop + i * StatRowStep + StatBarOffset;
-            float baseWidth = BarWidth(baseStat);
-            float enhanceWidth = BarWidth(enhanceDelta);
-            float trainWidth = BarWidth(trainDelta);
+            float baseEnd = BarWidth(baseStat);
+            float enhanceEnd = BarWidth(baseStat + enhanceDelta);
+            float trainEnd = BarWidth(baseStat + enhanceDelta + trainDelta);
 
-            Place(_statBaseBars[i].rectTransform, BackContentLeft, barY, baseWidth, StatBarHeight);
-            Place(_statEnhanceBars[i].rectTransform, BackContentLeft + baseWidth, barY, enhanceWidth, StatBarHeight);
-            Place(_statTrainBars[i].rectTransform, BackContentLeft + baseWidth + enhanceWidth, barY, trainWidth, StatBarHeight);
+            Place(_statBaseBars[i].rectTransform, BackContentLeft, barY, baseEnd, StatBarHeight);
+            Place(_statEnhanceBars[i].rectTransform, BackContentLeft + baseEnd, barY, enhanceEnd - baseEnd, StatBarHeight);
+            Place(_statTrainBars[i].rectTransform, BackContentLeft + enhanceEnd, barY, trainEnd - enhanceEnd, StatBarHeight);
         }
 
         _backEnhanceText.text = $"+{info.EnhanceLevel}";

@@ -199,7 +199,7 @@ public class UiEffectLayer
         return texture;
     }
 
-    //득점 · 홈런 · 도루 · 조합은 플립북, 나머지(강화 · 제작 · 우승 …)는 조각 파티클
+    //득점 · 홈런 · 도루 · 조합은 플립북, 나머지(제작 · 우승 …)는 조각 파티클
     private static bool TryGetFlipbook(UiEffectKind kind, out FlipbookPreset preset)
     {
         preset = kind switch

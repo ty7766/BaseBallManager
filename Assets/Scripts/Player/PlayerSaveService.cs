@@ -345,6 +345,7 @@ public class PlayerSaveService
             InstanceId = card.InstanceId,
             CardId = card.CardId,
             EnhanceLevel = card.EnhanceLevel,
+            EnhancePoint = card.EnhancePoint,
             TrainLevel = card.TrainLevel,
             BreakthroughUsed = card.BreakthroughUsed,
             TrainDelta = trainDelta,
@@ -356,7 +357,7 @@ public class PlayerSaveService
     private static CardInstance ToCardInstance(CardInstanceSaveData cardData)
     {
         return new CardInstance(cardData.InstanceId, cardData.CardId, cardData.EnhanceLevel,
-            cardData.TrainLevel, cardData.BreakthroughUsed, cardData.TrainDelta, cardData.IsLocked);
+            cardData.EnhancePoint, cardData.TrainLevel, cardData.BreakthroughUsed, cardData.TrainDelta, cardData.IsLocked);
     }
 
     //뽑기 기록 -> 저장 형태

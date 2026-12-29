@@ -26,6 +26,9 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     private const float ListRowTop = WorkTop + WorkHeight + 24f;
     private const float GridTop = ListRowTop + CardFilterButtonView.ButtonHeight + 36f;
     private const float GridBottom = 224f;
+    //아래 버튼 윗변 · 버튼과 그 위 조작 줄 사이
+    private const float ButtonTop = 160f;
+    private const float FooterGap = 24f;
     private const string OwnedListLabel = "보유 카드";
     //빈 칸 — 버튼과 같은 모서리(왼쪽 위 · 오른쪽 아래 직각)의 실선 칸 + 가운데 표시
     private const float EmptySlotCornerScale = 0.6f;
@@ -50,6 +53,11 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     protected virtual string ListEmptyMessage => null;
 
     /// <summary>
+    /// 목록과 아래 버튼 사이에 끼울 조작 줄 높이. 0 이면 줄이 없다
+    /// </summary>
+    protected virtual float WorkFooterHeight => 0f;
+
+    /// <summary>
     /// 목록에서 체크로 보일 카드
     /// </summary>
     protected abstract IReadOnlyCollection<int> ListSelection { get; }
@@ -65,7 +73,13 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     protected RectTransform WorkArea => _workArea;
     protected CardGridView Grid => _grid;
 
+    /// <summary>
+    /// 목록과 아래 버튼 사이 조작 줄 루트. 고른 것이 있을 때만 보이고 그동안 목록이 그만큼 짧아진다
+    /// </summary>
+    protected RectTransform WorkFooter => _workFooter;
+
     [SerializeField] private RectTransform _workArea;
+    [SerializeField] private RectTransform _workFooter;
     [SerializeField] private TextMeshProUGUI _listLabel;
     [SerializeField] private CardFilterButtonView _filterButton;
     [SerializeField] private CardGridView _grid;
@@ -154,6 +168,10 @@ public abstract class CardWorkScreen : UiScreenBehaviour
 
         _workArea = UiBuilder.CreateRect(Root, "WorkArea");
         UiBuilder.PlaceRow(_workArea, 0f, ListRowTop);
+
+        if (WorkFooterHeight > 0f)
+            BuildWorkFooter();
+
         BuildWork();
 
         _lobbyButton = UiBuilder.CreateButton(Root, "BackButton", "로비로", 34f, true, OnLobbyClicked);
@@ -174,6 +192,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
 
         WireWidgets();
         SetBottomButtons(false);
+        SetWorkFooter(false);
     }
 
     protected override void OnShown()
@@ -280,6 +299,7 @@ public abstract class CardWorkScreen : UiScreenBehaviour
     protected void RefreshChrome()
     {
         SetBottomButtons(HasWork);
+        SetWorkFooter(HasWork);
         _listLabel.text = ListLabel;
         _filterButton.gameObject.SetActive(ShowsFilter);
     }
@@ -409,7 +429,28 @@ public abstract class CardWorkScreen : UiScreenBehaviour
         rect.anchorMax = new Vector2(anchorRight, 0f);
         rect.pivot = new Vector2(0.5f, 0f);
         rect.offsetMin = new Vector2(leftInset, 40f);
-        rect.offsetMax = new Vector2(-rightInset, 160f);
+        rect.offsetMax = new Vector2(-rightInset, ButtonTop);
+    }
+
+    //아래 버튼 바로 위, 화면 여백 안을 채우는 줄
+    private void BuildWorkFooter()
+    {
+        _workFooter = UiBuilder.CreateRect(Root, "WorkFooter");
+        _workFooter.anchorMin = Vector2.zero;
+        _workFooter.anchorMax = new Vector2(1f, 0f);
+        _workFooter.pivot = new Vector2(0.5f, 0f);
+        _workFooter.offsetMin = new Vector2(SideMargin, ButtonTop + FooterGap);
+        _workFooter.offsetMax = new Vector2(-SideMargin, ButtonTop + FooterGap + WorkFooterHeight);
+    }
+
+    //조작 줄이 보이는 동안 목록 아래 끝을 그만큼 올린다
+    private void SetWorkFooter(bool shown)
+    {
+        if (_workFooter == null)
+            return;
+
+        _workFooter.gameObject.SetActive(shown);
+        _grid.Root.offsetMin = new Vector2(SideMargin, shown ? GridBottom + WorkFooterHeight + FooterGap : GridBottom);
     }
 
     //고른 것이 없으면 로비로 하나, 있으면 뒤로 + 실행

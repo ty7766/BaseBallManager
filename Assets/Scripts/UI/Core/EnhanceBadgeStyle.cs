@@ -13,8 +13,8 @@ public static class EnhanceBadgeStyle
     public const int GoldLevel = 7;
     public const int HoloLevel = 10;
 
-    //강화 + 기호는 숫자보다 작고 조금 위로
-    private const string PlusTag = "<size=60%><voffset=0.12em>+</voffset></size>";
+    //강화 + 기호는 숫자보다 조금 작고 조금 위로
+    private const string PlusTag = "<size=80%><voffset=0.07em>+</voffset></size>";
     //미리 만들어 둘 메달 글자 수 (+0 ~ +15)
     private const int CachedLevelCount = 16;
 
