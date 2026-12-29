@@ -20,7 +20,7 @@ public class LineScoreView : UiWidgetBehaviour
     /// <summary>
     /// 표 전체 높이 (경기 후 화면 배치용)
     /// </summary>
-    public static float TotalHeight => RowHeight * 3f + 16f;
+    public const float TotalHeight = RowHeight * 3f + 16f;
 
     [SerializeField] private RectTransform _inningHeaderRow;
     [SerializeField] private RectTransform _awayRow;

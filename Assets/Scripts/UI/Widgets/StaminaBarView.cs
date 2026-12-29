@@ -3,13 +3,14 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 투수 체력 바 (명세 ②). 50% 지점에 눈금, 구간별로 색이 바뀐다. "체력" 은 바 왼쪽 안에 쓴다 —
+/// 투수 체력 바 (명세 ②). 모서리가 둥근 칸 안을 채운다. 50% 지점에 눈금, 구간별로 색이 바뀐다. "체력" 은 바 왼쪽 안에 쓴다 —
 /// 채움이 글자를 덮을 만큼 길면 진한 글자, 짧아 빈 칸 위에 서면 흰 글자
 /// </summary>
 public class StaminaBarView : UiWidgetBehaviour
 {
-    private const float FillInset = 3f;
-    private const float TextLeft = 14f;
+    private const float TextLeft = 16f;
+    //둥근 모서리 그림을 키우는 배율. 작을수록 모서리가 크게 둥글다
+    private const float CornerPixelScale = 0.45f;
     //글자 폭이 바의 이 비율쯤이다. 채움이 이보다 길어야 진한 글자가 채움 위에 온전히 선다
     private const float DarkTextMinRatio = 0.2f;
     private const string Label = "체력";
@@ -44,9 +45,8 @@ public class StaminaBarView : UiWidgetBehaviour
         Root.gameObject.SetActive(true);
 
         float ratio = Mathf.Clamp01(pitcherState.GetFatigueRatio());
-        float height = Root.sizeDelta.y;
 
-        UiBuilder.Place(_fill.rectTransform, FillInset, FillInset, Mathf.Max(0f, (_width - FillInset * 2f) * ratio), height - FillInset * 2f);
+        UiBuilder.Place(_fill.rectTransform, 0f, 0f, _width * ratio, Root.sizeDelta.y);
         _fill.color = UiPalette.GetStaminaColor(ratio);
         _labelText.color = ratio >= DarkTextMinRatio ? UiPalette.ButtonPrimaryText : UiPalette.Text1;
     }
@@ -57,15 +57,15 @@ public class StaminaBarView : UiWidgetBehaviour
         _width = width;
         UiBuilder.Place(Root, 0f, 0f, width, height);
 
-        Image frame = UiBuilder.CreateImage(Root, "Frame", UiPalette.LineBorder,
-            UiSprites.StaminaFrame, Image.Type.Sliced);
-        UiBuilder.Stretch(frame.rectTransform, 0f, 0f, 0f, 0f);
+        Image track = UiBuilder.CreateImage(Root, "Track", UiPalette.LineBorder, UiSprites.ScrollHandle, Image.Type.Sliced);
+        UiBuilder.Stretch(track.rectTransform, 0f, 0f, 0f, 0f);
+        track.pixelsPerUnitMultiplier = CornerPixelScale;
+        track.gameObject.AddComponent<Mask>().showMaskGraphic = true;
 
-        _fill = UiBuilder.CreateImage(Root, "Fill", UiPalette.StaminaHigh,
-            UiSprites.StaminaFill, Image.Type.Sliced);
-        UiBuilder.Place(_fill.rectTransform, FillInset, FillInset, width - FillInset * 2f, height - FillInset * 2f);
+        _fill = UiBuilder.CreateImage(track.transform, "Fill", UiPalette.StaminaHigh);
+        UiBuilder.Place(_fill.rectTransform, 0f, 0f, width, height);
 
-        Image tick = UiBuilder.CreateImage(Root, "Tick", UiPalette.WithAlpha(UiPalette.Text1, 0.4f),
+        Image tick = UiBuilder.CreateImage(track.transform, "Tick", UiPalette.WithAlpha(UiPalette.Text1, 0.4f),
             UiSprites.StaminaTick);
         UiBuilder.Place(tick.rectTransform, width * 0.5f - 2f, 0f, 4f, height);
 

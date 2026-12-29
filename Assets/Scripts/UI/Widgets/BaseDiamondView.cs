@@ -2,11 +2,11 @@
 using UnityEngine.UI;
 
 /// <summary>
-/// 주자 상황 다이아몬드 (명세 1-4). 1루 우 · 2루 상 · 3루 좌 · 홈 하
+/// 주자 상황 다이아몬드 (명세 1-4). 1루 우 · 2루 상 · 3루 좌 · 홈 하. 주자가 선 루는 공격 팀 색으로 찬다
 /// </summary>
 public class BaseDiamondView : UiWidgetBehaviour
 {
-    private const float BaseSize = 44f;
+    private const float BaseSize = 54f;
 
     [SerializeField] private Image _first;
     [SerializeField] private Image _second;
@@ -28,16 +28,16 @@ public class BaseDiamondView : UiWidgetBehaviour
     }
 
     /// <summary>
-    /// 주자 유무를 현재 상태로 갱신한다
+    /// 주자 유무를 현재 상태로 갱신한다. attackColor 는 공격 팀 색
     /// </summary>
-    public void Refresh(GameState state)
+    public void Refresh(GameState state, Color attackColor)
     {
         if (state == null)
             return;
 
-        SetOccupied(_first, state.FirstBase != GameState.NoRunner);
-        SetOccupied(_second, state.SecondBase != GameState.NoRunner);
-        SetOccupied(_third, state.ThirdBase != GameState.NoRunner);
+        SetOccupied(_first, state.FirstBase != GameState.NoRunner, attackColor);
+        SetOccupied(_second, state.SecondBase != GameState.NoRunner, attackColor);
+        SetOccupied(_third, state.ThirdBase != GameState.NoRunner, attackColor);
     }
 
     /// <summary>
@@ -131,10 +131,10 @@ public class BaseDiamondView : UiWidgetBehaviour
         return image;
     }
 
-    //주자 있는 베이스는 흰색 채움 (명세 6-4)
-    private static void SetOccupied(Image image, bool occupied)
+    //주자 있는 베이스는 공격 팀 색 채움
+    private static void SetOccupied(Image image, bool occupied, Color attackColor)
     {
         image.sprite = UiSprites.Get(occupied ? UiSprites.BaseDiamondOccupied : UiSprites.BaseDiamondEmpty);
-        image.color = occupied ? UiPalette.Text1 : UiPalette.LineBorder;
+        image.color = occupied ? attackColor : UiPalette.LineBorder;
     }
 }

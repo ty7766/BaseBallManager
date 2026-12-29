@@ -11,11 +11,12 @@ public class LiveGameScreen : UiScreenBehaviour
 {
     private const float SideMargin = 24f;
     private const float PanelGap = 16f;
-    private const float MatchupHeight = 236f;
     private const float MatchupGap = 12f;
-    private const float DiamondPanelWidth = 196f;
+    private const float DiamondPanelWidth = 200f;
+    private const float OutsTop = 56f;
+    private const float DiamondTop = 134f;
     private const float FooterHeight = 120f;
-    private const float DiamondSize = 150f;
+    private const float DiamondSize = 176f;
     private const float FooterButtonTop = 8f;
     private const float FooterButtonHeight = 104f;
     private const float FooterButtonGap = 16f;
@@ -30,6 +31,7 @@ public class LiveGameScreen : UiScreenBehaviour
     private const int FirstSpeedStep = 1;
 
     [SerializeField] private ScoreboardView _scoreboard;
+    [SerializeField] private OutCountView _outs;
     [SerializeField] private BaseDiamondView _diamond;
     [SerializeField] private MatchupSideView _awaySide;
     [SerializeField] private MatchupSideView _homeSide;
@@ -49,6 +51,9 @@ public class LiveGameScreen : UiScreenBehaviour
     private UiTween _pauseSpinTween;
     private GameSession _session;
     private bool _isPlayerHome;
+    //공격할 때 루를 채울 두 팀 색
+    private Color _awayColor;
+    private Color _homeColor;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -73,6 +78,8 @@ public class LiveGameScreen : UiScreenBehaviour
 
         _session = session;
         _isPlayerHome = isPlayerHome;
+        _awayColor = UiPalette.GetTeamColorOnDark(awayTeamName);
+        _homeColor = UiPalette.GetTeamColorOnDark(homeTeamName);
 
         _scoreboard.SetTeams(awayTeamName, homeTeamName, isPlayerHome);
         _playLog.SetTeams(awayTeamName, homeTeamName);
@@ -82,7 +89,7 @@ public class LiveGameScreen : UiScreenBehaviour
     }
 
     /// <summary>
-    /// 스코어보드 · 주자 · 현재 대결을 현재 상태로 갱신한다
+    /// 스코어보드 · 아웃 · 주자 · 현재 대결을 현재 상태로 갱신한다
     /// </summary>
     public void Refresh()
     {
@@ -93,7 +100,8 @@ public class LiveGameScreen : UiScreenBehaviour
         SimulationContext context = _session.Context;
 
         _scoreboard.Refresh(state);
-        _diamond.Refresh(state);
+        _outs.SetOutCount(state.OutCount);
+        _diamond.Refresh(state, state.IsTopInning ? _awayColor : _homeColor);
 
         bool isAwayAttacking = state.IsTopInning;
         bool batterIsPlayerCard = isAwayAttacking != _isPlayerHome;
@@ -185,7 +193,7 @@ public class LiveGameScreen : UiScreenBehaviour
     protected override void Build()
     {
         float matchupTop = SideMargin + ScoreboardView.BoardHeight + PanelGap;
-        float logTop = matchupTop + MatchupHeight + PanelGap;
+        float logTop = matchupTop + MatchupSideView.PanelHeight + PanelGap;
 
         _scoreboard = ScoreboardView.Bake(Root);
         UiBuilder.Place(_scoreboard.Root, SideMargin, SideMargin, ScoreboardView.BoardWidth, ScoreboardView.BoardHeight);
@@ -244,22 +252,26 @@ public class LiveGameScreen : UiScreenBehaviour
         return icon;
     }
 
-    //원정 선수 판 · 루 판 · 홈 선수 판을 떼어 둔다. 자리는 위 스코어보드의 팀 자리와 같다
+    //원정 선수 판 · 아웃과 루 판 · 홈 선수 판을 떼어 둔다. 자리는 위 스코어보드의 팀 자리와 같다
     private void BuildMatchup(float top)
     {
+        float height = MatchupSideView.PanelHeight;
         float sideWidth = (ScoreboardView.BoardWidth - DiamondPanelWidth - MatchupGap * 2f) * 0.5f;
 
-        _awaySide = MatchupSideView.Bake(Root, "AwaySide", sideWidth, MatchupHeight, false);
-        UiBuilder.Place(_awaySide.Root, SideMargin, top, sideWidth, MatchupHeight);
+        _awaySide = MatchupSideView.Bake(Root, "AwaySide", sideWidth, false);
+        UiBuilder.Place(_awaySide.Root, SideMargin, top, sideWidth, height);
 
         RectTransform diamondPanel = BroadcastPanel.Create(Root, "DiamondPanel").rectTransform;
-        UiBuilder.Place(diamondPanel, SideMargin + sideWidth + MatchupGap, top, DiamondPanelWidth, MatchupHeight);
+        UiBuilder.Place(diamondPanel, SideMargin + sideWidth + MatchupGap, top, DiamondPanelWidth, height);
+
+        _outs = OutCountView.Bake(diamondPanel);
+        UiBuilder.Place(_outs.Root, (DiamondPanelWidth - OutCountView.Width) * 0.5f, OutsTop, OutCountView.Width, OutCountView.Height);
 
         _diamond = BaseDiamondView.Bake(diamondPanel, DiamondSize);
-        UiBuilder.Place(_diamond.Root, (DiamondPanelWidth - DiamondSize) * 0.5f, (MatchupHeight - DiamondSize) * 0.5f, DiamondSize, DiamondSize);
+        UiBuilder.Place(_diamond.Root, (DiamondPanelWidth - DiamondSize) * 0.5f, DiamondTop, DiamondSize, DiamondSize);
 
-        _homeSide = MatchupSideView.Bake(Root, "HomeSide", sideWidth, MatchupHeight, true);
-        UiBuilder.PlaceRight(_homeSide.Root, SideMargin, top, sideWidth, MatchupHeight);
+        _homeSide = MatchupSideView.Bake(Root, "HomeSide", sideWidth, true);
+        UiBuilder.PlaceRight(_homeSide.Root, SideMargin, top, sideWidth, height);
     }
 
     //왼쪽 아래 안내 글자. 평소에는 비워 둔다

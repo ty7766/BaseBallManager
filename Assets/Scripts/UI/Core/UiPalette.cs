@@ -108,6 +108,18 @@ public static class UiPalette
         Hex("#0C5DCC")  //롯데
     };
 
+    //리그 선택 줄에 깔 색 (엠블럼 칠 색과 맞춤. 베이직 ~ 레전드)
+    private static readonly Color[] LeagueColors =
+    {
+        Hex("#1F7A47"), //베이직
+        Hex("#1D66B8"), //루키
+        Hex("#B4491B"), //아마추어
+        Hex("#2A49B8"), //프로
+        Hex("#0F7F86"), //마이너
+        Hex("#B51F38"), //메이저
+        Hex("#6A3A9C")  //레전드
+    };
+
     //불투명 칸 바탕에 깔 아주 짙은 팀 색의 밝기 (HSV 의 V)
     private const float TeamDeepValue = 0.16f;
 
@@ -148,6 +160,14 @@ public static class UiPalette
         int index = IndexOfTeam(teamName);
 
         return index >= 0 ? TeamTileColors[index] : BgPanel;
+    }
+
+    /// <summary>
+    /// 리그 선택 줄에 깔 색. group 은 LeagueTierNames 의 리그 번호
+    /// </summary>
+    public static Color GetLeagueColor(int group)
+    {
+        return LeagueColors[group];
     }
 
     /// <summary>

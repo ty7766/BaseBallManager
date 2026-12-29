@@ -1,10 +1,11 @@
-﻿using TMPro;
+﻿using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 경기 전 화면 타순 한 줄. 타순 · 포지션 · 얼굴 사진 · 이름 '연도 · 별 · OVR.
-/// 높이는 부모 줄 칸을 따라가고 내용은 세로 가운데에 선다
+/// 경기 전 화면 타순 한 줄의 한 팀 쪽. 가운데 타순 숫자에서 바깥으로 포지션 · 얼굴 사진 · 이름 '연도 · 별 · OVR.
+/// 원정(왼쪽)은 홈을 거울처럼 뒤집은 모양이다. 누르면 그 선수의 카드를 넘긴다
 /// </summary>
 public class MatchLineupRowView : UiWidgetBehaviour
 {
@@ -13,12 +14,15 @@ public class MatchLineupRowView : UiWidgetBehaviour
     private const float StarGap = 3f;
     private const float FaceWidth = 74f;
     private const float FaceHeight = 92f;
-    private const float NameLeft = 194f;
+    //가운데 타순 숫자 쪽 끝에서 잰 자리
+    private const float PositionInset = 4f;
+    private const float FaceInset = 64f;
+    private const float NameInset = 154f;
     private const float OvrWidth = 92f;
-    //선형 색 공간에서 흰 저알파는 생각보다 밝게 뜬다
-    private const float StripeAlpha = 0.015f;
+    private const float OvrMargin = 20f;
 
-    [SerializeField] private TextMeshProUGUI _orderText;
+    [SerializeField] private bool _mirrored;
+    [SerializeField] private Button _button;
     [SerializeField] private TextMeshProUGUI _positionText;
     [SerializeField] private PlayerFaceView _face;
     [SerializeField] private TextMeshProUGUI _nameText;
@@ -26,24 +30,39 @@ public class MatchLineupRowView : UiWidgetBehaviour
     [SerializeField] private RectTransform _starRow;
     [SerializeField] private Image[] _stars = new Image[MaxStars];
 
-    /// <summary>
-    /// 위젯을 조립한다. 줄 위치는 호출부가 PlaceRowSlot 으로 잡는다 (프리팹 베이크 시점)
-    /// </summary>
-    public static MatchLineupRowView Bake(Transform parent, float width, bool striped)
-    {
-        MatchLineupRowView view = CreateNode<MatchLineupRowView>(parent, "LineupRow");
+    private Action<int, bool> _onSelected;
+    private int _snapshotId = SimulationContext.NoHitter;
+    private bool _isPlayerCard;
 
-        view.BuildWidget(width, striped);
+    /// <summary>
+    /// 위젯을 조립한다. mirrored 면 오른쪽 끝(가운데 숫자 쪽)에서 왼쪽으로 늘어놓는다 (프리팹 베이크 시점)
+    /// </summary>
+    public static MatchLineupRowView Bake(Transform parent, string name, float width, bool mirrored)
+    {
+        MatchLineupRowView view = CreateNode<MatchLineupRowView>(parent, name);
+
+        view._mirrored = mirrored;
+        view.BuildWidget(width);
 
         return view;
     }
 
     /// <summary>
+    /// 줄을 눌렀을 때의 동작 (선수 번호 · 내 카드인지)
+    /// </summary>
+    public void SetSelectHandler(Action<int, bool> onSelected)
+    {
+        _onSelected = onSelected;
+    }
+
+    /// <summary>
     /// 타자 1명. 내 카드만 별 · 카드 종류 색 OVR 을 보여 준다
     /// </summary>
-    public void SetHitter(int battingOrder, HitterSnapshot snapshot, bool isPlayerCard)
+    public void SetHitter(HitterSnapshot snapshot, bool isPlayerCard)
     {
-        _orderText.text = NumberTexts.Get(battingOrder);
+        _snapshotId = snapshot.InstanceId;
+        _isPlayerCard = isPlayerCard;
+        _button.interactable = true;
         _positionText.text = snapshot.Position;
         _nameText.text = PlayerLabelFormat.NameWithSmallYear(snapshot.Name, snapshot.Year);
         _ovrText.text = NumberTexts.Get(snapshot.OVR);
@@ -67,7 +86,8 @@ public class MatchLineupRowView : UiWidgetBehaviour
     /// </summary>
     public void SetEmpty()
     {
-        _orderText.text = string.Empty;
+        _snapshotId = SimulationContext.NoHitter;
+        _button.interactable = false;
         _positionText.text = string.Empty;
         _nameText.text = "—";
         _ovrText.text = string.Empty;
@@ -75,42 +95,74 @@ public class MatchLineupRowView : UiWidgetBehaviour
         HideStars();
     }
 
-    //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(float width, bool striped)
+    protected override void BindEvents()
     {
-        if (striped)
-        {
-            Image stripe = UiBuilder.CreateImage(Root, "Stripe", UiPalette.WithAlpha(Color.white, StripeAlpha));
-            UiBuilder.Stretch(stripe.rectTransform, 0f, 0f, 0f, 0f);
-        }
+        Bind(_button, OnClicked);
+    }
 
-        _orderText = BroadcastPanel.CreateNumber(Root, "Order", 30f, UiPalette.Text3);
-        UiBuilder.PlaceMiddle(_orderText.rectTransform, 10f, 0f, 36f, 40f);
+    //생성자 본문. 베이크에서 한 번만 돈다
+    private void BuildWidget(float width)
+    {
+        Image touchArea = UiBuilder.CreateImage(Root, "TouchArea", Color.clear);
+        UiBuilder.Stretch(touchArea.rectTransform, 0f, 0f, 0f, 0f);
+        touchArea.raycastTarget = true;
+
+        _button = gameObject.AddComponent<Button>();
+        _button.targetGraphic = touchArea;
+        _button.transition = Selectable.Transition.None;
+        _button.onClick.AddListener(OnClicked);
+        gameObject.AddComponent<UiPressFeedback>();
+
+        TextAlignmentOptions inner = _mirrored ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
+        TextAlignmentOptions outer = _mirrored ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight;
 
         _positionText = UiBuilder.CreateText(Root, "Position", 26f, UiPalette.Text2, TextAlignmentOptions.Center);
-        UiBuilder.PlaceMiddle(_positionText.rectTransform, 48f, 0f, 50f, 36f);
+        PlaceFromCenter(_positionText.rectTransform, PositionInset, 0f, 56f, 36f);
 
         _face = PlayerFaceView.Bake(Root, FaceWidth, FaceHeight);
-        UiBuilder.PlaceMiddle(_face.Root, 106f, 0f, FaceWidth, FaceHeight);
+        PlaceFromCenter(_face.Root, FaceInset, 0f, FaceWidth, FaceHeight);
 
-        float nameWidth = width - NameLeft - OvrWidth - 16f;
+        float nameWidth = width - NameInset - OvrWidth - OvrMargin;
 
-        _nameText = UiBuilder.CreateText(Root, "Name", 34f, UiPalette.Text1);
-        UiBuilder.PlaceMiddle(_nameText.rectTransform, NameLeft, 12f, nameWidth, 44f);
+        _nameText = UiBuilder.CreateText(Root, "Name", 34f, UiPalette.Text1, inner);
+        PlaceFromCenter(_nameText.rectTransform, NameInset, 12f, nameWidth, 44f);
         _nameText.overflowMode = TextOverflowModes.Ellipsis;
 
         _starRow = UiBuilder.CreateRect(Root, "Stars");
-        UiBuilder.PlaceMiddle(_starRow, NameLeft, -22f, MaxStars * (StarSize + StarGap), StarSize);
+        PlaceFromCenter(_starRow, NameInset, -22f, MaxStars * (StarSize + StarGap) - StarGap, StarSize);
 
         for (int i = 0; i < MaxStars; i++)
         {
+            float x = i * (StarSize + StarGap);
+
             _stars[i] = UiBuilder.CreateImage(_starRow, "Star", UiPalette.CardNormal, UiSprites.IconStar);
-            UiBuilder.Place(_stars[i].rectTransform, i * (StarSize + StarGap), 0f, StarSize, StarSize);
+
+            if (_mirrored)
+                UiBuilder.PlaceRight(_stars[i].rectTransform, x, 0f, StarSize, StarSize);
+            else
+                UiBuilder.Place(_stars[i].rectTransform, x, 0f, StarSize, StarSize);
+
             _stars[i].gameObject.SetActive(false);
         }
 
-        _ovrText = BroadcastPanel.CreateNumber(Root, "Ovr", 46f, UiPalette.Text1, TextAlignmentOptions.Right);
-        UiBuilder.PlaceMiddleRight(_ovrText.rectTransform, 18f, 0f, OvrWidth, 54f);
+        _ovrText = BroadcastPanel.CreateNumber(Root, "Ovr", 46f, UiPalette.Text1, outer);
+        PlaceFromCenter(_ovrText.rectTransform, width - OvrMargin - OvrWidth, 0f, OvrWidth, 54f);
+    }
+
+    //가운데 타순 숫자 쪽 끝에서 inset 만큼 바깥으로 놓는다
+    private void PlaceFromCenter(RectTransform rect, float inset, float offsetY, float width, float height)
+    {
+        if (_mirrored)
+            UiBuilder.PlaceMiddleRight(rect, inset, offsetY, width, height);
+        else
+            UiBuilder.PlaceMiddle(rect, inset, offsetY, width, height);
+    }
+
+    //줄 누르기
+    private void OnClicked()
+    {
+        if (_snapshotId != SimulationContext.NoHitter)
+            _onSelected?.Invoke(_snapshotId, _isPlayerCard);
     }
 
     //카드 종류 색으로 별 개수 · OVR 을 칠한다

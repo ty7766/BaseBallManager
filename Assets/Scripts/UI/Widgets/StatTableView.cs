@@ -4,81 +4,77 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 이름 열은 고정하고 숫자 열만 가로 스크롤되는 기록 표 (명세 ③).
-/// 타자·투수 기록이 컬럼 수만 다르므로 같은 표를 재사용한다
+/// 이름 열은 고정하고 숫자 열만 가로 스크롤되는 기록 표 (명세 ③). 줄마다 번갈아 깔린 바탕이 이름부터 숫자 끝까지 이어진다.
+/// 타자·투수 기록이 컬럼 수와 폭만 다르므로 같은 표를 재사용한다
 /// </summary>
 public class StatTableView : UiWidgetBehaviour
 {
-    private const float RowHeight = 88f;
+    private const float MaxRowHeight = 92f;
     private const float HeaderHeight = 64f;
-    private const float NumberSize = 38f;
-    private const float NameSize = 34f;
+    private const float NumberSize = 42f;
+    private const float NameSize = 36f;
     private const float HeaderSize = 28f;
-    private const float TextTop = 20f;
-    private const float TextHeight = 48f;
+    private const float NameLeft = 20f;
+    private const float NumberRight = 12f;
+    private const float TextHeight = 52f;
+    private const float EvenRowAlpha = 0.55f;
+    private const float OddRowAlpha = 0.18f;
 
+    [SerializeField] private RectTransform _stripes;
     [SerializeField] private RectTransform _nameColumn;
     [SerializeField] private RectTransform _numberContent;
-    [SerializeField] private string[] _numericHeaders;
+    [SerializeField] private float[] _cellWidths;
     [SerializeField] private float _nameWidth;
-    [SerializeField] private float _cellWidth;
+    [SerializeField] private float _numberWidth;
 
-    private readonly List<TextMeshProUGUI> _nameCells = new List<TextMeshProUGUI>(16);
-    private readonly List<TextMeshProUGUI[]> _numberCells = new List<TextMeshProUGUI[]>(16);
-    private readonly List<Image> _rowBackgrounds = new List<Image>(16);
+    private readonly List<Row> _rows = new List<Row>(16);
 
     /// <summary>
-    /// 위젯을 조립한다 (프리팹 베이크 시점)
+    /// 위젯을 조립한다. cellWidths 는 숫자 열마다의 폭 (프리팹 베이크 시점)
     /// </summary>
-    public static StatTableView Bake(Transform parent, string[] numericHeaders, float nameWidth, float cellWidth,
-        string nameHeaderText = "선수")
+    public static StatTableView Bake(Transform parent, string[] numericHeaders, float[] cellWidths, float nameWidth)
     {
         StatTableView view = CreateNode<StatTableView>(parent, "StatTable");
 
-        view.BuildWidget(numericHeaders, nameWidth, cellWidth, nameHeaderText);
+        view.BuildWidget(numericHeaders, cellWidths, nameWidth);
 
         return view;
     }
 
     /// <summary>
-    /// 행 전체를 교체한다. cells의 각 배열 길이는 헤더 수와 같아야 한다
+    /// 행 전체를 교체하고 표가 차지하는 높이를 돌려준다. 행이 많아 maxHeight 를 넘으면 줄 높이를 줄여 맞춘다
     /// </summary>
-    public void SetRows(IReadOnlyList<string> names, IReadOnlyList<string[]> cells)
+    public float SetRows(IReadOnlyList<string> names, IReadOnlyList<string[]> cells, float maxHeight)
     {
         if (names == null || cells == null || names.Count != cells.Count)
         {
             Debug.LogError("[StatTableView]: 이름과 셀 목록의 길이가 맞지 않습니다");
-            return;
+            return HeaderHeight;
         }
 
-        EnsureRowCount(names.Count);
+        while (_rows.Count < names.Count)
+            _rows.Add(CreateRow(_rows.Count));
 
-        for (int row = 0; row < _nameCells.Count; row++)
+        float rowHeight = Mathf.Min(MaxRowHeight, (maxHeight - HeaderHeight) / Mathf.Max(1, names.Count));
+
+        for (int i = 0; i < _rows.Count; i++)
         {
-            bool used = row < names.Count;
+            bool used = i < names.Count;
 
-            _nameCells[row].gameObject.SetActive(used);
-            _rowBackgrounds[row].gameObject.SetActive(used);
-
-            TextMeshProUGUI[] numbers = _numberCells[row];
-
-            for (int column = 0; column < numbers.Length; column++)
-                numbers[column].gameObject.SetActive(used);
+            _rows[i].SetVisible(used);
 
             if (!used)
                 continue;
 
-            _nameCells[row].text = names[row];
-
-            string[] values = cells[row];
-
-            for (int column = 0; column < numbers.Length; column++)
-                numbers[column].text = column < values.Length ? values[column] : string.Empty;
+            _rows[i].Place(HeaderHeight + i * rowHeight, rowHeight);
+            _rows[i].Fill(names[i], cells[i]);
         }
 
-        float contentHeight = HeaderHeight + names.Count * RowHeight;
+        float height = HeaderHeight + names.Count * rowHeight;
 
-        _numberContent.sizeDelta = new Vector2(_numericHeaders.Length * _cellWidth, contentHeight);
+        _numberContent.sizeDelta = new Vector2(_numberWidth, height);
+
+        return height;
     }
 
     /// <summary>
@@ -90,12 +86,17 @@ public class StatTableView : UiWidgetBehaviour
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(string[] numericHeaders, float nameWidth, float cellWidth,
-        string nameHeaderText = "선수")
+    private void BuildWidget(string[] numericHeaders, float[] cellWidths, float nameWidth)
     {
-        _numericHeaders = numericHeaders;
+        _cellWidths = cellWidths;
         _nameWidth = nameWidth;
-        _cellWidth = cellWidth;
+        _numberWidth = 0f;
+
+        foreach (float cellWidth in cellWidths)
+            _numberWidth += cellWidth;
+
+        _stripes = UiBuilder.CreateRect(Root, "Stripes");
+        UiBuilder.Stretch(_stripes, 0f, 0f, 0f, 0f);
 
         _nameColumn = UiBuilder.CreateRect(Root, "NameColumn");
         _nameColumn.anchorMin = new Vector2(0f, 0f);
@@ -105,8 +106,8 @@ public class StatTableView : UiWidgetBehaviour
         _nameColumn.offsetMax = new Vector2(nameWidth, 0f);
 
         TextMeshProUGUI nameHeader = UiBuilder.CreateText(_nameColumn, "NameHeader", HeaderSize, UiPalette.Text3);
-        UiBuilder.Place(nameHeader.rectTransform, 20f, 14f, nameWidth - 24f, 36f);
-        nameHeader.text = nameHeaderText;
+        UiBuilder.Place(nameHeader.rectTransform, NameLeft, 14f, nameWidth - NameLeft, 36f);
+        nameHeader.text = "선수";
 
         ScrollRect scroll = UiBuilder.CreateTableScroll(Root, "NumberScroll", out _numberContent);
         RectTransform scrollRect = scroll.GetComponent<RectTransform>();
@@ -115,51 +116,90 @@ public class StatTableView : UiWidgetBehaviour
         scrollRect.anchorMax = new Vector2(1f, 1f);
         scrollRect.pivot = new Vector2(0f, 1f);
         scrollRect.offsetMin = new Vector2(nameWidth, 0f);
-        scrollRect.offsetMax = new Vector2(0f, 0f);
+        scrollRect.offsetMax = new Vector2(-NumberRight, 0f);
         scroll.vertical = false;
 
-        RectTransform headerRow = UiBuilder.CreateRect(_numberContent, "HeaderRow");
-        UiBuilder.Place(headerRow, 0f, 0f, numericHeaders.Length * cellWidth, HeaderHeight);
+        float x = 0f;
 
         for (int i = 0; i < numericHeaders.Length; i++)
         {
-            TextMeshProUGUI cell = UiBuilder.CreateText(headerRow, "Header", HeaderSize,
+            TextMeshProUGUI header = UiBuilder.CreateText(_numberContent, "Header", HeaderSize,
                 UiPalette.Text3, TextAlignmentOptions.Center);
 
-            UiBuilder.Place(cell.rectTransform, i * cellWidth, 14f, cellWidth, 36f);
-            cell.text = numericHeaders[i];
+            UiBuilder.Place(header.rectTransform, x, 14f, cellWidths[i], 36f);
+            header.text = numericHeaders[i];
+            x += cellWidths[i];
         }
 
-        _numberContent.sizeDelta = new Vector2(numericHeaders.Length * cellWidth, HeaderHeight);
+        _numberContent.sizeDelta = new Vector2(_numberWidth, HeaderHeight);
     }
 
-    //부족한 행을 만들어 둔다 (행 수는 경기마다 바뀐다)
-    private void EnsureRowCount(int count)
+    //줄 하나를 만든다 (행 수는 경기마다 바뀐다)
+    private Row CreateRow(int index)
     {
-        while (_nameCells.Count < count)
+        Image stripe = UiBuilder.CreateImage(_stripes, "Stripe",
+            UiPalette.WithAlpha(UiPalette.BgRow, index % 2 == 0 ? EvenRowAlpha : OddRowAlpha));
+        RectTransform nameRow = UiBuilder.CreateRect(_nameColumn, "NameRow");
+        RectTransform numberRow = UiBuilder.CreateRect(_numberContent, "NumberRow");
+
+        TextMeshProUGUI name = UiBuilder.CreateText(nameRow, "Name", NameSize, UiPalette.Text1);
+        UiBuilder.PlaceMiddle(name.rectTransform, NameLeft, 0f, _nameWidth - NameLeft - 4f, TextHeight);
+        name.overflowMode = TextOverflowModes.Ellipsis;
+
+        TextMeshProUGUI[] numbers = new TextMeshProUGUI[_cellWidths.Length];
+        float x = 0f;
+
+        for (int i = 0; i < numbers.Length; i++)
         {
-            int index = _nameCells.Count;
-            float y = HeaderHeight + index * RowHeight;
+            numbers[i] = BroadcastPanel.CreateNumber(numberRow, "Cell", NumberSize, UiPalette.Text1);
+            UiBuilder.PlaceMiddle(numbers[i].rectTransform, x, 0f, _cellWidths[i], TextHeight);
+            x += _cellWidths[i];
+        }
 
-            Image background = UiBuilder.CreateImage(_nameColumn, "RowBackground",
-                index % 2 == 0 ? UiPalette.WithAlpha(UiPalette.BgRow, 0.5f) : UiPalette.WithAlpha(UiPalette.BgRow, 0.2f));
-            UiBuilder.PlaceRow(background.rectTransform, y, RowHeight);
-            _rowBackgrounds.Add(background);
+        return new Row(stripe.rectTransform, nameRow, numberRow, name, numbers);
+    }
 
-            TextMeshProUGUI name = UiBuilder.CreateText(_nameColumn, "Name", NameSize, UiPalette.Text1);
-            UiBuilder.Place(name.rectTransform, 20f, y + TextTop, _nameWidth - 24f, TextHeight);
-            name.overflowMode = TextOverflowModes.Ellipsis;
-            _nameCells.Add(name);
+    //표 한 줄 (바탕 · 이름 · 숫자들)
+    private sealed class Row
+    {
+        private readonly RectTransform _stripe;
+        private readonly RectTransform _nameRow;
+        private readonly RectTransform _numberRow;
+        private readonly TextMeshProUGUI _name;
+        private readonly TextMeshProUGUI[] _numbers;
 
-            TextMeshProUGUI[] numbers = new TextMeshProUGUI[_numericHeaders.Length];
+        public Row(RectTransform stripe, RectTransform nameRow, RectTransform numberRow, TextMeshProUGUI name, TextMeshProUGUI[] numbers)
+        {
+            _stripe = stripe;
+            _nameRow = nameRow;
+            _numberRow = numberRow;
+            _name = name;
+            _numbers = numbers;
+        }
 
-            for (int column = 0; column < numbers.Length; column++)
-            {
-                numbers[column] = BroadcastPanel.CreateNumber(_numberContent, "Cell", NumberSize, UiPalette.Text1);
-                UiBuilder.Place(numbers[column].rectTransform, column * _cellWidth, y + TextTop, _cellWidth, TextHeight);
-            }
+        //줄을 켜고 끈다
+        public void SetVisible(bool visible)
+        {
+            _stripe.gameObject.SetActive(visible);
+            _nameRow.gameObject.SetActive(visible);
+            _numberRow.gameObject.SetActive(visible);
+        }
 
-            _numberCells.Add(numbers);
+        //세 부분을 같은 높이에 놓는다
+        public void Place(float y, float height)
+        {
+            UiBuilder.PlaceRow(_stripe, y, height);
+            UiBuilder.PlaceRow(_nameRow, y, height);
+            UiBuilder.PlaceRow(_numberRow, y, height);
+        }
+
+        //이름과 숫자를 채운다
+        public void Fill(string name, string[] values)
+        {
+            _name.text = name;
+
+            for (int i = 0; i < _numbers.Length; i++)
+                _numbers[i].text = i < values.Length ? values[i] : string.Empty;
         }
     }
 }

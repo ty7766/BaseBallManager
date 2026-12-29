@@ -80,6 +80,7 @@ public static class UiPrefabBaker
         Register<TeamSelectScreen>(bakers);
         Register<StartingSignatureScreen>(bakers);
         Register<LobbyScreen>(bakers);
+        Register<LeagueSelectScreen>(bakers);
         Register<LeagueScreen>(bakers);
         Register<PreGameScreen>(bakers);
         Register<LiveGameScreen>(bakers);

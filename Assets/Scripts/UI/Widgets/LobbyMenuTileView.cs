@@ -64,7 +64,7 @@ public class LobbyMenuTileView : UiWidgetBehaviour
             primary ? UiPalette.ButtonPrimaryText : UiPalette.Text1, TextAlignmentOptions.BottomLeft);
         UiBuilder.Stretch(text.rectTransform, LabelLeft, 0f, LabelLeft, LabelBottom);
         text.text = label;
-        text.fontStyle = primary && !cutShape ? FontStyles.Bold : FontStyles.Normal;
+        text.fontStyle = primary ? FontStyles.Bold : FontStyles.Normal;
 
         view._button = view.gameObject.AddComponent<Button>();
         view._button.targetGraphic = fill;

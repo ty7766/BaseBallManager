@@ -10,16 +10,14 @@ public class GameMvpPopupView : BlurPopupView
     private const int StatCount = 4;
     private const string CrownSprite = "Lobby/Icons/icon_postseason";
     private const float WindowWidth = 1032f;
-    private const float WindowHeight = 1330f;
+    private const float WindowHeight = HintTop + 36f;
     private const float CrownSize = 88f;
     private const float TitleTop = 84f;
     private const float TitleHeight = 120f;
     private const float CardTop = 232f;
     private const float CardWidth = 480f;
     private const float CardHeight = CardWidth * CardView.BaseHeight / CardView.BaseWidth;
-    private const float NameTop = CardTop + CardHeight + 32f;
-    private const float TeamTop = NameTop + 66f;
-    private const float StatTop = TeamTop + 66f;
+    private const float StatTop = CardTop + CardHeight + 48f;
     private const float StatWidth = 216f;
     private const float StatHeight = 132f;
     private const float StatGap = 16f;
@@ -36,8 +34,6 @@ public class GameMvpPopupView : BlurPopupView
 
     private RectTransform _title;
     private CardView _card;
-    private TextMeshProUGUI _nameText;
-    private TextMeshProUGUI _teamText;
     private RectTransform _stats;
     private CanvasGroup _statsGroup;
 
@@ -64,8 +60,6 @@ public class GameMvpPopupView : BlurPopupView
         }
 
         _card.SetCard(info);
-        _nameText.text = PlayerLabelFormat.NameWithSmallYear(info.Name, info.Year);
-        _teamText.text = $"{info.TeamName} · {info.Position}";
 
         if (mvp.IsHitter)
             FillHitter(mvp.Hitter);
@@ -85,7 +79,7 @@ public class GameMvpPopupView : BlurPopupView
         _card.PlayGloss(0.7f, 0.45f, 0.5f);
     }
 
-    //빛살 · 번짐 → 왕관 · MVP → 카드 → 이름 · 팀 → 기록 네 칸 → 닫기 안내
+    //빛살 · 번짐 → 왕관 · MVP → 카드 → 기록 네 칸 → 닫기 안내
     protected override RectTransform BuildWindow()
     {
         RectTransform window = PlaceCenter(UiBuilder.CreateRect(Root, "Window"), WindowWidth, WindowHeight);
@@ -99,9 +93,6 @@ public class GameMvpPopupView : BlurPopupView
         _card = CardView.Bake(window, CardWidth, false);
         PlaceTopCenter(_card.Root, CardTop, CardWidth, CardHeight);
         _card.SetClickHandler(Close);
-
-        _nameText = CreateCenterLine(window, "Name", 50f, UiPalette.Text1, NameTop, 64f);
-        _teamText = CreateCenterLine(window, "Team", 32f, UiPalette.Text2, TeamTop, 44f);
 
         BuildStats(window);
 

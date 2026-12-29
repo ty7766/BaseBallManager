@@ -9,13 +9,14 @@ using UnityEngine.UI;
 public class PlayLogRowView : UiWidgetBehaviour
 {
     private const float SentenceSize = 38f;
-    private const float HeaderSentenceSize = 30f;
+    private const float HeaderSentenceSize = 32f;
 
     //한 타석 최대 득점은 만루 홈런 4점. 득점 배지 글자를 미리 만들어 둔다
     private static readonly string[] ScoreTexts = { string.Empty, "+1점", "+2점", "+3점", "+4점" };
 
     [SerializeField] private CanvasGroup _group;
     [SerializeField] private Image _background;
+    [SerializeField] private Image _teamField;
     [SerializeField] private Image _inningChip;
     [SerializeField] private TextMeshProUGUI _inningText;
     [SerializeField] private TextMeshProUGUI _sentenceText;
@@ -79,6 +80,9 @@ public class PlayLogRowView : UiWidgetBehaviour
             UiSprites.RowNormal, Image.Type.Sliced);
         UiBuilder.Stretch(_background.rectTransform, 0f, 0f, 0f, 0f);
 
+        _teamField = BroadcastPanel.CreateTeamField(Root, "TeamField", true, 1f);
+        _teamField.gameObject.SetActive(false);
+
         _inningChip = UiBuilder.CreateImage(Root, "InningChip", UiPalette.LineBorder,
             UiSprites.LogInningChip, Image.Type.Sliced);
         UiBuilder.Place(_inningChip.rectTransform, 10f, 14f, 88f, 40f);
@@ -101,7 +105,7 @@ public class PlayLogRowView : UiWidgetBehaviour
         UiBuilder.Stretch(_scoreText.rectTransform, 0f, 0f, 0f, 0f);
     }
 
-    //이닝 구분 헤더 모양
+    //이닝 구분 헤더 모양. 공격 팀 색이 왼쪽에서 옅어진다
     private void ShowInningHeader(in PlayLogEntry entry, bool animate)
     {
         _inningChip.gameObject.SetActive(false);
@@ -109,8 +113,11 @@ public class PlayLogRowView : UiWidgetBehaviour
 
         _background.sprite = UiSprites.Get(UiSprites.LogInningHeader);
         _background.color = UiPalette.WithAlpha(UiPalette.LineHair, 0.9f);
+        _teamField.gameObject.SetActive(true);
+        BroadcastPanel.PaintTeamField(_teamField, entry.AttackTeamName);
 
         SetSentence(entry, HeaderSentenceSize);
+        _sentenceText.fontStyle = FontStyles.Bold;
 
         if (animate)
             _entranceTween = UiEffects.SlideUp(Root, _group, 20f, 0.18f);
@@ -167,6 +174,7 @@ public class PlayLogRowView : UiWidgetBehaviour
     //이닝 칩은 공격 팀과 상관없이 같은 회색이다
     private void ShowInningChip(string chipText)
     {
+        _teamField.gameObject.SetActive(false);
         _inningChip.gameObject.SetActive(true);
         _inningChip.color = UiPalette.LineBorder;
         _inningText.text = chipText;

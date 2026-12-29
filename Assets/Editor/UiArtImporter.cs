@@ -3,12 +3,13 @@ using UnityEngine;
 
 /// <summary>
 /// UI 그림 폴더별 임포트 설정을 고정한다. 새 PNG 가 Multiple 스프라이트로 들어가 조각마다 나뉘는 것을 막는다.
-/// 엠블럼 · 로비 아이콘 = Single 스프라이트(Image), 타이틀 키 아트 · 공용 배경 · 로비 이펙트 = 일반 텍스처(RawImage)
+/// 구단 · 리그 엠블럼 · 로비 아이콘 = Single 스프라이트(Image), 타이틀 키 아트 · 공용 배경 · 로비 이펙트 = 일반 텍스처(RawImage)
 /// </summary>
 public class UiArtImporter : AssetPostprocessor
 {
     private const string EmblemFolder = "Assets/Resources/UI/Emblems/";
     private const int EmblemMaxSize = 512;
+    private const string LeagueFolder = "Assets/Resources/UI/League/";
     private const string LobbyIconFolder = "Assets/Resources/UI/Lobby/Icons/";
     private const int LobbyIconMaxSize = 256;
     private const string LobbyFolder = "Assets/Resources/UI/Lobby/";
@@ -19,7 +20,7 @@ public class UiArtImporter : AssetPostprocessor
     //해당 폴더의 텍스처만 손댄다. Multiple 로 들어가면 LG 엠블럼은 TWINS 글자 조각만 잡혔다
     private void OnPreprocessTexture()
     {
-        if (assetPath.StartsWith(EmblemFolder))
+        if (assetPath.StartsWith(EmblemFolder) || assetPath.StartsWith(LeagueFolder))
             ImportSingleSprite((TextureImporter)assetImporter, EmblemMaxSize);
         else if (assetPath.StartsWith(LobbyIconFolder))
             ImportSingleSprite((TextureImporter)assetImporter, LobbyIconMaxSize);

@@ -7,11 +7,16 @@ using UnityEngine;
 /// </summary>
 public class MatchupSideView : UiWidgetBehaviour
 {
+    /// <summary>
+    /// 판 높이 (카드 + 아랫줄)
+    /// </summary>
+    public const float PanelHeight = BottomLineTop + BottomLineHeight + ChipTop;
+
     private const float ChipInset = 18f;
-    private const float ChipTop = 16f;
+    private const float ChipTop = 18f;
     private const float BottomLineTop = ChipTop + PlayerChipView.ChipHeight + 14f;
-    private const float BottomLineHeight = 40f;
-    private const float NextLabelWidth = 116f;
+    private const float BottomLineHeight = 44f;
+    private const float NextLabelWidth = 124f;
 
     [SerializeField] private PlayerChipView _chip;
     [SerializeField] private RectTransform _nextBatterLine;
@@ -19,13 +24,13 @@ public class MatchupSideView : UiWidgetBehaviour
     [SerializeField] private StaminaBarView _staminaBar;
 
     /// <summary>
-    /// 위젯을 조립한다. 오른쪽(홈) 판은 사진 · 글자를 거울처럼 뒤집는다 (프리팹 베이크 시점)
+    /// 위젯을 조립한다. 오른쪽(홈) 판은 카드 · 글자를 거울처럼 뒤집는다 (프리팹 베이크 시점)
     /// </summary>
-    public static MatchupSideView Bake(Transform parent, string name, float width, float height, bool alignRight)
+    public static MatchupSideView Bake(Transform parent, string name, float width, bool alignRight)
     {
         MatchupSideView view = CreateNode<MatchupSideView>(parent, name);
 
-        view.BuildWidget(width, height, alignRight);
+        view.BuildWidget(width, alignRight);
 
         return view;
     }
@@ -54,9 +59,9 @@ public class MatchupSideView : UiWidgetBehaviour
     }
 
     //생성자 본문. 베이크에서 한 번만 돈다
-    private void BuildWidget(float width, float height, bool alignRight)
+    private void BuildWidget(float width, bool alignRight)
     {
-        UiBuilder.Place(Root, 0f, 0f, width, height);
+        UiBuilder.Place(Root, 0f, 0f, width, PanelHeight);
 
         RectTransform panel = BroadcastPanel.Create(Root, "Panel").rectTransform;
         UiBuilder.Stretch(panel, 0f, 0f, 0f, 0f);
@@ -81,8 +86,8 @@ public class MatchupSideView : UiWidgetBehaviour
         _nextBatterLine = UiBuilder.CreateRect(panel, "NextBatterLine");
         UiBuilder.Place(_nextBatterLine, ChipInset, BottomLineTop, width, BottomLineHeight);
 
-        TextMeshProUGUI label = UiBuilder.CreateLabel(_nextBatterLine, "NextLabel", "다음 타자", 22f, UiPalette.Text3, align);
-        _nextBatterText = UiBuilder.CreateText(_nextBatterLine, "NextBatter", 28f, UiPalette.Text2, align);
+        TextMeshProUGUI label = UiBuilder.CreateLabel(_nextBatterLine, "NextLabel", "다음 타자", 26f, UiPalette.Text3, align);
+        _nextBatterText = UiBuilder.CreateText(_nextBatterLine, "NextBatter", 32f, UiPalette.Text2, align);
         _nextBatterText.overflowMode = TextOverflowModes.Ellipsis;
 
         UiBuilder.Place(label.rectTransform, alignRight ? width - NextLabelWidth : 0f, 0f, NextLabelWidth, BottomLineHeight);

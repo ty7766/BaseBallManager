@@ -5,29 +5,32 @@ using UnityEngine.UI;
 
 /// <summary>
 /// ④ 일시정지 화면 (명세 ④ · 중계 그래픽 B안). 공격 중이면 대타, 수비 중이면 투수를 교체한다.
-/// 위 판은 상황, 그 아래 나가는 선수 → 들어오는 선수 미리보기, 아래는 얼굴 사진이 든 선수 목록.
-/// 투수 교체 때는 대기 투수 아래에 상대 다음 타자 셋을 함께 보여 준다
+/// 위 판은 상황, 그 아래 나가는 선수 → 들어오는 선수 미리보기, 아래는 실제 카드가 든 선수 목록.
+/// 투수는 선발 · 중계 여섯을 두 줄로, 마무리를 한 줄 가득 세우고 그 아래에 상대 다음 타자 셋을 보여 준다
 /// </summary>
 public class PauseSubstitutionScreen : UiScreenBehaviour
 {
     private const float SideMargin = 24f;
     private const float PanelWidth = 1032f;
     private const float HeaderTop = 24f;
-    private const float HeaderHeight = 132f;
-    private const float PreviewTop = 172f;
-    private const float PreviewHeight = 250f;
-    private const float ListTop = 438f;
+    private const float HeaderHeight = 128f;
+    private const float PreviewTop = HeaderTop + HeaderHeight + ColumnGap;
+    private const float PreviewHeight = 336f;
+    private const float ListTop = PreviewTop + PreviewHeight + ColumnGap;
     private const float ButtonHeight = 120f;
     private const float ButtonBottom = 32f;
     private const float ListBottom = ButtonBottom + ButtonHeight + 20f;
     private const float ColumnGap = 16f;
     private const float ListHeaderHeight = 60f;
     private const float ListPadding = 12f;
+    private const float PitcherCellGap = 8f;
     private const float ListBottomPadding = 10f;
-    private const int PitcherOptionCount = SimulationContext.PitcherSlotCount - 1;
+    private const int PitcherColumnCount = 2;
+    //선발 · 중계 세 줄 + 마무리 한 줄
+    private const int PitcherRowCount = SimulationContext.CloserSlot / PitcherColumnCount + 1;
     private const int UpcomingBatterCount = 3;
-    //대기 투수 판이 목록 영역에서 차지하는 몫. 줄 높이를 대타 목록(9칸)과 맞추려고 6/9 로 둔다
-    private const float PitcherPanelRatio = (float)PitcherOptionCount / SimulationContext.LineupSize;
+    //투수 판이 목록 영역에서 차지하는 몫. 상대 다음 타자와 줄 높이가 같아지도록 줄 수로 나눈다
+    private const float PitcherPanelRatio = (float)PitcherRowCount / (PitcherRowCount + UpcomingBatterCount);
     //목록 판에서 줄이 아닌 부분(제목 줄 + 아래 여백) 높이
     private const float ListChromeHeight = ListHeaderHeight + ListBottomPadding;
     //타순 · 벤치를 아무것도 고르지 않은 상태
@@ -47,7 +50,9 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     [SerializeField] private RectTransform _pitcherGroup;
     [SerializeField] private LineupRowView[] _orderRows;
     [SerializeField] private LineupRowView[] _benchRows;
+    //투수진 배열과 같은 순서 ([0]=선발 / [1~5]=중계 / [6]=마무리)
     [SerializeField] private LineupRowView[] _pitcherRows;
+    [SerializeField] private TextMeshProUGUI _closerNoticeText;
     [SerializeField] private LineupRowView[] _upcomingRows;
     [SerializeField] private Button _applyButton;
 
@@ -65,6 +70,8 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
     private int _selectedBenchIndex = NoSelection;
     private int _selectedOrderIndex = NoSelection;
     private int _selectedPitcherSlot = LiveGameController.NoPitcherSubstitution;
+    //마무리 투수로 바꿀 때 묻는 창. 처음 물을 때 만든다
+    private ConfirmPopupView _confirmPopup;
 
     /// <summary>
     /// 프리팹 인스턴스에 콜백을 꽂는다. 생성 직후 한 번 호출한다
@@ -106,6 +113,25 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         UpdateApplyState();
     }
 
+    /// <summary>
+    /// 열려 있는 확인 창을 먼저 닫는다
+    /// </summary>
+    public override bool HandleBack()
+    {
+        if (_confirmPopup == null || !_confirmPopup.IsOpen)
+            return false;
+
+        _confirmPopup.Close();
+
+        return true;
+    }
+
+    protected override void OnHidden()
+    {
+        if (_confirmPopup != null)
+            _confirmPopup.CloseImmediately();
+    }
+
     protected override void BindEvents()
     {
         for (int i = 0; i < _orderRows.Length; i++)
@@ -124,7 +150,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
 
         for (int i = 0; i < _pitcherRows.Length; i++)
         {
-            int pitcherSlot = i + 1;
+            int pitcherSlot = i;
 
             _pitcherRows[i].SetClickHandler(() => OnPitcherSelected(pitcherSlot));
         }
@@ -173,8 +199,6 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _hitterGroup = UiBuilder.CreateRect(listArea, "HitterGroup");
         UiBuilder.Stretch(_hitterGroup, 0f, 0f, 0f, 0f);
 
-        float rowWidth = (PanelWidth - ColumnGap) * 0.5f - ListPadding * 2f;
-
         RectTransform orderPanel = CreateListPanel(_hitterGroup, "OrderPanel", "현재 타순", out RectTransform orderRowArea);
         orderPanel.anchorMin = new Vector2(0f, 0f);
         orderPanel.anchorMax = new Vector2(0.5f, 1f);
@@ -193,7 +217,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             int orderIndex = i;
 
-            _orderRows[i] = LineupRowView.Bake(orderRowArea, i, SimulationContext.LineupSize, rowWidth);
+            _orderRows[i] = LineupRowView.Bake(orderRowArea, i, SimulationContext.LineupSize, true);
             _orderRows[i].SetClickHandler(() => OnOrderSelected(orderIndex));
         }
 
@@ -203,12 +227,12 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             int benchIndex = i;
 
-            _benchRows[i] = LineupRowView.Bake(benchRowArea, i, SimulationContext.LineupSize, rowWidth);
+            _benchRows[i] = LineupRowView.Bake(benchRowArea, i, SimulationContext.LineupSize, false);
             _benchRows[i].SetClickHandler(() => OnBenchSelected(benchIndex));
         }
     }
 
-    //투수: 위 판은 대기 투수(줄 높이를 대타 목록과 맞추려고 판 높이를 6/9로), 남은 아래 판은 상대 다음 타자
+    //투수: 위 판은 내 투수진, 남은 아래 판은 상대 다음 타자
     private void BuildPitcherList(RectTransform listArea)
     {
         _pitcherGroup = UiBuilder.CreateRect(listArea, "PitcherGroup");
@@ -220,31 +244,50 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _upcomingRows = new LineupRowView[UpcomingBatterCount];
 
         for (int i = 0; i < _upcomingRows.Length; i++)
-            _upcomingRows[i] = LineupRowView.Bake(upcomingArea, i, UpcomingBatterCount, PanelWidth - ListPadding * 2f);
+            _upcomingRows[i] = LineupRowView.Bake(upcomingArea, i, UpcomingBatterCount, true);
 
-        _pitcherRows = new LineupRowView[PitcherOptionCount];
+        _pitcherRows = new LineupRowView[SimulationContext.PitcherSlotCount];
 
         for (int i = 0; i < _pitcherRows.Length; i++)
         {
-            int pitcherSlot = i + 1;
+            int pitcherSlot = i;
 
-            _pitcherRows[i] = LineupRowView.Bake(rowArea, i, PitcherOptionCount, PanelWidth - ListPadding * 2f);
+            _pitcherRows[i] = LineupRowView.Bake(rowArea, i / PitcherColumnCount, PitcherRowCount, false);
             _pitcherRows[i].SetClickHandler(() => OnPitcherSelected(pitcherSlot));
+
+            if (i != SimulationContext.CloserSlot)
+                NarrowToColumn(_pitcherRows[i].Root, i % PitcherColumnCount);
         }
     }
 
-    //대기 투수 판. 위에서부터 타순 목록 6칸 몫의 높이만 차지한다
+    //한 줄을 가득 채운 칸을 왼쪽(0) · 오른쪽(1) 절반으로 줄인다
+    private static void NarrowToColumn(RectTransform rect, int column)
+    {
+        float halfGap = PitcherCellGap * 0.5f;
+
+        rect.anchorMin = new Vector2(column * 0.5f, rect.anchorMin.y);
+        rect.anchorMax = new Vector2((column + 1) * 0.5f, rect.anchorMax.y);
+        rect.offsetMin = new Vector2(column == 0 ? 0f : halfGap, 0f);
+        rect.offsetMax = new Vector2(column == 0 ? -halfGap : 0f, 0f);
+    }
+
+    //내 투수진 판. 마무리가 오른 뒤에는 제목 줄 오른쪽에 더 바꿀 수 없다고 알린다
     private void CreatePanelForPitchers(out RectTransform rowArea)
     {
-        RectTransform panel = CreateListPanel(_pitcherGroup, "PitcherPanel", "대기 투수", out rowArea);
+        RectTransform panel = CreateListPanel(_pitcherGroup, "PitcherPanel", "투수진", out rowArea);
 
         panel.anchorMin = new Vector2(0f, 1f - PitcherPanelRatio);
         panel.anchorMax = new Vector2(1f, 1f);
         panel.offsetMin = new Vector2(0f, -ListChromeHeight * (1f - PitcherPanelRatio));
         panel.offsetMax = Vector2.zero;
+
+        _closerNoticeText = UiBuilder.CreateLabel(panel, "CloserNotice", "마무리 투수가 올라 더 이상 교체할 수 없습니다", 26f,
+            UiPalette.StateReserved, TextAlignmentOptions.MidlineRight);
+        UiBuilder.PlaceRight(_closerNoticeText.rectTransform, ListPadding + 12f, 14f, 640f, 36f);
+        _closerNoticeText.enabled = false;
     }
 
-    //상대 다음 타자 판. 대기 투수 판 아래 남은 자리를 채운다
+    //상대 다음 타자 판. 투수진 판 아래 남은 자리를 채운다
     private void CreatePanelForUpcoming(out RectTransform rowArea)
     {
         RectTransform panel = CreateListPanel(_pitcherGroup, "UpcomingPanel", "상대 다음 타자", out rowArea);
@@ -299,6 +342,14 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         return _isPlayerHome ? state.HomePitcherState : state.AwayPitcherState;
     }
 
+    //마무리 투수가 올라 있는지. 그 뒤로는 투수를 바꿀 수 없다
+    private bool IsCloserPitching()
+    {
+        PitcherState currentPitcher = GetCurrentPitcher();
+
+        return currentPitcher != null && currentPitcher.PitcherSlotIndex == SimulationContext.CloserSlot;
+    }
+
     //공수에 따라 좌우 목록을 다시 채운다
     private void RefreshLists()
     {
@@ -343,25 +394,29 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
 
         PitcherState currentPitcher = GetCurrentPitcher();
         int currentSlot = currentPitcher == null ? -1 : currentPitcher.PitcherSlotIndex;
+        bool isLocked = IsCloserPitching();
 
-        for (int i = 0; i < _pitcherRows.Length; i++)
+        _closerNoticeText.enabled = isLocked;
+
+        for (int slot = 0; slot < _pitcherRows.Length; slot++)
         {
-            int slot = i + 1;
             bool shown = !_isPlayerAttacking && slot < _pitchers.Length;
 
-            _pitcherRows[i].SetVisible(shown);
+            _pitcherRows[slot].SetVisible(shown);
 
             if (!shown)
                 continue;
 
-            _pitcherRows[i].SetPitcher(_pitchers[slot], true);
+            _pitcherRows[slot].SetPitcher(_pitchers[slot], true);
 
             if (slot == currentSlot)
-                _pitcherRows[i].SetState(UiRowState.Pitching);
+                _pitcherRows[slot].SetState(UiRowState.Pitching);
             else if (state.IsPitcherUsed(_isPlayerHome, slot))
-                _pitcherRows[i].SetState(UiRowState.Used);
+                _pitcherRows[slot].SetState(UiRowState.Used);
+            else if (isLocked)
+                _pitcherRows[slot].SetState(UiRowState.Locked);
             else
-                _pitcherRows[i].SetState(slot == _selectedPitcherSlot ? UiRowState.Selected : UiRowState.Normal);
+                _pitcherRows[slot].SetState(slot == _selectedPitcherSlot ? UiRowState.Selected : UiRowState.Normal);
         }
 
         if (!_isPlayerAttacking)
@@ -408,10 +463,10 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         UpdateApplyState();
     }
 
-    //대기 투수 줄. 등판 중이거나 이미 던진 투수는 고를 수 없다
+    //투수 칸. 등판 중이거나 이미 던진 투수는 고를 수 없고, 마무리가 오른 뒤에는 아무도 고를 수 없다
     private void OnPitcherSelected(int pitcherSlot)
     {
-        if (_isPlayerAttacking)
+        if (_isPlayerAttacking || IsCloserPitching())
             return;
 
         PitcherState currentPitcher = GetCurrentPitcher();
@@ -451,7 +506,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             HitterSnapshot outgoing = _lineup[_selectedOrderIndex];
 
-            _preview.SetPlayer(true, outgoing.InstanceId, outgoing.Name, outgoing.Year,
+            _preview.SetPlayer(true, outgoing.InstanceId, outgoing.Name,
                 $"{_selectedOrderIndex + 1}번 · {outgoing.Position} · OVR {outgoing.OVR}");
         }
         else
@@ -463,7 +518,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             HitterSnapshot incoming = _bench[_selectedBenchIndex];
 
-            _preview.SetPlayer(false, incoming.InstanceId, incoming.Name, incoming.Year,
+            _preview.SetPlayer(false, incoming.InstanceId, incoming.Name,
                 $"{incoming.Position} · OVR {incoming.OVR}");
             return;
         }
@@ -480,7 +535,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             PitcherSnapshot outgoing = currentPitcher.Snapshot;
 
-            _preview.SetPlayer(true, outgoing.InstanceId, outgoing.Name, outgoing.Year,
+            _preview.SetPlayer(true, outgoing.InstanceId, outgoing.Name,
                 $"{outgoing.Position} · OVR {outgoing.OVR}");
         }
         else
@@ -492,7 +547,7 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         {
             PitcherSnapshot incoming = _pitchers[_selectedPitcherSlot];
 
-            _preview.SetPlayer(false, incoming.InstanceId, incoming.Name, incoming.Year,
+            _preview.SetPlayer(false, incoming.InstanceId, incoming.Name,
                 $"{incoming.Position} · OVR {incoming.OVR}");
             return;
         }
@@ -500,20 +555,30 @@ public class PauseSubstitutionScreen : UiScreenBehaviour
         _preview.SetEmpty(false);
     }
 
-    //교체 적용. 예약이 받아들여졌을 때만 화면을 닫는다
+    //교체 적용. 마무리 투수로 바꾸는 것은 되돌릴 수 없어 먼저 묻는다
     private void OnApplyClicked()
     {
-        if (_isPlayerAttacking)
+        if (_isPlayerAttacking || _selectedPitcherSlot != SimulationContext.CloserSlot)
         {
-            if (!_controller.ReserveHitterSubstitution(_selectedOrderIndex, _selectedBenchIndex))
-                return;
-        }
-        else if (!_controller.ReservePitcherSubstitution(_selectedPitcherSlot))
-        {
+            ApplySelection();
             return;
         }
 
-        _onApply?.Invoke();
+        if (_confirmPopup == null)
+            _confirmPopup = ConfirmPopupView.Create(Root);
+
+        _confirmPopup.Show("마무리 투수 교체", "마무리 투수로 교체하면\n더 이상 투수를 교체할 수 없습니다", "교체하시겠습니까?", ApplySelection);
+    }
+
+    //고른 교체를 예약한다. 예약이 받아들여졌을 때만 화면을 닫는다
+    private void ApplySelection()
+    {
+        bool isReserved = _isPlayerAttacking
+            ? _controller.ReserveHitterSubstitution(_selectedOrderIndex, _selectedBenchIndex)
+            : _controller.ReservePitcherSubstitution(_selectedPitcherSlot);
+
+        if (isReserved)
+            _onApply?.Invoke();
     }
 
     //재개. 고르던 예약을 지우고 경기로 돌아간다

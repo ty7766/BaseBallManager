@@ -52,7 +52,10 @@ public class GameSimulator
         bool isTopInning = gameState.IsTopInning;
 
         if (!TryResolveSteal(gameState, context, isTopInning, stealLogs))
+        {
+            RunInterrupt(gameState, context, isTopInning);
             return;
+        }
 
         HitterSnapshot hitter = isTopInning
             ? context.AwayLineup[gameState.AwayBattingIndex]
@@ -96,11 +99,19 @@ public class GameSimulator
 
         TryChangePitcher(gameState, context, defPitcherState, isTopInning, effectiveInningRuns);
 
-        if (_interruptHandler != null)
-        {
-            InterruptDecision decision = _interruptHandler.OnAtBatEnded(gameState, context);
-            ApplyInterruptDecision(decision, gameState, context, isTopInning);
-        }
+        RunInterrupt(gameState, context, isTopInning);
+    }
+
+    //예약한 교체를 받아 반영하고 하나라도 들어갔으면 알린다. 도루 실패로 끝난 공격에서도 불러야 예약이 공수가 바뀐 뒤로 밀리지 않는다
+    private void RunInterrupt(GameState gameState, SimulationContext context, bool isTopInning)
+    {
+        if (_interruptHandler == null)
+            return;
+
+        InterruptDecision decision = _interruptHandler.OnAtBatEnded(gameState, context);
+
+        if (ApplyInterruptDecision(decision, gameState, context, isTopInning))
+            _interruptHandler.OnSubstitutionApplied();
     }
 
     //자동 투수 교체. 강판된 슬롯을 기록해야 다음 탐색이 그 투수를 다시 올리지 않는다
@@ -175,12 +186,13 @@ public class GameSimulator
         return sumDefense / lineup.Length / 100f;
     }
 
-    //인터럽트 적용. isTopInning은 방금 끝난 타석 시점의 값이어야 한다 (Apply 이후 값이 아님)
-    private static void ApplyInterruptDecision(InterruptDecision decision, GameState state,
+    //인터럽트 적용. 하나라도 바뀌면 true. isTopInning은 방금 끝난 타석 시점의 값이어야 한다 (Apply 이후 값이 아님)
+    private static bool ApplyInterruptDecision(InterruptDecision decision, GameState state,
         SimulationContext context, bool isTopInning)
     {
         bool isHomeDefending = isTopInning;
         bool isHomeAttacking = !isTopInning;
+        bool isAnyApplied = false;
 
         HitterSnapshot[] attackLineup = isHomeAttacking ? context.HomeLineup : context.AwayLineup;
         HitterSnapshot[] attackBench = isHomeAttacking ? context.HomeBench : context.AwayBench;
@@ -223,19 +235,20 @@ public class GameSimulator
             state.MarkHitterUsed(isHomeAttacking, originHitterInstanceId);
             state.MarkBenchUsed(isHomeAttacking, sub.BenchIndex);
             attackLineup[sub.BattingOrderIndex] = benchHitter;
+            isAnyApplied = true;
         }
 
-        ApplyPitcherSubstitution(decision, state, context, isHomeDefending);
+        return ApplyPitcherSubstitution(decision, state, context, isHomeDefending) || isAnyApplied;
     }
 
-    //투수 교체 인터럽트. 같은 슬롯 재지정은 PitcherState를 새로 만들어 체력을 되돌리므로 막는다
-    private static void ApplyPitcherSubstitution(InterruptDecision decision, GameState state,
+    //투수 교체 인터럽트. 같은 슬롯 재지정은 PitcherState를 새로 만들어 체력을 되돌리므로 막고, 마무리가 오른 뒤에는 더 바꾸지 않는다
+    private static bool ApplyPitcherSubstitution(InterruptDecision decision, GameState state,
         SimulationContext context, bool isHomeDefending)
     {
         int newSlotIndex = decision.PitcherSubstitutionSlot;
 
         if (newSlotIndex == LiveGameController.NoPitcherSubstitution)
-            return;
+            return false;
 
         int originPitcherSlotIndex = isHomeDefending
             ? state.HomePitcherState.PitcherSlotIndex
@@ -244,16 +257,24 @@ public class GameSimulator
         if (newSlotIndex == originPitcherSlotIndex)
         {
             Debug.LogWarning($"[GameSimulator]: {newSlotIndex}번 투수는 이미 등판 중입니다");
-            return;
+            return false;
+        }
+
+        if (originPitcherSlotIndex == SimulationContext.CloserSlot)
+        {
+            Debug.LogWarning("[GameSimulator]: 마무리 투수가 오른 뒤에는 투수를 바꿀 수 없습니다");
+            return false;
         }
 
         if (state.IsPitcherUsed(isHomeDefending, newSlotIndex))
         {
             Debug.LogWarning($"[GameSimulator]: {newSlotIndex}번 투수는 이미 강판됐습니다");
-            return;
+            return false;
         }
 
         state.MarkPitcherUsed(isHomeDefending, originPitcherSlotIndex);
         state.SubstitutePitcher(context, isHomeDefending, newSlotIndex);
+
+        return true;
     }
 }

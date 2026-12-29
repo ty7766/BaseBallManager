@@ -20,6 +20,16 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
     public bool IsSeasonRunning => _runner != null && !_runner.Season.IsFinished;
 
     /// <summary>
+    /// 아직 닫지 않은 정규시즌이 있는지 — 치를 경기가 남았거나 시즌 보상을 받지 않았다
+    /// </summary>
+    public bool HasOpenSeason => _runner != null && !(_runner.Season.IsFinished && _runner.Season.RewardsGranted);
+
+    /// <summary>
+    /// 아직 닫지 않은 포스트시즌이 있는지 — 치를 경기가 남았거나 내가 받을 보상이 남았다
+    /// </summary>
+    public bool HasOpenPostSeason => PostSeason != null && (!PostSeason.IsFinished || CanClaimPostSeasonRewards());
+
+    /// <summary>
     /// 이번 시즌에 남은 내 경기 수. 시작된 리그가 없으면 0
     /// </summary>
     public int RemainingGameCount => _runner == null ? 0 : _runner.Season.TotalDayCount - _runner.Season.CurrentDayIndex;
@@ -88,6 +98,14 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             return 1;
 
         return speed < _settings.FastestSpeed ? 2 : 3;
+    }
+
+    /// <summary>
+    /// 티어의 정규시즌 경기 수 (리그 선택 화면이 보여 준다)
+    /// </summary>
+    public int GetGameCount(LeagueTier tier)
+    {
+        return _tierTable.GetGameCount(tier);
     }
 
     /// <summary>
@@ -515,6 +533,14 @@ public class LeagueManager : SingletonBehaviour<LeagueManager>
             PostSeasonRound.KoreanSeries => _settings.KoreanSeriesReward,
             _ => default
         };
+    }
+
+    //포스트시즌에 나간 내 팀이 아직 보상을 받지 않았는지
+    private bool CanClaimPostSeasonRewards()
+    {
+        return !PostSeason.RewardsGranted
+            && PlayerDataManager.Instance != null
+            && PostSeason.TryGetReachedRound(PlayerDataManager.Instance.PlayerTeamName, out _);
     }
 
     //시작된 리그가 있는지
